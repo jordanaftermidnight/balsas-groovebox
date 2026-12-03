@@ -35,3 +35,4 @@
 | 2026-12-03 | 1: parts from the panel | owner: two mono parts and one poly part, each sounds right |
 | 2026-12-03 | 2: midi_test.py notes (USB) | owner: all sounded correct; 61 messages a run, voices 0 afterwards, no late blocks |
 | 2026-12-03 | 3: 10 s flood of notes and clock, then install at once | owner: installed (stream not audible: each note on and off arrived within one audio block). Repeated 5 s flood: all 3929 messages counted, no late blocks |
+| 2026-12-03 | 4: USB cable pulled with five notes held | owner: stopped within milliseconds; after replugging, MIDI notes work again |
