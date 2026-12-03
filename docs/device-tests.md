@@ -37,3 +37,5 @@
 | 2026-12-03 | 3: 10 s flood of notes and clock, then install at once | owner: installed (stream not audible: each note on and off arrived within one audio block). Repeated 5 s flood: all 3929 messages counted, no late blocks |
 | 2026-12-03 | 4: USB cable pulled with five notes held | owner: stopped within milliseconds; after replugging, MIDI notes work again |
 | 2026-12-03 | 6: 6 part voices + 6 spare | 6 voices 40 % (1.22 ms); 12 voices 81 %, worst block 2.39 ms of 2.90, no late blocks, none dropped; all released |
+| 2026-12-03 | 7: crash test (X) | update mode 5.2 s after the command (unit had restarted 8 s before, consistent with the key test; the keys were not separately reported) |
+| 2026-12-03 | 5: Push 3 | owner: "usb worked, midi worked, all parts play as expected, ch1 poly ch11,12 mono"; sustain and bend not reported |
