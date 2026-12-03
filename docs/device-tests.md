@@ -6,3 +6,4 @@
 | 2026-12-03 | 0b: stock to update mode (softkey), back, Felucca installed over stock | owner: both worked |
 | 2026-12-03 | 1: first install of main-knownloader.fwsc | purple screen, blinking green; status flash_ok=1 fpu=4500 failed=0, no crash; FM-1_701; USB product Groovebox FM-1 (macOS MIDI port still shows cached name Felucca) |
 | 2026-12-03 | 2: Felucca installed over our firmware | owner: done, Felucca came back; FM-1_918 (not visible for a while afterwards: back after the owner reconnected it; cause not confirmed; no reflash needed) |
+| 2026-12-03 | 3 (first install with our own loader, main.fwsc) | done; status ok, no crash; after console reboot, 1.6 s later ms=650 (clock starts at zero) |
