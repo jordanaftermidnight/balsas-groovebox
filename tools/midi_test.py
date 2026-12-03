@@ -66,6 +66,7 @@ def flood(out, seconds):
         while time.time() < end:
             out.send(mido.Message("clock"))
             send(out, "note_on", 1, note=48 + n % 24, velocity=60)
+            time.sleep(0.006)                        # long enough to be heard (on and off in one block are silent)
             send(out, "note_off", 1, note=48 + n % 24)
             n += 1
             time.sleep(0.002)
