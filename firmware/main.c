@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MPL-2.0
+// Derived from felucca-bsp examples/hwtest/hwtest.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
+//
+// Step 1 skeleton: no sound. It proves that the unit can always be replaced:
+//   boot-loop guard   two boots in a row that never reach HEALTHY_MS end in update mode
+//   update entry      the installer replaces it over USB-MIDI
+//   key hold          OCT- and OCT+ held 5 s enter update mode
+//   console           p status, c crash record, u update mode, r reboot, X crash test, h help
+// One translation unit: the BSP's headers are all static.
+#include <stdint.h>
+#define FELUCCA_CDC 1
+#define FELUCCA_OTA 1
+#ifndef FELUCCA_ID
+#error "the build passes FELUCCA_ID, the identity the installer checks"
+#endif
+#define RING_PUBLISH() __asm__ volatile("" ::: "memory")
+#include "fm1_time.h"
+#include "fm1_sys.h"
+#include "fm1_irq.h"
+#include "fm1_guard.h"
+#include "fm1_timer.h"
+#include "fm1_input.h"
+#include "fm1_adc.h"
+#include "fm1_lcd_hw.h"
+#include "fm1_flash.h"
+#include "libc.c"
+#include "usb.c"
+#include "ota.c"
+#include "safety.h"
+
+#define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
+
+extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
+extern uint32_t _rt_start[], _rt_end[], _rt_load[];   // code that runs from RAM: the flash driver
+
+static volatile uint32_t ms;
+static volatile guard_t guard __attribute__((section(".noinit")));
+static uint8_t flash_ok;                              // the expected flash part: the update may write it
+
+void fm1_alnk0_irq(void) {}                           // linked by isr_alnk0; no audio yet
+
+void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, USB at 2 kHz
+{
+    static uint32_t sub, last, acc;
+    uint32_t t = fm1_ticks();
+    fm1_timer5_ack();
+    fm1_input_tick();
+    acc += t - last;
+    last = t;
+    while (acc >= 1000u * FM1_TICKS_PER_US) {
+        acc -= 1000u * FM1_TICKS_PER_US;
+        ms++;
+    }
+    if (++sub == 5u) {
+        sub = 0;
+        usb_poll();
+    }
+}
+extern void isr_timer5(void);
+
+// Every reset we choose goes through here first, so it does not count as a failed boot.
+static void go_reboot(void)
+{
+    guard_ok(&guard);
+    fm1_delay_ms(30);
+    usb_detach();
+    fm1_reboot();
+}
+static void go_update_mode(void)
+{
+    guard_ok(&guard);
+    fm1_delay_ms(30);
+    usb_detach();
+    fm1_delay_ms(30);
+    fm1_enter_uboot();
+}
+
+#include "screen.inc"
+#include "update.inc"
+#include "console.inc"
+
+// A fault: red screen, then reset. The record in fm1_crash survives; the reset counts as a failed boot.
+static void fm1_fault(const fm1_crash_t *c)
+{
+    (void)c;
+    lcd_rect(0, 0, 240, 240, RED);
+    fm1_delay_ms(1500);
+    fm1_reboot();
+}
+
+static void app_main(void)
+{
+    hold_t hold = {0, 0};
+    uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
+    {
+        uint32_t f = irq_save();
+        flash_ok = (uint8_t)flash_part_ok(FL_FAR(fl_jedec_ram)());
+        irq_restore(f);
+        if (flash_ok)
+            ota_boot_cleanup();                       // what an interrupted update left behind
+    }
+    lcd_init();
+    lcd_rect(0, 0, 240, 240, PURPLE);
+    fm1_input_init();
+    fm1_adc_init();
+    usb_start();
+    fm1_timer5_start(isr_timer5, 4);
+    fm1_guard_lock_top();
+    fm1_irq_enable_all();
+    fm1_lcd_backlight(1);
+    if (guard_take_crash(&guard))                     // the crash test ('X'): fault before the boot is healthy
+        *(volatile uint32_t *)0 = 1;
+
+    for (;;) {
+        uint32_t now = ms, h, dot, both;
+        fm1_wdt_feed();
+        usb_retry(now);
+        if (usb.uboot_req)                            // the SysEx soft key
+            go_update_mode();
+        ota_service();                                // the installer's handshake
+        if (usb.ota_req) {                            // and its update: commits and resets, or comes back
+            usb.ota_req = 0;
+            if (flash_ok)
+                ota_session();
+            lcd_rect(0, 0, 240, 240, PURPLE);
+            shown_hold = 0;
+            shown_dot = 0xFF;
+        }
+        both = (1u << FM1_BTN_OCT_DOWN) | (1u << FM1_BTN_OCT_UP);
+        h = hold_step(&hold, (fm1_in.buttons & both) == both, now);
+        if (h == HOLD_GO) {
+            lcd_rect(0, 0, 240, 240, BLK);
+            go_update_mode();
+        }
+        if (h != shown_hold) {                        // one white block a second still to hold
+            shown_hold = h;
+            draw_countdown(h);
+        }
+        if (!healthy && now >= HEALTHY_MS) {
+            healthy = 1;
+            guard_ok(&guard);
+        }
+        console_poll();
+        dot = usb.config ? 1u + ((now >> 9) & 1u) : 0u;
+        if (dot != shown_dot) {                       // red: USB not configured; green, blinking: configured
+            shown_dot = dot;
+            lcd_rect(224, 224, 10, 10, dot == 0u ? RED : dot == 1u ? GRN : PURPLE);
+        }
+    }
+}
+
+void fm1_cstart(void)
+{
+    uint32_t *s, *d;
+    fm1_cpu1_stop();                                  // a second core left running by the previous firmware
+    fm1_time_init();
+    fm1_wdt_arm(0x0D);
+    if (guard_boot(&guard))
+        fm1_enter_uboot();
+    fm1_irq_init();
+    for (d = _bss_start; d < _bss_end; d++)
+        *d = 0;
+    for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
+        *d = *s;
+    for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
+        *d = *s;
+    EMU_CON &= ~(0x1Fu << 16);                        // float exception traps off, before any float operation
+    fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
+    app_main();
+    for (;;)
+        ;
+}

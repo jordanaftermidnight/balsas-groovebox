@@ -28,6 +28,8 @@ APP_SLOT = 0x8DFBC
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
 PRODUCT = "FM-1_701"
+# the installer finds the unit by its port name (bsp/tools/fm1_install.py PORT_RE): the name must match it
+USB_PRODUCT = "Groovebox FM-1"
 CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
 FPU = ["-mcpu=r3", "-mfprev1", "-ffp-contract=off"]      # the single-precision FPU; the app only
 
@@ -174,8 +176,16 @@ def main():
     source = (ROOT / a.source).resolve()
     if not source.exists():
         raise SystemExit(f"build: {a.source} is missing")
+    defines = []
+    if source.parent == ROOT / "firmware":
+        sys.path.insert(0, str(BSP / "tools"))
+        import fm1_install
+        if not fm1_install.PORT_RE.search(USB_PRODUCT):
+            raise SystemExit(f"build: the installer would not find a unit named {USB_PRODUCT!r}")
+        defines = [f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
+                   '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
     ota = a.ota.resolve() if a.ota else build_loader()
-    app = build_app(source, [])
+    app = build_app(source, defines)
     dest = OUT / f"{source.stem}.fwsc"
     package(app, ota, dest, a.product)
     print(f"app {app.stat().st_size} B, loader {ota.stat().st_size} B -> {dest.relative_to(ROOT)}")

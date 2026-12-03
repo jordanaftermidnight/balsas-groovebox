@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MPL-2.0
+// USB serial commands; the output helpers are from felucca-bsp examples/hwtest/hwtest.c.
+static void put(char c)
+{
+    if (!cdc.dtr || co_w - co_r >= CO_N)
+        return;
+    cdc_out[co_w % CO_N] = (uint8_t)c;
+    RING_PUBLISH();
+    co_w++;
+}
+static void puts_(const char *s) { while (*s) put(*s++); }
+static void putd(const char *k, uint32_t v)
+{
+    char b[10];
+    uint32_t n = 0;
+    puts_(k);
+    do { b[n++] = (char)('0' + v % 10u); v /= 10u; } while (v);
+    while (n)
+        put(b[--n]);
+    put(' ');
+}
+static void puthex(const char *k, uint32_t v)
+{
+    uint32_t i;
+    puts_(k);
+    for (i = 8; i--;)
+        put("0123456789ABCDEF"[(v >> (4u * i)) & 15u]);
+    put(' ');
+}
+
+static volatile float fpu_a = 1.5f, fpu_b = 3.0f;   // volatile: the sum is done on the FM-1, not by the compiler
+
+static void status(void)
+{
+    puts_("gb id=" FELUCCA_ID " ");
+    putd("ms=", ms);
+    puthex("btn=", fm1_in.buttons);
+    puthex("keys=", fm1_in.notes);
+    putd("failed=", guard.failed);
+    putd("flash_ok=", flash_ok);
+    putd("fpu=", (uint32_t)(int32_t)(fpu_a * fpu_b * 1000.f));
+    puts_("\r\n");
+}
+
+static void command(char c)
+{
+    switch (c) {
+    case 'h':
+        puts_("p status, c crash record, u update mode, r reboot, X crash test\r\n");
+        break;
+    case 'p':
+        status();
+        break;
+    case 'c':
+        if (fm1_crash.magic != FM1_CRASH_MAGIC) {
+            puts_("no crash on record\r\n");
+            break;
+        }
+        putd("count=", fm1_crash.count); putd("vec=", fm1_crash.vec); putd("up_ms=", fm1_crash.uptime_ms);
+        puthex("pc=", fm1_crash.pc); puthex("rets=", fm1_crash.rets); puthex("emu=", fm1_crash.emu);
+        puts_("\r\n");
+        break;
+    case 'u':
+        puts_("UBOOT\r\n");
+        go_update_mode();
+        break;
+    case 'r':
+        puts_("reboot\r\n");
+        go_reboot();
+        break;
+    case 'X':                                    // the next two boots crash; the third must be update mode
+        puts_("crash test: two crashing boots, then update mode\r\n");
+        guard_arm_crash(&guard);
+        go_reboot();
+        break;
+    }
+}
+
+static void console_poll(void)
+{
+    while (ci_r != ci_w) {
+        char c = (char)cdc_in[ci_r % CI_N];
+        ci_r++;
+        command(c);
+    }
+}

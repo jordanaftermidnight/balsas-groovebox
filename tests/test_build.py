@@ -22,6 +22,18 @@ def test_package():
     assert (ROOT / "build" / "hwtest" / "app.bin").read_bytes()[:4] == bytes.fromhex("04818000")
 
 
+def test_our_package_is_updatable():
+    app = (ROOT / "build" / "main" / "app.bin").read_bytes()
+    packages = [ROOT / "build" / "main.fwsc", ROOT / "build" / "main-knownloader.fwsc"]
+    for path in packages:
+        product, _ = fm1_install.load_package(path, False)     # raises without the update-loader marker
+        assert product == "FM-1_701", product
+    assert b"FM-1_701" in app
+    # the installer and the Mac find the unit by its port name: without a match it could not be updated
+    assert fm1_install.PORT_RE.search(build.USB_PRODUCT)
+    assert build.USB_PRODUCT.encode() in app
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
