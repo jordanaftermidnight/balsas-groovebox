@@ -108,7 +108,16 @@ static void last_key_wins_and_nothing_sticks(void) {
     assert(keys_step(&k, 1u << 3) == 56);                    /* swap in one step */
     assert(keys_step(&k, 0) == KEYS_OFF);
 }
+/* full travel in about 32 clicks, so a change is heard at once; never outside 0..127 */
+static void knob_covers_its_range_in_about_32_clicks(void) {
+    int v = 0, clicks = 0;
+    while (v < 127) { v = knob_apply(v, 1); clicks++; }
+    assert(clicks >= 30 && clicks <= 34);
+    assert(knob_apply(127, 1) == 127 && knob_apply(0, -1) == 0 && knob_apply(60, 0) == 60);
+    assert(knob_apply(2, -1) == 0 && knob_apply(10, 100) == 127 && knob_apply(40, 3) == 52);
+}
 int main(void) {
+    knob_covers_its_range_in_about_32_clicks();
     last_key_wins_and_nothing_sticks();
     one_long_block_does_not_shed();
     two_long_blocks_shed();

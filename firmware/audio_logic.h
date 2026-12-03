@@ -39,6 +39,13 @@ static float pot_gain(int32_t adc) {
     return v * v * MAX_GAIN;
 }
 
+#define KNOB_STEP 4                // a click: 4 of 127, full travel in about 32 clicks
+
+static int knob_apply(int value, int detents) {
+    int v = value + detents * KNOB_STEP;
+    return v < 0 ? 0 : v > 127 ? 127 : v;
+}
+
 static int highest_bit(uint32_t m) {
     int i = -1;
     while (m) {

@@ -44,6 +44,13 @@ static void status(void)
     putd("late=", late_blocks);
     putd("voices=", (uint32_t)gb_active());
     putd("bench=", (uint32_t)bench_n);
+    puts_("patch=");
+    {
+        uint32_t i;
+        for (i = 0; i < FM1_NENC; i++)
+            putd("", (uint32_t)*knob_param[i]);
+    }
+    putd("mode=", (uint32_t)patch.mode);
     puts_("\r\n");
 }
 

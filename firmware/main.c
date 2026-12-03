@@ -106,11 +106,12 @@ static void app_main(void)
     gb_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
+    controls_init();
+    controls_draw();
     fm1_input_init();
     fm1_adc_init();
     usb_start();
     clock_start(&msclock, fm1_ticks());
-    controls_init();
     fm1_timer5_start(isr_timer5, 4);
     audio_init();                                     // attaches its vector: before fm1_guard_lock_top
     fm1_guard_lock_top();
@@ -137,6 +138,7 @@ static void app_main(void)
                 audio_resume();
             }
             lcd_rect(0, 0, 240, 240, PURPLE);
+            controls_draw();
             shown_hold = 0;
             shown_dot = 0xFF;
         }
@@ -149,6 +151,8 @@ static void app_main(void)
         if (h != shown_hold) {                        // one white block a second still to hold
             shown_hold = h;
             draw_countdown(h);
+            if (!h)
+                controls_draw();             // the squares covered the bars
         }
         if (!healthy && now >= HEALTHY_MS) {
             healthy = 1;

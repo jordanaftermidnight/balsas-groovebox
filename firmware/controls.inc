@@ -13,15 +13,31 @@ static void patch_send(void)
     irq_restore(f);
 }
 
+static int *const knob_param[FM1_NENC] = {&patch.timbre, &patch.color, &patch.cutoff, &patch.resonance,
+                                          &patch.fenv_amount, &patch.attack, &patch.release};
+
 static void controls_init(void)
 {
     gb_default_patch(&patch);
 }
 
+// One bar per encoder, in the order of knob_param (top to bottom: timbre, colour, cutoff, resonance, filter
+// envelope, attack, release), and 1..3 squares for the filter mode (low, band, high).
+static void controls_draw(void)
+{
+    uint32_t i;
+    for (i = 0; i < FM1_NENC; i++) {
+        uint32_t y = 20u + i * 24u, w = 2u + (uint32_t)*knob_param[i] * 196u / 127u;
+        lcd_rect(20, y, w, 12, WHT);
+        if (w < 198u)
+            lcd_rect(20 + w, y, 198u - w, 12, BLK);
+    }
+    for (i = 0; i < 3u; i++)
+        lcd_rect(20u + i * 20u, 196, 12, 12, i <= (uint32_t)patch.mode ? WHT : BLK);
+}
+
 static void controls_poll(uint32_t now)
 {
-    int *const knob[FM1_NENC] = {&patch.timbre, &patch.color, &patch.cutoff, &patch.resonance,
-                                 &patch.fenv_amount, &patch.attack, &patch.release};
     uint32_t i, buttons = fm1_in.buttons;
     int changed = 0, note = keys_step(&keys, fm1_in.notes);
     if (note >= 0)
@@ -31,8 +47,7 @@ static void controls_poll(uint32_t now)
     for (i = 0; i < FM1_NENC; i++) {
         int32_t s = fm1_enc_take(i);
         if (s) {
-            int v = *knob[i] + (int)s;
-            *knob[i] = v < 0 ? 0 : v > 127 ? 127 : v;
+            *knob_param[i] = knob_apply(*knob_param[i], (int)s);
             changed = 1;
         }
     }
@@ -41,8 +56,10 @@ static void controls_poll(uint32_t now)
         changed = 1;
     }
     last_buttons = buttons;
-    if (changed)
+    if (changed) {
         patch_send();
+        controls_draw();
+    }
     if (now - last_pot_ms >= 20u) {
         int32_t adc = fm1_adc_read(FM1_ADC_MASTER);
         last_pot_ms = now;
