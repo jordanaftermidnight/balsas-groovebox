@@ -116,7 +116,32 @@ static void knob_covers_its_range_in_about_32_clicks(void) {
     assert(knob_apply(127, 1) == 127 && knob_apply(0, -1) == 0 && knob_apply(60, 0) == 60);
     assert(knob_apply(2, -1) == 0 && knob_apply(10, 100) == 127 && knob_apply(40, 3) == 52);
 }
+/* encoder numbers as found on the unit: 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS */
+static void encoders_follow_the_panel(void) {
+    assert(knob_route(2, 0) == P_CUTOFF && knob_route(3, 0) == P_RESONANCE);
+    assert(knob_route(4, 0) == P_ATTACK && knob_route(5, 0) == P_RELEASE);
+    assert(knob_route(1, 0) == P_TIMBRE && knob_route(1, 1) == P_COLOR);     /* FX held */
+    assert(knob_route(0, 0) == P_FENV);
+    assert(knob_route(6, 0) == P_NONE && knob_route(6, 1) == P_NONE);        /* PRESETS: kept for presets */
+    assert(knob_route(2, 1) == P_CUTOFF);                                    /* FX changes only ALGORITHM */
+    assert(knob_route(7, 0) == P_NONE);
+}
+static void fx_tap_changes_mode_but_holding_it_for_a_knob_does_not(void) {
+    shift_t s = {0, 0};
+    assert(!shift_step(&s, 0, 0));
+    assert(!shift_step(&s, 1, 0) && !shift_step(&s, 1, 0));
+    assert(shift_step(&s, 0, 0));                       /* released without a knob: a tap */
+    assert(!shift_step(&s, 0, 0));
+    shift_step(&s, 1, 0); shift_step(&s, 1, 1);         /* a knob turned while held */
+    shift_step(&s, 1, 0);
+    assert(!shift_step(&s, 0, 0));
+    assert(!shift_step(&s, 0, 1));                      /* knobs without FX change nothing here */
+    shift_step(&s, 1, 0);
+    assert(shift_step(&s, 0, 0));
+}
 int main(void) {
+    encoders_follow_the_panel();
+    fx_tap_changes_mode_but_holding_it_for_a_knob_does_not();
     knob_covers_its_range_in_about_32_clicks();
     last_key_wins_and_nothing_sticks();
     one_long_block_does_not_shed();

@@ -47,7 +47,7 @@ static void status(void)
     puts_("patch=");
     {
         uint32_t i;
-        for (i = 0; i < FM1_NENC; i++)
+        for (i = 0; i < P_COUNT; i++)
             putd("", (uint32_t)*knob_param[i]);
     }
     putd("mode=", (uint32_t)patch.mode);

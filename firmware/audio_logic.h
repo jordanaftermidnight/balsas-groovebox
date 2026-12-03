@@ -46,6 +46,34 @@ static int knob_apply(int value, int detents) {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
+// The sound's knob settings, in the order of the bars on screen.
+enum { P_NONE = -1, P_CUTOFF, P_RESONANCE, P_ATTACK, P_RELEASE, P_TIMBRE, P_COLOR, P_FENV, P_COUNT };
+
+// Encoder -> setting. Encoders as found on the unit: 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS (kept free).
+static int knob_route(uint32_t encoder, int shift) {
+    static const int8_t map[6] = {P_FENV, P_TIMBRE, P_CUTOFF, P_RESONANCE, P_ATTACK, P_RELEASE};
+    if (encoder >= 6u)
+        return P_NONE;
+    return encoder == 1u && shift ? P_COLOR : map[encoder];
+}
+
+typedef struct { uint8_t held, used; } shift_t;          // the FX button: tap, or hold with a knob
+
+// 1 = it was tapped: released without any knob turned while it was down.
+static int shift_step(shift_t *s, int down, int knob_turned) {
+    int tap = 0;
+    if (down) {
+        if (!s->held)
+            s->used = 0;
+        s->held = 1;
+        s->used |= (uint8_t)(knob_turned != 0);
+    } else {
+        tap = s->held && !s->used;
+        s->held = 0;
+    }
+    return tap;
+}
+
 static int highest_bit(uint32_t m) {
     int i = -1;
     while (m) {
