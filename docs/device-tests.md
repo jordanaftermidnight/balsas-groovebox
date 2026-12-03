@@ -8,3 +8,4 @@
 | 2026-12-03 | 2: Felucca installed over our firmware | owner: done, Felucca came back; FM-1_918 (not visible for a while afterwards: back after the owner reconnected it; cause not confirmed; no reflash needed) |
 | 2026-12-03 | 3 (first install with our own loader, main.fwsc) | done; status ok, no crash; after console reboot, 1.6 s later ms=650 (clock starts at zero) |
 | 2026-12-03 | 3 (Felucca and back to main.fwsc again) | owner: both finished; status ok |
+| 2026-12-03 | 4: OCT keys | btn=1 (OCT-), 2 (OCT+), 3 (both); 2 s hold released: kept running; 5.0 s hold: WL80UBOOT1.00; power cycle returned to our firmware; owner saw squares appear and clear ("all good") |
