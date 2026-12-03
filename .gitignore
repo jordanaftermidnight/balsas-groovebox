@@ -10,3 +10,9 @@
 *.fwsc
 *.bin
 __pycache__/
+# throwaway spike helpers
+/flash-felucca.sh
+/flash-test.sh
+/fm1status.py
+/measure.py
+/measure_mix.py
