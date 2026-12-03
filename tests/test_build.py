@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Package tests. Run after building: tools/build.py bsp/examples/hwtest/hwtest.c --product FM-1_1200"""
+import re
 import sys
 from pathlib import Path
 
@@ -43,6 +44,15 @@ def test_names_that_would_block_updates_are_refused():
         except SystemExit:
             continue
         raise AssertionError(f"accepted {product!r} / {name!r}")
+
+
+def test_engine_is_linked_for_the_fpu():
+    names = [line.split()[-1] for line in (ROOT / "build" / "main" / "app.sym").read_text().splitlines() if line.split()]
+    assert "gb_render" in names
+    soft = [n for n in names if re.fullmatch(r"__(add|sub|mul|div|neg|pow)[sd]f\d?|__fix(uns)?[sd]f[sd]i|__float(un)?[sd]i[sd]f|__(eq|ne|lt|le|gt|ge|unord|extend|trunc)[sd]f\w*|__\w+df\d?", n)]
+    assert not soft, soft                                   # soft float or double: the FPU is not being used
+    sections = (ROOT / "build" / "main" / "app.sections").read_text()
+    assert ".init_array" not in sections and ".ctors" not in sections
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@
 #include "usb.c"
 #include "ota.c"
 #include "safety.h"
+#include "gb.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -95,6 +96,7 @@ static void app_main(void)
         if (flash_ok)
             ota_boot_cleanup();                       // what an interrupted update left behind
     }
+    gb_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
     fm1_input_init();

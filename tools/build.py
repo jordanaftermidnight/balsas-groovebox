@@ -101,6 +101,24 @@ def includes():
     return [f"-I{p}" for p in ("firmware", "bsp/chip", "bsp/boards/fm1")]
 
 
+ENGINE = ["engine/gb.cpp", "balsas/core/src/vf/shapes.cpp", "balsas/core/src/vf/osc.cpp",
+          "balsas/core/src/vf/bytebeat.cpp", "balsas/core/src/vf/wavetable.cpp"]
+CXXFLAGS = ["-O2", "-ffunction-sections", "-std=c++1z", "-ffreestanding", "-fno-exceptions", "-fno-rtti",
+            "-fno-threadsafe-statics", "-Wall"]
+LIBM = "/opt/jieli/pi32v2/lib/r3/libm.a"      # built for the FPU's core
+
+
+def build_engine(out: Path):
+    """the sound engine (C++), and the math library it needs"""
+    objs = []
+    for unit in ENGINE:
+        obj = out / (Path(unit).stem + ".o")
+        tc("pi32v2/bin/clang++", "-target", "pi32v2", *CXXFLAGS, *FPU, "-Iengine/shim", "-Iengine",
+           "-Ibalsas/core/src", "-I/opt/jieli/pi32v2/include", "-c", ROOT / unit, "-o", obj)
+        objs.append(obj)
+    return objs + [LIBM]
+
+
 def build_loader():
     out = OUT / "loader"
     out.mkdir(parents=True, exist_ok=True)
@@ -120,26 +138,32 @@ def build_loader():
     return out / "ota.bin"
 
 
-def build_app(source: Path, defines):
+def build_app(source: Path, defines, engine=False):
     out = OUT / source.stem
     out.mkdir(parents=True, exist_ok=True)
     ld = source.parent / "app.ld"
     objs = []
+    inc = includes() + (["-Iengine"] if engine else [])
     for asm in ("crt0.S", "fm1_vec.S", "fm1_isr.S"):
         obj = out / (asm[:-2] + ".o")
         cc("-c", BSP / "chip" / asm, "-o", obj)
         objs.append(obj)
     obj = out / "app.o"
-    cc(*CFLAGS, *FPU, *includes(), *defines, "-c", source, "-o", obj)
+    cc(*CFLAGS, *FPU, *inc, *defines, "-c", source, "-o", obj)
     elf = out / "app.elf"
-    tc("pi32v2/bin/ld", "-T", ld, *objs, obj, "-o", elf)
+    libs = build_engine(out) if engine else []
+    tc("pi32v2/bin/ld", "-T", ld, *objs, obj, *libs, "-o", elf)
 
+    (out / "app.sym").write_text(tc("common/bin/objdump", "-t", elf))
+    (out / "app.sections").write_text(tc("common/bin/objdump", "-h", elf))
+    if re.search(r"\.(init_array|ctors)", (out / "app.sections").read_text()):
+        raise SystemExit("build: static constructors in the image; nothing runs them")
     syms = symbols(elf)
     if syms.get("_start") != APP_XIP:
         raise SystemExit(f"build: _start is not at {APP_XIP:#x}")
-    soft = sorted(s for s in syms if re.fullmatch(r"__\w+df\d?", s))
+    soft = sorted(s for s in syms if re.fullmatch(r"__(add|sub|mul|div|neg|pow)[sd]f\d?|__fix(uns)?[sd]f[sd]i|__float(un)?[sd]i[sd]f|__(eq|ne|lt|le|gt|ge|unord|extend|trunc)[sd]f\w*|__\w+df\d?", s))
     if soft:
-        raise SystemExit(f"build: soft double routines linked (a double in the code): {soft[:4]}")
+        raise SystemExit(f"build: software float or double routines linked: {soft[:4]}")
     ram_code = tc("common/bin/objdump", "-d", "-mcpu=r3", "-j", ".ram_text", elf)
     if re.search(r"\bcall\b", ram_code):          # it runs while the flash is off
         raise SystemExit("build: a call in .ram_text")
@@ -192,7 +216,7 @@ def main():
         defines = [f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
                    '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
     ota = a.ota.resolve() if a.ota else build_loader()
-    app = build_app(source, defines)
+    app = build_app(source, defines, engine=source.parent == ROOT / "firmware")
     dest = OUT / f"{source.stem}.fwsc"
     package(app, ota, dest, a.product)
     print(f"app {app.stat().st_size} B, loader {ota.stat().st_size} B -> {dest.relative_to(ROOT)}")

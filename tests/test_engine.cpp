@@ -6,6 +6,7 @@
 #include "svf.h"
 #include "env.h"
 #include "gb.h"
+#include "shim/floor.h"
 
 static const float SR = 44100.f, TAU = 6.28318530718f;
 
@@ -51,7 +52,7 @@ static void cutoff_map_ends() {
 }
 static void adsr_reaches_peak_sustain_and_zero() {
     const float steps = 1378.f;                       // one step per 32-sample block
-    gb::Adsr e; e.set(0.01f, 0.05f, 0.5f, 0.05f, steps);
+    gb::Adsr e = gb::Adsr(); e.set(0.01f, 0.05f, 0.5f, 0.05f, steps);
     assert(!e.active());
     e.gate(true);
     float peak = 0.f, v = 0.f;
@@ -124,7 +125,12 @@ static void nan_does_not_reach_output() {
     for (int i = 0; i < 4410; i++) { assert(std::isfinite(buf[i])); if (std::fabs(buf[i]) > peak) peak = std::fabs(buf[i]); }
     assert(peak > 0.01f);                                // the voice still plays
 }
+static void shim_floor_matches() {
+    for (float x : {-3.5f, -1.f, -0.5f, 0.f, 0.5f, 2.f, 8388607.5f, -8388607.5f, 1e9f, -1e9f})
+        assert(gb_shim::floorInline(x) == std::floor(x));
+}
 int main() {
+    shim_floor_matches();
     lp_passes_100hz_and_cuts_8khz_at_cutoff_500();
     hp_mirrors_it();
     bp_peaks_at_cutoff();

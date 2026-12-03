@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Device only: the toolchain has newlib's C headers but no C++ library.
+#pragma once
+#include <math.h>
+#include "floor.h"
+#undef isfinite
+#undef isnan
+namespace std {
+#define F1(n) inline float n(float x) { return ::n##f(x); }
+F1(sin) F1(cos) F1(tan) F1(exp) F1(log) F1(log2) F1(sqrt) F1(fabs) F1(ceil) F1(round) F1(tanh) F1(atan) F1(exp2)
+#undef F1
+inline float floor(float x) { return gb_shim::floorInline(x); }
+inline float pow(float a, float b) { return ::powf(a, b); }
+inline float fmod(float a, float b) { return ::fmodf(a, b); }
+inline long lround(float x) { return ::lroundf(x); }
+inline bool isfinite(float x) { return __builtin_isfinite(x); }
+inline bool isnan(float x) { return __builtin_isnan(x); }
+}

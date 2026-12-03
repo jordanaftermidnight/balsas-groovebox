@@ -7,8 +7,10 @@ namespace gb {
 
 struct Adsr {
     enum Stage { IDLE, ATTACK, DECAY, RELEASE };
-    float value = 0.f, attackStep = 1.f, decayCoef = 1.f, releaseCoef = 1.f, sustain = 1.f;
-    Stage stage = IDLE;
+    // No default values: with them this compiler emits a static constructor, which nothing runs on the FM-1.
+    // Start from Adsr() (all zero), then set().
+    float value, attackStep, decayCoef, releaseCoef, sustain;
+    Stage stage;
 
     // times in seconds (decay and release: to within 1 % of the target)
     void set(float a, float d, float s, float r, float stepsPerSecond) {
