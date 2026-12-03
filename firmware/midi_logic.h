@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// MIDI parsing and what each message does. No hardware access. Include after audio_logic.h (the setting numbers).
+#ifndef MIDI_LOGIC_H
+#define MIDI_LOGIC_H
+#include <stdint.h>
+
+#define P_MODE P_COUNT                           // the filter mode: a setting without a knob bar
+
+typedef struct { uint8_t status, d1, d2; } midi_msg_t;
+typedef struct { uint8_t status, d1, have; } midi_parser_t;
+enum { ACT_ON = 1, ACT_OFF, ACT_SUSTAIN, ACT_ALL_OFF, ACT_BEND, ACT_PARAM };
+typedef struct { int kind, part, a, b; } midi_action_t;
+
+static int midi_data_bytes(uint8_t status) { return (status & 0xE0u) == 0xC0u ? 1 : 2; }
+
+// One byte from a serial line. 1 = a channel message is complete (running status kept; clock bytes ignored).
+static int midi_byte(midi_parser_t *p, uint8_t b, midi_msg_t *out) {
+    if (b >= 0xF8u)                              // real time: may come anywhere, changes nothing
+        return 0;
+    if (b >= 0x80u) {                            // system common and SysEx end running status
+        p->status = b < 0xF0u ? b : 0u;
+        p->have = 0;
+        return 0;
+    }
+    if (!p->status)
+        return 0;
+    if (midi_data_bytes(p->status) == 2 && !p->have) {
+        p->d1 = b;
+        p->have = 1;
+        return 0;
+    }
+    out->status = p->status;
+    out->d1 = p->have ? p->d1 : b;
+    out->d2 = p->have ? b : 0u;
+    p->have = 0;
+    return 1;
+}
+
+// One USB-MIDI event packet. 1 = a channel message.
+static int midi_usb(uint32_t packet, midi_msg_t *out) {
+    uint8_t cin = (uint8_t)(packet & 15u), st = (uint8_t)(packet >> 8);
+    if (cin < 8u || cin > 0xEu || (st >> 4) != cin)
+        return 0;
+    out->status = st;
+    out->d1 = (uint8_t)((packet >> 16) & 127u);
+    out->d2 = (uint8_t)((packet >> 24) & 127u);
+    return 1;
+}
+
+// Channel 0..15 -> part: channels 1..8 the poly part (2), 11 and 12 the mono parts (0, 1); 10 is for drums later.
+static int midi_part(uint8_t channel0) {
+    return channel0 < 8u ? 2 : channel0 == 10u ? 0 : channel0 == 11u ? 1 : -1;
+}
+
+// CC 74 is not used: it is the MPE "slide".
+static int midi_cc_param(uint8_t cc) {
+    switch (cc) {
+    case 70: return P_CUTOFF;
+    case 71: return P_RESONANCE;
+    case 72: return P_RELEASE;
+    case 73: return P_ATTACK;
+    case 75: return P_TIMBRE;
+    case 76: return P_COLOR;
+    case 77: return P_FENV;
+    case 78: return P_MODE;
+    }
+    return P_NONE;
+}
+
+static int midi_mode_of(int value) { return value < 43 ? 0 : value < 86 ? 1 : 2; }
+
+// 1 = the message does something. a, b: ON note, velocity; OFF note; SUSTAIN 0/1; BEND -8192..8191; PARAM id, value.
+static int midi_action(const midi_msg_t *m, midi_action_t *out) {
+    int part = midi_part((uint8_t)(m->status & 15u)), type = m->status & 0xF0;
+    if (part < 0)
+        return 0;
+    out->part = part;
+    out->a = m->d1;
+    out->b = m->d2;
+    if (type == 0x90 && m->d2) {
+        out->kind = ACT_ON;
+    } else if (type == 0x80 || type == 0x90) {
+        out->kind = ACT_OFF;
+    } else if (type == 0xE0) {
+        out->kind = ACT_BEND;
+        out->a = (int)(m->d1 | (m->d2 << 7)) - 8192;
+    } else if (type == 0xB0 && m->d1 == 64) {
+        out->kind = ACT_SUSTAIN;
+        out->a = m->d2 >= 64;
+    } else if (type == 0xB0 && (m->d1 == 120 || m->d1 == 123)) {
+        out->kind = ACT_ALL_OFF;
+    } else if (type == 0xB0 && midi_cc_param(m->d1) != P_NONE) {
+        out->kind = ACT_PARAM;
+        out->a = midi_cc_param(m->d1);
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+#endif

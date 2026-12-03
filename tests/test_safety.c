@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "../firmware/safety.h"
 #include "../firmware/audio_logic.h"
+#include "../firmware/midi_logic.h"
 
 static void test_garbage_ram_never_enters_update(void) {
     guard_t g = {0xDEADBEEF, 0xFFFFFFFF, 7, 0xAAAA, 5};
@@ -139,7 +140,76 @@ static void fx_tap_changes_mode_but_holding_it_for_a_knob_does_not(void) {
     shift_step(&s, 1, 0);
     assert(shift_step(&s, 0, 0));
 }
+static int feed(midi_parser_t *p, const uint8_t *b, int n, midi_msg_t *out) {
+    int got = 0;
+    for (int i = 0; i < n; i++) got += midi_byte(p, b[i], &out[got]);
+    return got;
+}
+static void running_status_and_realtime_bytes(void) {
+    const uint8_t b[] = {0x90, 0x3C, 0xF8, 0x64, 0x3E, 0xFE, 0x50};
+    midi_parser_t p = {0, 0, 0}; midi_msg_t m[4];
+    assert(feed(&p, b, 7, m) == 2);
+    assert(m[0].status == 0x90 && m[0].d1 == 60 && m[0].d2 == 100);
+    assert(m[1].status == 0x90 && m[1].d1 == 62 && m[1].d2 == 80);
+}
+static void sysex_is_skipped_and_ends_running_status(void) {
+    const uint8_t b[] = {0x90, 60, 100, 0xF0, 0x22, 0x24, 0xF7, 61, 90, 0x80, 60, 0};
+    midi_parser_t p = {0, 0, 0}; midi_msg_t m[4];
+    assert(feed(&p, b, 12, m) == 2 && m[0].d1 == 60 && m[1].status == 0x80);
+}
+static void data_without_status_is_ignored(void) {
+    const uint8_t b[] = {60, 100, 61, 100, 0xF2, 1, 2, 3};
+    midi_parser_t p = {0, 0, 0}; midi_msg_t m[4];
+    assert(feed(&p, b, 8, m) == 0);
+}
+static void two_byte_messages(void) {
+    const uint8_t b[] = {0xC0, 0x05, 0xD0, 0x40, 0x41};
+    midi_parser_t p = {0, 0, 0}; midi_msg_t m[4];
+    assert(feed(&p, b, 5, m) == 3 && m[0].status == 0xC0 && m[0].d1 == 5 && m[1].d1 == 0x40 && m[2].d1 == 0x41);
+}
+static void usb_packets(void) {
+    midi_msg_t m;
+    assert(midi_usb(0x643C9009u, &m) && m.status == 0x90 && m.d1 == 0x3C && m.d2 == 0x64);
+    assert(!midi_usb(0x0000F80Fu, &m) && !midi_usb(0x2422F004u, &m) && !midi_usb(0u, &m));
+}
+static void channels_route(void) {
+    for (int c = 0; c < 8; c++) assert(midi_part((uint8_t)c) == 2);
+    assert(midi_part(10) == 0 && midi_part(11) == 1);
+    assert(midi_part(8) == -1 && midi_part(9) == -1);
+    for (int c = 12; c < 16; c++) assert(midi_part((uint8_t)c) == -1);
+}
+static void cc_map(void) {
+    assert(midi_cc_param(70) == P_CUTOFF && midi_cc_param(71) == P_RESONANCE && midi_cc_param(72) == P_RELEASE);
+    assert(midi_cc_param(73) == P_ATTACK && midi_cc_param(75) == P_TIMBRE && midi_cc_param(76) == P_COLOR);
+    assert(midi_cc_param(77) == P_FENV && midi_cc_param(78) == P_MODE);
+    assert(midi_cc_param(74) == P_NONE && midi_cc_param(1) == P_NONE && midi_cc_param(64) == P_NONE);
+    assert(midi_mode_of(0) == 0 && midi_mode_of(42) == 0 && midi_mode_of(43) == 1 && midi_mode_of(86) == 2 && midi_mode_of(127) == 2);
+}
+/* what the instrument does with a message */
+static void actions(void) {
+    midi_action_t a;
+    midi_msg_t on = {0x9A, 60, 100}, off0 = {0x9A, 60, 0}, off = {0x80, 61, 5}, ped = {0xB0, 64, 127}, up = {0xB0, 64, 0};
+    midi_msg_t all = {0xBB, 123, 0}, bend = {0xE0, 0, 0x7F}, mid = {0xE0, 0, 0x40}, cut = {0xBA, 70, 33}, drums = {0x99, 36, 100};
+    assert(midi_action(&on, &a) && a.kind == ACT_ON && a.part == 0 && a.a == 60 && a.b == 100);
+    assert(midi_action(&off0, &a) && a.kind == ACT_OFF && a.a == 60);
+    assert(midi_action(&off, &a) && a.kind == ACT_OFF && a.part == 2 && a.a == 61);
+    assert(midi_action(&ped, &a) && a.kind == ACT_SUSTAIN && a.a == 1);
+    assert(midi_action(&up, &a) && a.kind == ACT_SUSTAIN && a.a == 0);
+    assert(midi_action(&all, &a) && a.kind == ACT_ALL_OFF && a.part == 1);
+    assert(midi_action(&bend, &a) && a.kind == ACT_BEND && a.a > 8000);
+    assert(midi_action(&mid, &a) && a.a == 0);
+    assert(midi_action(&cut, &a) && a.kind == ACT_PARAM && a.part == 0 && a.a == P_CUTOFF && a.b == 33);
+    assert(!midi_action(&drums, &a));
+}
 int main(void) {
+    running_status_and_realtime_bytes();
+    sysex_is_skipped_and_ends_running_status();
+    data_without_status_is_ignored();
+    two_byte_messages();
+    usb_packets();
+    channels_route();
+    cc_map();
+    actions();
     encoders_follow_the_panel();
     fx_tap_changes_mode_but_holding_it_for_a_knob_does_not();
     knob_covers_its_range_in_about_32_clicks();
