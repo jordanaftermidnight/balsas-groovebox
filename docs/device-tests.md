@@ -20,4 +20,4 @@
 |---|---|---|
 | 2026-12-03 | 1: boots, idle | voices=0, late=0, no crash |
 | 2026-12-03 | 2: first sound (first build) | clean but far too loud: output ~42 dB over range (sample alignment); fixed |
-| 2026-12-03 | 2: after the fix | owner: clean, loud enough; stops on release |
+| 2026-12-03 | 2: after the fix | owner: clean, loud enough (release to silence was confirmed on the first build) |
