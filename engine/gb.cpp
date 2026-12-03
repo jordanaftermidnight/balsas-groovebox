@@ -124,6 +124,14 @@ extern "C" void gb_note_off(int i) {
     voices[i].fenv.gate(false);
 }
 
+extern "C" void gb_kill(int i) {
+    if (i < 0 || i >= GB_VOICES) return;
+    voices[i].amp = gb::Adsr();
+    voices[i].fenv = gb::Adsr();
+    voices[i].level = 0.f;
+    applyTimes(voices[i]);
+}
+
 extern "C" void gb_render(float *out, int n) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     for (int i = 0; i < n; i++) out[i] = 0.f;

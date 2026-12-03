@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Derived from felucca-bsp examples/hwtest/hwtest.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
 //
-// Step 1 skeleton: no sound. It proves that the unit can always be replaced:
+// One voice (Balsas through our filter, played from the keys: audio.inc, controls.inc) on a platform that
+// can always be replaced:
 //   boot-loop guard   two boots in a row that never reach HEALTHY_MS end in update mode
 //   update entry      the installer replaces it over USB-MIDI
 //   key hold          OCT- and OCT+ held 5 s enter update mode
@@ -23,11 +24,13 @@
 #include "fm1_adc.h"
 #include "fm1_lcd_hw.h"
 #include "fm1_flash.h"
+#include "fm1_audio.h"
 #include "libc.c"
 #include "usb.c"
 #include "ota.c"
 #include "safety.h"
 #include "gb.h"
+#include "audio_logic.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -38,8 +41,6 @@ static volatile uint32_t ms;
 static msclock_t msclock;                             // started in app_main, before the timer
 static volatile guard_t guard __attribute__((section(".noinit")));
 static uint8_t flash_ok;                              // the expected flash part: the update may write it
-
-void fm1_alnk0_irq(void) {}                           // linked by isr_alnk0; no audio yet
 
 void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, USB at 2 kHz
 {
@@ -54,10 +55,13 @@ void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, U
 }
 extern void isr_timer5(void);
 
+#include "audio.inc"
+
 // Every reset we choose goes through here first, so it does not count as a failed boot.
 static void go_reboot(void)
 {
     guard_ok(&guard);
+    audio_stop();
     fm1_delay_ms(30);
     usb_detach();
     fm1_reboot();
@@ -65,6 +69,7 @@ static void go_reboot(void)
 static void go_update_mode(void)
 {
     guard_ok(&guard);
+    audio_stop();
     fm1_delay_ms(30);
     usb_detach();
     fm1_delay_ms(30);
@@ -73,12 +78,14 @@ static void go_update_mode(void)
 
 #include "screen.inc"
 #include "update.inc"
+#include "controls.inc"
 #include "console.inc"
 
 // A fault: red screen, then reset. The record in fm1_crash survives; the reset counts as a failed boot.
 static void fm1_fault(const fm1_crash_t *c)
 {
     (void)c;
+    audio_stop();
     lcd_rect(0, 0, 240, 240, RED);
     fm1_delay_ms(1500);
     fm1_reboot();
@@ -103,7 +110,9 @@ static void app_main(void)
     fm1_adc_init();
     usb_start();
     clock_start(&msclock, fm1_ticks());
+    controls_init();
     fm1_timer5_start(isr_timer5, 4);
+    audio_init();                                     // attaches its vector: before fm1_guard_lock_top
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_lcd_backlight(1);
@@ -122,8 +131,11 @@ static void app_main(void)
         ota_service();                                // the installer's handshake
         if (usb.ota_req) {                            // and its update: commits and resets, or comes back
             usb.ota_req = 0;
-            if (flash_ok)
-                ota_session();
+            if (flash_ok) {
+                audio_stop();                         // the flash is about to be written
+                ota_session();                        // returns only if nothing was committed
+                audio_resume();
+            }
             lcd_rect(0, 0, 240, 240, PURPLE);
             shown_hold = 0;
             shown_dot = 0xFF;
@@ -142,6 +154,7 @@ static void app_main(void)
             healthy = 1;
             guard_ok(&guard);
         }
+        controls_poll(now);
         console_poll();
         dot = usb.config ? 1u + ((now >> 9) & 1u) : 0u;
         if (dot != shown_dot) {                       // red: USB not configured; green, blinking: configured

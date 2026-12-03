@@ -39,14 +39,23 @@ static void status(void)
     putd("failed=", guard.failed);
     putd("flash_ok=", flash_ok);
     putd("fpu=", (uint32_t)(int32_t)(fpu_a * fpu_b * 1000.f));
+    putd("load=", load_us * 100u / HALF_US);
+    putd("worst_us=", worst_us);
+    putd("late=", late_blocks);
+    putd("voices=", (uint32_t)gb_active());
+    putd("bench=", (uint32_t)bench_n);
     puts_("\r\n");
 }
 
 static void command(char c)
 {
+    if ((c >= '0' && c <= '9') || c == 'a' || c == 'b') {   // 0..11 extra voices, to measure the load
+        bench_set(c <= '9' ? c - '0' : c - 'a' + 10);
+        return;
+    }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-9 a b test voices\r\n");
         break;
     case 'p':
         status();

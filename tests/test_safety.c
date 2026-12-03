@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "../firmware/safety.h"
+#include "../firmware/audio_logic.h"
 
 static void test_garbage_ram_never_enters_update(void) {
     guard_t g = {0xDEADBEEF, 0xFFFFFFFF, 7, 0xAAAA, 5};
@@ -62,7 +63,48 @@ static void test_flash_part(void) {
     assert(flash_part_ok(0x856014));
     assert(!flash_part_ok(0xB36014) && !flash_part_ok(0) && !flash_part_ok(0xFFFFFF));
 }
+static void one_long_block_does_not_shed(void) {
+    shed_t s = {0};
+    assert(!shed_step(&s, 1000) && !shed_step(&s, 2600) && !shed_step(&s, 1000) && !shed_step(&s, 2600));
+}
+static void two_long_blocks_shed(void) {
+    shed_t s = {0};
+    assert(!shed_step(&s, 2468));
+    assert(shed_step(&s, 3000));
+    assert(!shed_step(&s, 2467) && !shed_step(&s, 2467));   /* exactly the line is not over it */
+}
+static void dac_clamps(void) {
+    assert(sample_to_dac(0.f, 1.f) == 0);
+    assert(sample_to_dac(4.f, 1.f) == 0x7FFFFF00 && sample_to_dac(-4.f, 1.f) == -0x7FFFFF00);
+    assert(sample_to_dac(0.5f, 1.f) == 0x3FFFFF00 && sample_to_dac(1.f, 0.f) == 0);
+    float zero = 0.f, nan = zero / zero;
+    assert(sample_to_dac(nan, 1.f) == 0);
+}
+static void pot_ends(void) {
+    assert(pot_gain(0) == 0.f && pot_gain(7) == 0.f && pot_gain(1023) == 1.f);
+    assert(pot_gain(-1) == 0.f && pot_gain(5000) == 1.f);
+    assert(pot_gain(512) > 0.2f && pot_gain(512) < 0.3f);
+}
+static void last_key_wins_and_nothing_sticks(void) {
+    keys_t k = {0, -1};
+    assert(keys_step(&k, 0) == KEYS_SAME);
+    assert(keys_step(&k, 1u << 4) == 57);                    /* key 4 = MIDI 53 + 4 */
+    assert(keys_step(&k, 1u << 4) == KEYS_SAME);
+    assert(keys_step(&k, (1u << 4) | (1u << 9)) == 62);      /* the newer key */
+    assert(keys_step(&k, 1u << 4) == 57);                    /* released: back to the one still held */
+    assert(keys_step(&k, 0) == KEYS_OFF);
+    assert(keys_step(&k, 0) == KEYS_SAME);
+    assert(keys_step(&k, (1u << 2) | (1u << 26)) == 79);     /* both at once: the higher */
+    assert(keys_step(&k, 1u << 26) == KEYS_SAME);            /* releasing the silent one changes nothing */
+    assert(keys_step(&k, 1u << 3) == 56);                    /* swap in one step */
+    assert(keys_step(&k, 0) == KEYS_OFF);
+}
 int main(void) {
+    last_key_wins_and_nothing_sticks();
+    one_long_block_does_not_shed();
+    two_long_blocks_shed();
+    dac_clamps();
+    pot_ends();
     test_garbage_ram_never_enters_update();
     test_third_boot_after_two_failures_enters_update();
     test_healthy_boot_clears_count();

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Audio out: two halves of 128 stereo frames. The interrupt renders the free half in engine blocks.
+// Included in main.c before anything that resets or updates, which must call audio_stop() first.
+#define HALF_FRAMES 128u
+#define HALF_WORDS (HALF_FRAMES * 2u)
+#define BENCH_MAX 11             // voice 0 belongs to the keys
+
+static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
+static volatile uint8_t audio_on;
+static volatile float audio_gain;                    // from the volume pot
+static float audio_gain_now;
+static volatile uint32_t load_us, worst_us, late_blocks;
+static volatile int bench_n;                         // extra test voices sounding: 1 .. bench_n
+static shed_t shed;
+
+void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/fm1_isr.S)
+{
+    uint8_t p = fm1_audio_pending();
+    uint32_t t0, us, at, i;
+    int32_t *o;
+    float mono[GB_BLOCK];
+    fm1_audio_ack_aux(p);
+    if (!(p & FM1_AUDIO_HALF))
+        return;
+    if (!audio_on) {
+        fm1_audio_ack_half();
+        return;
+    }
+    t0 = fm1_ticks();
+    o = &abuf[fm1_audio_free_half() * HALF_WORDS];
+    for (at = 0; at < HALF_FRAMES; at += GB_BLOCK) {
+        float g = audio_gain_now, step = (audio_gain - g) * (0.25f / (float)GB_BLOCK);
+        gb_render(mono, GB_BLOCK);
+        for (i = 0; i < GB_BLOCK; i++) {
+            g += step;
+            o[2u * (at + i)] = o[2u * (at + i) + 1u] = sample_to_dac(mono[i], g);
+        }
+        audio_gain_now = g;
+    }
+    fm1_audio_ack_half();
+    us = (fm1_ticks() - t0) / FM1_TICKS_PER_US;      // includes the timer interrupt that nests here
+    load_us = (load_us * 31u + us) / 32u;
+    if (us > worst_us)
+        worst_us = us;
+    if (us > HALF_US)
+        late_blocks++;
+    if (shed_step(&shed, us) && bench_n > 0) {       // overload: drop a test voice at once
+        gb_kill(bench_n);
+        bench_n--;
+    }
+}
+extern void isr_alnk0(void);
+
+static void audio_init(void)                         // once, with interrupts off, before the vectors are locked
+{
+    fm1_audio_init(abuf, HALF_WORDS, isr_alnk0, 3);
+    audio_on = 1;
+}
+
+static void audio_stop(void)                         // before any update, reset or crash screen
+{
+    audio_on = 0;
+    fm1_audio_stop();
+}
+
+static void audio_resume(void)                       // an update that came back without writing
+{
+    uint32_t i;
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        abuf[i] = 0;
+    audio_on = 1;
+    FM1_ALNK_CON0 |= 0x800u;
+}
+
+// the engine is also touched by the audio interrupt: hold it off while changing notes and sounds
+static void note_on(int voice, int note)
+{
+    uint32_t f = irq_save();
+    gb_note_on(voice, note);
+    irq_restore(f);
+}
+static void note_off(int voice)
+{
+    uint32_t f = irq_save();
+    gb_note_off(voice);
+    irq_restore(f);
+}
+
+static void bench_set(int n)
+{
+    uint32_t f;
+    int i;
+    n = n < 0 ? 0 : n > BENCH_MAX ? BENCH_MAX : n;
+    f = irq_save();
+    for (i = 1; i <= BENCH_MAX; i++) {
+        if (i <= n && i > bench_n)
+            gb_note_on(i, 41 + i * 4);
+        else if (i > n && i <= bench_n)
+            gb_note_off(i);
+    }
+    bench_n = n;
+    shed.over = 0;
+    worst_us = 0;                                    // measure this setting
+    irq_restore(f);
+}

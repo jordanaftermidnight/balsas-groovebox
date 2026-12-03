@@ -21,6 +21,7 @@ void gb_note_on(int voice, int midi_note);   // voice 0..GB_VOICES-1; others ign
 void gb_note_off(int voice);
 void gb_render(float *out, int n);           // mono, n <= GB_BLOCK, replaces out; within -1..1
 int gb_active(void);                         // voices still sounding
+void gb_kill(int voice);                     // stop at once, no release (overload)
 #ifdef GB_TEST
 void gb_test_poison(int voice);              // put a NaN in the voice's filter
 #endif

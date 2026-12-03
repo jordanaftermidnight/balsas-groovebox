@@ -129,7 +129,15 @@ static void shim_floor_matches() {
     for (float x : {-3.5f, -1.f, -0.5f, 0.f, 0.5f, 2.f, 8388607.5f, -8388607.5f, 1e9f, -1e9f})
         assert(gb_shim::floorInline(x) == std::floor(x));
 }
+static void kill_silences_at_once_whatever_the_release() {
+    gb_patch_t p; fresh(&p); p.release = 127; gb_set_patch(&p);
+    gb_note_on(0, 60); render(buf, 4410); gb_kill(0); gb_kill(-1); gb_kill(99);
+    assert(gb_active() == 0);
+    render(buf, 4410);
+    for (int i = 0; i < 4410; i++) assert(buf[i] == 0.f);
+}
 int main() {
+    kill_silences_at_once_whatever_the_release();
     shim_floor_matches();
     lp_passes_100hz_and_cuts_8khz_at_cutoff_500();
     hp_mirrors_it();
