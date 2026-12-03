@@ -17,3 +17,4 @@ __pycache__/
 /measure.py
 /measure_mix.py
 /restore-stock.sh
+/logs/
