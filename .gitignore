@@ -1,0 +1,12 @@
+/backup/
+/reference/
+/results/
+/venv/
+/felucca/
+/spike-balsas/
+/unbricker/
+/build/
+/.superpowers/
+*.fwsc
+*.bin
+__pycache__/

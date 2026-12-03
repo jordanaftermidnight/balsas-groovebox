@@ -1,0 +1,179 @@
+# FM-1 groovebox firmware: design
+
+Date: 2026-12-03, second draft (own code, on `felucca-bsp`). Status: **approved 2026-12-03.**
+
+Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs an answer.
+
+## Intent
+
+Own firmware for the M-VAVE FM-1 (board "DX7 MB V07", JieLi AC791N): a small groovebox in the spirit of the Electribe
+EA-1 and kit 1, a companion to a Push 3 standalone, playable with MPE / polyphonic aftertouch over MIDI, with Balsas as
+its synth voice. Own filter and own features throughout. [you]
+
+## Goals
+
+- Sampled drums from the owner's samples, 7 to 8 lanes, independent locks per lane. [you; call: build 8]
+- Two mono Balsas parts and one 4-voice MPE Balsas part, each voice with our own filter. [you]
+- Up to 12 sounding voices with voice priority. [you: test 10 to 12; call: 12, fallback 10]
+- Sequencer with parameter locks, ratchets, nudge and probability. No step conditions. [you: hide; call: not built]
+- Plays from the Push 3 and follows its clock. [you: companion; call: clock follow]
+
+## Non-goals (first version)
+
+- Vocoder. [you, from the earlier proposal]
+- Balsas Bytebeat, CV, S/PDIF and module hardware features. [call]
+- Bluetooth, Wi-Fi, USB host, second core, other devices. [call: second core can be a later speed-up]
+- A designed UI. [you: later]
+- Reading Felucca projects or presets. [call]
+- Hardware mods. [call]
+
+## Anti-goals (a failure even if it runs)
+
+- Mono or poly notes cut by drums.
+- Audible dropouts in normal playing.
+- A build that cannot be replaced over USB or recovered with the tools already tested.
+
+## Approaches
+
+**Base.** (a) Own app on fm1-base: boot guard, drivers, storage, simulator ready; beta. (b) **Own app and platform on
+`felucca-bsp`** [picked, you]: more ownership; screen drawing, panel handling, storage, simulator and boot guard are
+ours to write. (c) Everything including chip drivers and startup: highest risk to the unit, no musical gain. (An
+earlier draft forked Felucca; dropped so the code is our own.)
+
+**Drums.** (a) Synthesized drums. (b) **Sampled drums** [picked, you]: independent lane settings, like Electribe 2 and
+Digitakt. (c) A synth drum engine of our own: possible later.
+
+**Voice limit.** (a) 8: does not fit 2 + 4 + drums. (b) **12** [picked]: ran in testing, thin margin. (c) 10: fallback.
+
+## What we reuse and what we write
+
+| Reused, `felucca-bsp` (MPL-2.0) | Written by us |
+|---|---|
+| Chip startup, clock, interrupts, guards | Main loop, **boot-loop guard**, crash report |
+| USB MIDI / serial / audio, TRS UART | MIDI and MPE handling, console |
+| Flash driver | Storage, project format (two copies per object) |
+| Update loader, packaging, installer, rescue tool | Update entry hooks |
+| Screen transfer, key and knob scan, audio DMA | Drawing, fonts, controls, LEDs |
+| | Audio engine, voices, filter, drums, effects, sequencer, Mac simulator and tests |
+| JieLi SDK boot files (Apache-2.0) | |
+
+- `examples/hwtest` already has a boot guard, an update entry and a USB console. Start from that skeleton (MPL-2.0
+  files stay MPL-2.0). [call]
+- New code is written from this design. Felucca's source was read during exploration; it is not copied or ported.
+  Facts learned about the chip are used. [call]
+
+## Layout
+
+| Part | Voices |
+|---|---|
+| 1: drums, 8 lanes | 6 normally, see priority |
+| 2: Balsas, mono | 1, reserved |
+| 3: Balsas, mono | 1, reserved |
+| 4: Balsas, poly, MPE | 4, reserved |
+
+## Voice priority [call]
+
+- Shared limit 12. The six synth reservations are guaranteed.
+- Drums may use any free voice, including idle reserved ones. A synth note takes it back from the oldest drum hit.
+- A taken voice fades over one 32-sample block.
+- A lane is mono: a new hit restarts it. Closed hat chokes open hat.
+- Part 4 beyond 4 notes: take the oldest released, then oldest held, never the lowest held note.
+- Overload (two audio blocks in a row above 85 %): drop the oldest drum hit, then the oldest released synth tail, then a
+  held poly note that is not the lowest. Never a mono part.
+
+## Voices
+
+- Balsas from `jordanaftermidnight/balsas` at a2107a6, kept as C++, with shims for `<cmath>` and `<cstdint>`. [call]
+- All our code uses single-precision float, built with `-mcpu=r3 -mfprev1 -ffp-contract=off`. No `double`. [call]
+- Float traps (EMU_CON bits 16 to 20) cleared at startup. [call]
+- Per voice: Balsas shape, our filter, our amplitude and filter envelopes, glide and smoothing. One LFO per part. [call]
+- **Filter: our own.** [you] A 2-pole state-variable filter (low, band, high pass; cutoff, resonance; zero-delay form),
+  written from the published method, in float. [call]
+- Shape order: Analog, PM, Fold, Warp / Reso, Formant, Table. [you, from the earlier proposal] Each measured on the
+  device before it is kept.
+- PM, Fold, Warp and Reso use `sin` / `cos` per sample, which are software calls here: use tables. [call]
+- Table needs 131,840 bytes as floats. Whether it fits depends on our memory map; decide when reached. [call]
+
+## Drums and samples
+
+- Per lane: sample, level, tune, decay, pan. [call]
+- Own upload tool on the Mac, over USB. Samples kept in flash and read in place. [call]
+- Format: mono 16-bit at 44.1 kHz. About 2.7 s of audio per 240 KB; the real size is set with the flash map. A smaller
+  format is added only if that is too little. [call]
+- No built-in kit. [call]
+
+## Sequencer and effects
+
+- 4 parts, 16 steps a page, up to 64 steps. [call; 16 steps from the earlier proposal]
+- Notes, velocity, length, parameter locks (per drum lane on part 1), ratchets x1 to x4, nudge, probability, swing.
+  [you for locks, ratchets, nudge, probability]
+- A locked drum step changes only that lane; a hit keeps its values until it ends. [call]
+- Motion recording on 2 knobs. One delay. [call, from the earlier proposal]
+- 8 projects. [call]
+
+## Screens and controls (first version)
+
+Plain and functional: part and engine page, parameter pages on the encoders, a step grid on keys and LEDs, tempo,
+project save and load, CPU load. [call] The designed UI is a later version and may cut features to fit the FM-1's
+screen. [you]
+
+## MIDI
+
+- Part 4 is an MPE lower zone: per-note pitch bend, CC74, channel pressure; polyphonic aftertouch also accepted. [you]
+- MPE members 2 to 8, drums on 10, part 2 on 11, part 3 on 12, all settable. [call]
+- Clock, start and stop followed. [call]
+- USB or TRS to the Push 3: **unverified** which is practical.
+
+## Safety rules
+
+- First build to reach the unit: skeleton only, with the boot guard (two failed boots enter update mode), update over
+  USB and update mode by key hold. Each is tried on the device before any sound code is added. [call]
+- Every later build keeps those three.
+- Recovery tools and the flash dump are in `../backup` and `../unbricker`. Writing a dump back has not been tried. An
+  interrupted install may need the RP2040 Transporter (not built).
+- No flashing without the owner's go-ahead.
+
+## Evidence so far
+
+Measured on this unit on 2026-12-03 with Balsas Analog **inside Felucca**: about 6 % CPU per voice; 6 Balsas 54 %;
+10 voices 69 %; up to 12 voices 73 % (slowest block 2.62 of 2.90 ms). Our platform, filter and sample drums will give
+different numbers: treat these as estimates and measure again at each step. Build facts: JieLi clang 4.0.1 compiles
+Balsas unchanged; r3 `libm` links.
+
+## Later (each needs its own design)
+
+- Designed UI. VST plugin, web synth, future hardware groovebox. [you]
+- To keep that open, voices, filter, drums, priority and sequencer have no hardware access and build on a computer.
+  [call]
+- Licence: our own files GPL-3.0-or-later, matching Balsas; `felucca-bsp` files stay MPL-2.0. As author you may
+  relicense your own code for the other forms. [open: change if you want another licence]
+
+## UI ideas (collect here)
+
+- Electribe-style layout; features may be cut to fit the FM-1's screen. [you]
+
+## Done means
+
+1. Boots, updates over USB, and saves and restores projects across power-off.
+2. 2 + 4 Balsas notes with filter and 6 drum lanes running from the sequencer, with locks, for 10 minutes: no synth
+   voice lost, no new late blocks. If this fails at 12 voices, the limit drops to 10.
+3. A lock on one drum lane changes only that lane.
+4. Per-note bend, slide and pressure from the Push 3 on part 4.
+
+## Build order
+
+1. Skeleton and safety (boot guard, update, update mode), on the device.
+2. Audio engine, one Balsas voice, our filter; Mac simulator; measure.
+3. Voices and priority; MIDI.
+4. Screens and controls enough to use it.
+5. Sample upload and drum lanes.
+6. Sequencer, then lane locks.
+7. Storage of projects.
+8. MPE.
+9. Delay, then further Balsas shapes one at a time.
+
+This is large. Each step ends in something that runs, and gets its own plan. [call]
+
+## Left to the builder
+
+File layout, flash and memory maps, font, test harness, console commands.
