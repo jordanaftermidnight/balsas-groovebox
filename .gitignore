@@ -16,3 +16,4 @@ __pycache__/
 /fm1status.py
 /measure.py
 /measure_mix.py
+/restore-stock.sh
