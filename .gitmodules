@@ -1,3 +1,6 @@
 [submodule "bsp"]
 	path = bsp
 	url = https://github.com/hugelton/felucca-bsp.git
+[submodule "balsas"]
+	path = balsas
+	url = https://github.com/jordanaftermidnight/balsas.git
