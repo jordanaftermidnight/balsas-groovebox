@@ -80,10 +80,15 @@ static void dac_clamps(void) {
     float zero = 0.f, nan = zero / zero;
     assert(sample_to_dac(nan, 1.f) == 0);
 }
+/* the loudest the unit may ever be: half of full scale (-6 dB), whatever the engine puts out */
+static void full_volume_and_full_signal_stay_6db_under_full_scale(void) {
+    assert(sample_to_dac(1.f, pot_gain(1023)) == 0x3FFFFF00);
+    assert(sample_to_dac(100.f, pot_gain(5000)) == 0x3FFFFF00 && sample_to_dac(-100.f, pot_gain(1023)) == -0x3FFFFF00);
+}
 static void pot_ends(void) {
-    assert(pot_gain(0) == 0.f && pot_gain(7) == 0.f && pot_gain(1023) == 1.f);
-    assert(pot_gain(-1) == 0.f && pot_gain(5000) == 1.f);
-    assert(pot_gain(512) > 0.2f && pot_gain(512) < 0.3f);
+    assert(pot_gain(0) == 0.f && pot_gain(7) == 0.f && pot_gain(1023) == MAX_GAIN);
+    assert(pot_gain(-1) == 0.f && pot_gain(5000) == MAX_GAIN && MAX_GAIN == 0.5f);
+    assert(pot_gain(512) > 0.1f && pot_gain(512) < 0.15f);
 }
 static void last_key_wins_and_nothing_sticks(void) {
     keys_t k = {0, -1};
@@ -104,6 +109,7 @@ int main(void) {
     one_long_block_does_not_shed();
     two_long_blocks_shed();
     dac_clamps();
+    full_volume_and_full_signal_stay_6db_under_full_scale();
     pot_ends();
     test_garbage_ram_never_enters_update();
     test_third_boot_after_two_failures_enters_update();

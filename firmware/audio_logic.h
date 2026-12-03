@@ -9,6 +9,7 @@
 #define KEY_BASE_NOTE 53         // MIDI note of the lowest of the 27 keys
 #define KEYS_OFF (-1)
 #define KEYS_SAME (-2)
+#define MAX_GAIN 0.5f            // the loudest output: 6 dB under full scale, into headphones
 
 typedef struct { uint8_t over; } shed_t;
 typedef struct { uint32_t held; int sounding; } keys_t;   // sounding: key index, -1 none
@@ -19,23 +20,22 @@ static int shed_step(shed_t *s, uint32_t block_us) {
     return s->over == 3u;
 }
 
-// -1..1 -> 24-bit left-justified; anything outside is clamped, a NaN is silence.
+// x is clamped to -1..1 (a NaN is silence) BEFORE the gain, so the gain is the ceiling; -> 24-bit left-justified.
 static int32_t sample_to_dac(float x, float gain) {
-    float y = x * gain;
-    if (!(y > -1.f))
-        y = y < 0.f ? -1.f : 0.f;
-    if (y > 1.f)
-        y = 1.f;
-    return (int32_t)(y * 8388607.f) * 256;
+    if (!(x > -1.f))
+        x = x < 0.f ? -1.f : 0.f;
+    if (x > 1.f)
+        x = 1.f;
+    return (int32_t)(x * gain * 8388607.f) * 256;
 }
 
-// The volume pot, 0..1023, squared; the bottom of its travel is silent.
+// The volume pot, 0..1023, squared, up to MAX_GAIN; the bottom of its travel is silent.
 static float pot_gain(int32_t adc) {
     float v;
     if (adc < 8)
         return 0.f;
     v = adc >= 1023 ? 1.f : (float)adc * (1.f / 1023.f);
-    return v * v;
+    return v * v * MAX_GAIN;
 }
 
 static int highest_bit(uint32_t m) {
