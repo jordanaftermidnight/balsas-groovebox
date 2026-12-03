@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The hooks ota.c takes from the application, from felucca-bsp examples/hwtest/hwtest.c.
 static uint32_t ota_now_ms(void) { return ms; }
-static void ota_idle(void) { fm1_wdt_feed(); }
+static void ota_idle(void)
+{
+    fm1_wdt_feed();
+    midi_discard();          // audio is stopped: nothing else reads MIDI, and a full queue blocks the update
+}
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
 static int ota_erase(uint32_t off)
 {

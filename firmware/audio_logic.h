@@ -7,12 +7,10 @@
 #define SHED_US 2467u            // 85 % of a 128-frame half at 44.1 kHz (2902 us)
 #define HALF_US 2902u
 #define KEY_BASE_NOTE 53         // MIDI note of the lowest of the 27 keys
-#define KEYS_OFF (-1)
-#define KEYS_SAME (-2)
 #define MAX_GAIN 0.5f            // the loudest output: 6 dB under full scale, into headphones
 
 typedef struct { uint8_t over; } shed_t;
-typedef struct { uint32_t held; int sounding; } keys_t;   // sounding: key index, -1 none
+typedef struct { uint32_t held; } keys_t;
 
 // 1 = two blocks in a row above SHED_US: drop a voice.
 static int shed_step(shed_t *s, uint32_t block_us) {
@@ -74,27 +72,12 @@ static int shift_step(shift_t *s, int down, int knob_turned) {
     return tap;
 }
 
-static int highest_bit(uint32_t m) {
-    int i = -1;
-    while (m) {
-        m >>= 1;
-        i++;
-    }
-    return i;
-}
-
-// One voice, last key wins. Returns the MIDI note to start, KEYS_OFF to release, or KEYS_SAME.
-static int keys_step(keys_t *k, uint32_t mask) {
-    uint32_t fresh = mask & ~k->held;
+// The keys pressed since the last call (returned) and released since then.
+static uint32_t keys_changed(keys_t *k, uint32_t mask, uint32_t *released) {
+    uint32_t pressed = mask & ~k->held;
+    *released = k->held & ~mask;
     k->held = mask;
-    if (fresh) {
-        k->sounding = highest_bit(fresh);
-        return KEY_BASE_NOTE + k->sounding;
-    }
-    if (k->sounding < 0 || (mask & (1u << k->sounding)))
-        return KEYS_SAME;
-    k->sounding = highest_bit(mask);
-    return k->sounding < 0 ? KEYS_OFF : KEY_BASE_NOTE + k->sounding;
+    return pressed;
 }
 
 #endif

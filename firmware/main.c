@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Derived from felucca-bsp examples/hwtest/hwtest.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
 //
-// One voice (Balsas through our filter, played from the keys: audio.inc, controls.inc) on a platform that
-// can always be replaced:
+// Two mono parts and a 4-voice poly part (Balsas through our filter), played from the keys and MIDI (audio.inc,
+// midi.inc, controls.inc), on a platform that can always be replaced:
 //   boot-loop guard   two boots in a row that never reach HEALTHY_MS end in update mode
 //   update entry      the installer replaces it over USB-MIDI
 //   key hold          OCT- and OCT+ held 5 s enter update mode
@@ -25,12 +25,15 @@
 #include "fm1_lcd_hw.h"
 #include "fm1_flash.h"
 #include "fm1_audio.h"
+#include "fm1_uart.h"
 #include "libc.c"
 #include "usb.c"
 #include "ota.c"
 #include "safety.h"
 #include "gb.h"
+#include "parts.h"
 #include "audio_logic.h"
+#include "midi_logic.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -56,6 +59,7 @@ void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, U
 extern void isr_timer5(void);
 
 #include "audio.inc"
+#include "midi.inc"
 
 // Every reset we choose goes through here first, so it does not count as a failed boot.
 static void go_reboot(void)
@@ -106,7 +110,7 @@ static void app_main(void)
     gb_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
-    controls_init();
+    midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     controls_draw();
     fm1_input_init();
     fm1_adc_init();
@@ -135,6 +139,7 @@ static void app_main(void)
             if (flash_ok) {
                 audio_stop();                         // the flash is about to be written
                 ota_session();                        // returns only if nothing was committed
+                gb_panic();
                 audio_resume();
             }
             lcd_rect(0, 0, 240, 240, PURPLE);
@@ -158,6 +163,7 @@ static void app_main(void)
             healthy = 1;
             guard_ok(&guard);
         }
+        midi_watch();
         controls_poll(now);
         console_poll();
         dot = usb.config ? 1u + ((now >> 9) & 1u) : 0u;

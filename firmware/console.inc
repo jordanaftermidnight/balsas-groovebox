@@ -44,25 +44,27 @@ static void status(void)
     putd("late=", late_blocks);
     putd("voices=", (uint32_t)gb_active());
     putd("bench=", (uint32_t)bench_n);
+    putd("midi=", midi_count);
+    putd("part=", (uint32_t)selected);
     puts_("patch=");
     {
         uint32_t i;
         for (i = 0; i < P_COUNT; i++)
-            putd("", (uint32_t)*knob_param[i]);
+            putd("", (uint32_t)*patch_field(selected, (int)i));
     }
-    putd("mode=", (uint32_t)patch.mode);
+    putd("mode=", (uint32_t)patches[selected].mode);
     puts_("\r\n");
 }
 
 static void command(char c)
 {
-    if ((c >= '0' && c <= '9') || c == 'a' || c == 'b') {   // 0..11 extra voices, to measure the load
-        bench_set(c <= '9' ? c - '0' : c - 'a' + 10);
+    if (c >= '0' && c <= '6') {                       // 0..6 extra voices, to measure the load
+        bench_set(c - '0');
         return;
     }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-9 a b test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-6 test voices\r\n");
         break;
     case 'p':
         status();

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Talk to the unit over its USB serial console: device.py status|crash|uboot|crashtest|latecrashtest, or bench N (0..11 extra voices)"""
+"""Talk to the unit over its USB serial console: device.py status|crash|uboot|crashtest|latecrashtest, or bench N (0..6 extra voices)"""
 import glob
 import os
 import select
@@ -34,8 +34,8 @@ def ask(cmd: bytes, wait=0.6) -> str:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "bench" and sys.argv[2].isdigit() and int(sys.argv[2]) <= 11:
-        ask("0123456789ab"[int(sys.argv[2])].encode(), 0.2)
+    if len(sys.argv) == 3 and sys.argv[1] == "bench" and sys.argv[2].isdigit() and int(sys.argv[2]) <= 6:
+        ask(sys.argv[2].encode(), 0.2)
         time.sleep(1.0)
         print(ask(b"p").strip())
     elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:

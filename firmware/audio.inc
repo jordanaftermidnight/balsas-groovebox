@@ -3,7 +3,8 @@
 // Included in main.c before anything that resets or updates, which must call audio_stop() first.
 #define HALF_FRAMES 128u
 #define HALF_WORDS (HALF_FRAMES * 2u)
-#define BENCH_MAX 11             // voice 0 belongs to the keys
+#define BENCH_MAX 6              // the spare voices (6..11, drums later): voices 0..5 belong to the parts
+#define BENCH_VOICE(i) (5 + (i))   // i = 1..BENCH_MAX
 
 static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
 static volatile uint8_t audio_on;
@@ -12,6 +13,7 @@ static float audio_gain_now;
 static volatile uint32_t load_us, worst_us, late_blocks;
 static volatile int bench_n;                         // extra test voices sounding: 1 .. bench_n
 static shed_t shed;
+static void midi_poll(void);                         // midi.inc
 
 void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/fm1_isr.S)
 {
@@ -27,6 +29,7 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
         return;
     }
     t0 = fm1_ticks();
+    midi_poll();
     o = &abuf[fm1_audio_free_half() * HALF_WORDS];
     for (at = 0; at < HALF_FRAMES; at += GB_BLOCK) {
         float g = audio_gain_now, step = (audio_gain - g) * (0.25f / (float)GB_BLOCK);
@@ -45,7 +48,7 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
     if (us > HALF_US)
         late_blocks++;
     if (shed_step(&shed, us) && bench_n > 0) {       // overload: drop a test voice at once
-        gb_kill(bench_n);
+        gb_kill(BENCH_VOICE(bench_n));
         bench_n--;
     }
 }
@@ -73,16 +76,16 @@ static void audio_resume(void)                       // an update that came back
 }
 
 // the engine is also touched by the audio interrupt: hold it off while changing notes and sounds
-static void note_on(int voice, int note)
+static void part_on(int part, int note, int velocity)
 {
     uint32_t f = irq_save();
-    gb_note_on(voice, note);
+    gb_part_note_on(part, note, velocity);
     irq_restore(f);
 }
-static void note_off(int voice)
+static void part_off(int part, int note)
 {
     uint32_t f = irq_save();
-    gb_note_off(voice);
+    gb_part_note_off(part, note);
     irq_restore(f);
 }
 
@@ -94,9 +97,9 @@ static void bench_set(int n)
     f = irq_save();
     for (i = 1; i <= BENCH_MAX; i++) {
         if (i <= n && i > bench_n)
-            gb_note_on(i, 41 + i * 4);
+            gb_voice_on(BENCH_VOICE(i), 41 + i * 4, 100);
         else if (i > n && i <= bench_n)
-            gb_note_off(i);
+            gb_voice_off(BENCH_VOICE(i));
     }
     bench_n = n;
     shed.over = 0;

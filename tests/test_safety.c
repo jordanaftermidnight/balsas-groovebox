@@ -95,19 +95,16 @@ static void pot_ends(void) {
     assert(pot_gain(-1) == 0.f && pot_gain(5000) == MAX_GAIN && MAX_GAIN == 0.5f);
     assert(pot_gain(512) > 0.1f && pot_gain(512) < 0.15f);
 }
-static void last_key_wins_and_nothing_sticks(void) {
-    keys_t k = {0, -1};
-    assert(keys_step(&k, 0) == KEYS_SAME);
-    assert(keys_step(&k, 1u << 4) == 57);                    /* key 4 = MIDI 53 + 4 */
-    assert(keys_step(&k, 1u << 4) == KEYS_SAME);
-    assert(keys_step(&k, (1u << 4) | (1u << 9)) == 62);      /* the newer key */
-    assert(keys_step(&k, 1u << 4) == 57);                    /* released: back to the one still held */
-    assert(keys_step(&k, 0) == KEYS_OFF);
-    assert(keys_step(&k, 0) == KEYS_SAME);
-    assert(keys_step(&k, (1u << 2) | (1u << 26)) == 79);     /* both at once: the higher */
-    assert(keys_step(&k, 1u << 26) == KEYS_SAME);            /* releasing the silent one changes nothing */
-    assert(keys_step(&k, 1u << 3) == 56);                    /* swap in one step */
-    assert(keys_step(&k, 0) == KEYS_OFF);
+static void key_events_report_each_press_and_release(void) {
+    keys_t k = {0};
+    uint32_t up = 99;
+    assert(keys_changed(&k, 0, &up) == 0 && up == 0);
+    assert(keys_changed(&k, 1u << 4, &up) == 1u << 4 && up == 0);
+    assert(keys_changed(&k, 1u << 4, &up) == 0 && up == 0);
+    assert(keys_changed(&k, (1u << 4) | (1u << 9) | (1u << 26), &up) == ((1u << 9) | (1u << 26)) && up == 0);
+    assert(keys_changed(&k, 1u << 9, &up) == 0 && up == ((1u << 4) | (1u << 26)));
+    assert(keys_changed(&k, 1u << 2, &up) == 1u << 2 && up == 1u << 9);     /* both in one step */
+    assert(keys_changed(&k, 0, &up) == 0 && up == 1u << 2);
 }
 /* full travel in about 32 clicks, so a change is heard at once; never outside 0..127 */
 static void knob_covers_its_range_in_about_32_clicks(void) {
@@ -213,7 +210,7 @@ int main(void) {
     encoders_follow_the_panel();
     fx_tap_changes_mode_but_holding_it_for_a_knob_does_not();
     knob_covers_its_range_in_about_32_clicks();
-    last_key_wins_and_nothing_sticks();
+    key_events_report_each_press_and_release();
     one_long_block_does_not_shed();
     two_long_blocks_shed();
     dac_clamps();

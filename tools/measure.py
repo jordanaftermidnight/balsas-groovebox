@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Wait for a key to be held on the unit, then read the load with 0..11 extra voices. -> results/LABEL.csv"""
+"""Wait for a key to be held on the unit, then read the load with 0..6 extra voices. -> results/LABEL.csv"""
 import csv
 import os
 import re
@@ -25,8 +25,8 @@ def main(label, wait=180):
         time.sleep(0.3)
     rows = []
     try:
-        for n in range(12):
-            device.ask("0123456789ab"[n].encode(), 0.1)
+        for n in range(7):
+            device.ask(str(n).encode(), 0.1)
             time.sleep(1.6)
             got = []
             for _ in range(6):
