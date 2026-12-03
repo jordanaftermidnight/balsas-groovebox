@@ -25,3 +25,4 @@
 | 2026-12-03 | 4: update while a key is held | owner: sound stopped cleanly, no click; Felucca installed |
 | 2026-12-03 | 5: update mode by keys while a note plays | owner: stopped cleanly, came back cleanly |
 | 2026-12-03 | 6: load, default sound | 1 voice 6 %, 6 voices 39 %, 10 voices 66-67 % (worst block 1.97-2.16 ms), 11 voices 73 % (2.17 ms) of 2.90 ms; about 6.7 % a voice; no late blocks, none dropped. In the last two rows of that run the key voice was not counted (cause not confirmed). Repeated with the key held: 12 voices 79-80 %, worst block 2.36 ms, no late blocks, none dropped. |
+| 2026-12-03 | 7: crash test at boot (X), audio build | update mode 5.2 s after the command |
