@@ -9,3 +9,4 @@
 | 2026-12-03 | 3 (first install with our own loader, main.fwsc) | done; status ok, no crash; after console reboot, 1.6 s later ms=650 (clock starts at zero) |
 | 2026-12-03 | 3 (Felucca and back to main.fwsc again) | owner: both finished; status ok |
 | 2026-12-03 | 4: OCT keys | btn=1 (OCT-), 2 (OCT+), 3 (both); 2 s hold released: kept running; 5.0 s hold: WL80UBOOT1.00; power cycle returned to our firmware; owner saw squares appear and clear ("all good") |
+| 2026-12-03 | 5: crash test at boot (X) | red twice, update mode 5.3 s after the command; power cycle returned to purple |
