@@ -13,3 +13,11 @@
 | 2026-12-03 | 5a: late crash test (Y) | ran, crashed, ran, crashed, update mode 10.8 s after the command; power cycle returned to purple |
 | 2026-12-03 | 5b: stock V15 installed from our firmware, then main.fwsc installed from stock (stock starts our loader) | owner: all worked; FM-1_701 |
 | 2026-12-03 | 6: five power cycles, 15 s or more each | owner: all five came up; never update mode |
+
+## Step 2: audio engine
+
+| Date | Step | Seen |
+|---|---|---|
+| 2026-12-03 | 1: boots, idle | voices=0, late=0, no crash |
+| 2026-12-03 | 2: first sound (first build) | clean but far too loud: output ~42 dB over range (sample alignment); fixed |
+| 2026-12-03 | 2: after the fix | owner: clean, loud enough; stops on release |
