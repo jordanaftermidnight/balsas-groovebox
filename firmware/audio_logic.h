@@ -20,13 +20,14 @@ static int shed_step(shed_t *s, uint32_t block_us) {
     return s->over == 3u;
 }
 
-// x is clamped to -1..1 (a NaN is silence) BEFORE the gain, so the gain is the ceiling; -> 24-bit left-justified.
+// x is clamped to -1..1 (a NaN is silence) BEFORE the gain, so the gain is the ceiling. The converter takes
+// RIGHT-aligned 24-bit samples (full scale +-8388607), whatever fm1_audio.h's "left-justified" suggests.
 static int32_t sample_to_dac(float x, float gain) {
     if (!(x > -1.f))
         x = x < 0.f ? -1.f : 0.f;
     if (x > 1.f)
         x = 1.f;
-    return (int32_t)(x * gain * 8388607.f) * 256;
+    return (int32_t)(x * gain * 8388607.f);
 }
 
 // The volume pot, 0..1023, squared, up to MAX_GAIN; the bottom of its travel is silent.

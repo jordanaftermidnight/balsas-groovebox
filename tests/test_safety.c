@@ -75,15 +75,19 @@ static void two_long_blocks_shed(void) {
 }
 static void dac_clamps(void) {
     assert(sample_to_dac(0.f, 1.f) == 0);
-    assert(sample_to_dac(4.f, 1.f) == 0x7FFFFF00 && sample_to_dac(-4.f, 1.f) == -0x7FFFFF00);
-    assert(sample_to_dac(0.5f, 1.f) == 0x3FFFFF00 && sample_to_dac(1.f, 0.f) == 0);
+    assert(sample_to_dac(4.f, 1.f) == 8388607 && sample_to_dac(-4.f, 1.f) == -8388607);
+    assert(sample_to_dac(0.5f, 1.f) == 4194303 && sample_to_dac(1.f, 0.f) == 0);
     float zero = 0.f, nan = zero / zero;
     assert(sample_to_dac(nan, 1.f) == 0);
 }
 /* the loudest the unit may ever be: half of full scale (-6 dB), whatever the engine puts out */
 static void full_volume_and_full_signal_stay_6db_under_full_scale(void) {
-    assert(sample_to_dac(1.f, pot_gain(1023)) == 0x3FFFFF00);
-    assert(sample_to_dac(100.f, pot_gain(5000)) == 0x3FFFFF00 && sample_to_dac(-100.f, pot_gain(1023)) == -0x3FFFFF00);
+    const int32_t ceiling = 1 << 22;                /* half of the converter's 24-bit full scale */
+    for (int adc = 0; adc <= 5000; adc++) {
+        assert(sample_to_dac(100.f, pot_gain(adc)) <= ceiling);
+        assert(sample_to_dac(-100.f, pot_gain(adc)) >= -ceiling);
+    }
+    assert(sample_to_dac(1.f, pot_gain(1023)) == ceiling - 1);
 }
 static void pot_ends(void) {
     assert(pot_gain(0) == 0.f && pot_gain(7) == 0.f && pot_gain(1023) == MAX_GAIN);
