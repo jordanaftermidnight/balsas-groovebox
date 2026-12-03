@@ -36,3 +36,4 @@
 | 2026-12-03 | 2: midi_test.py notes (USB) | owner: all sounded correct; 61 messages a run, voices 0 afterwards, no late blocks |
 | 2026-12-03 | 3: 10 s flood of notes and clock, then install at once | owner: installed (stream not audible: each note on and off arrived within one audio block). Repeated 5 s flood: all 3929 messages counted, no late blocks |
 | 2026-12-03 | 4: USB cable pulled with five notes held | owner: stopped within milliseconds; after replugging, MIDI notes work again |
+| 2026-12-03 | 6: 6 part voices + 6 spare | 6 voices 40 % (1.22 ms); 12 voices 81 %, worst block 2.39 ms of 2.90, no late blocks, none dropped; all released |
