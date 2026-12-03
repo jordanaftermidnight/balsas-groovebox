@@ -46,7 +46,7 @@ static void command(char c)
 {
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test\r\n");
         break;
     case 'p':
         status();
@@ -70,7 +70,12 @@ static void command(char c)
         break;
     case 'X':                                    // the next two boots crash; the third must be update mode
         puts_("crash test: two crashing boots, then update mode\r\n");
-        guard_arm_crash(&guard);
+        guard_arm_crash(&guard, 0);
+        go_reboot();
+        break;
+    case 'Y':                                    // the same, 3 s into the main loop
+        puts_("late crash test: two boots crash after 3 s, then update mode\r\n");
+        guard_arm_crash(&guard, 1);
         go_reboot();
         break;
     }

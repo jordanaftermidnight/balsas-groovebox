@@ -161,6 +161,16 @@ def build_app(source: Path, defines):
     return out / "app.bin"
 
 
+def check_names(product: str, usb_product: str):
+    """a wrong identity or name would leave a unit the installer cannot update"""
+    sys.path.insert(0, str(BSP / "tools"))
+    import fm1_install
+    if not re.fullmatch(r"FM-1_\d{1,16}", product):
+        raise SystemExit(f"build: identity {product!r} is not FM-1_<digits>")
+    if not fm1_install.PORT_RE.search(usb_product) or len(usb_product) > 31:
+        raise SystemExit(f"build: the installer would not find a unit named {usb_product!r}")
+
+
 def package(app: Path, ota: Path, dest: Path, product: str):
     env = dict(os.environ, AC79_SDK=str(SDK))
     subprocess.run([sys.executable, str(BSP / "tools" / "fm1pkg.py"), str(app), str(ota), str(dest),
@@ -178,10 +188,7 @@ def main():
         raise SystemExit(f"build: {a.source} is missing")
     defines = []
     if source.parent == ROOT / "firmware":
-        sys.path.insert(0, str(BSP / "tools"))
-        import fm1_install
-        if not fm1_install.PORT_RE.search(USB_PRODUCT):
-            raise SystemExit(f"build: the installer would not find a unit named {USB_PRODUCT!r}")
+        check_names(a.product, USB_PRODUCT)
         defines = [f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
                    '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
     ota = a.ota.resolve() if a.ota else build_loader()

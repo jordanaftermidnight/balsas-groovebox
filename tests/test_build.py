@@ -34,6 +34,17 @@ def test_our_package_is_updatable():
     assert build.USB_PRODUCT.encode() in app
 
 
+def test_names_that_would_block_updates_are_refused():
+    build.check_names("FM-1_701", build.USB_PRODUCT)
+    for product, name in [("GB_701", build.USB_PRODUCT), ("FM-1_", build.USB_PRODUCT),
+                          ("FM-1_701", "Groovebox"), ("FM-1_701", "FM-1 " + "x" * 32)]:
+        try:
+            build.check_names(product, name)
+        except SystemExit:
+            continue
+        raise AssertionError(f"accepted {product!r} / {name!r}")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

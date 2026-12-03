@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Talk to the unit over its USB serial console: device.py status|crash|uboot|crashtest"""
+"""Talk to the unit over its USB serial console: device.py status|crash|uboot|crashtest|latecrashtest"""
 import glob
 import os
 import select
@@ -9,7 +9,7 @@ import termios
 import time
 import tty
 
-COMMANDS = {"status": b"p", "crash": b"c", "uboot": b"u", "crashtest": b"X"}
+COMMANDS = {"status": b"p", "crash": b"c", "uboot": b"u", "crashtest": b"X", "latecrashtest": b"Y"}
 
 
 def ask(cmd: bytes, wait=0.6) -> str:

@@ -34,6 +34,7 @@ extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end
 extern uint32_t _rt_start[], _rt_end[], _rt_load[];   // code that runs from RAM: the flash driver
 
 static volatile uint32_t ms;
+static msclock_t msclock;                             // started in app_main, before the timer
 static volatile guard_t guard __attribute__((section(".noinit")));
 static uint8_t flash_ok;                              // the expected flash part: the update may write it
 
@@ -41,16 +42,10 @@ void fm1_alnk0_irq(void) {}                           // linked by isr_alnk0; no
 
 void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, USB at 2 kHz
 {
-    static uint32_t sub, last, acc;
-    uint32_t t = fm1_ticks();
+    static uint32_t sub;
     fm1_timer5_ack();
     fm1_input_tick();
-    acc += t - last;
-    last = t;
-    while (acc >= 1000u * FM1_TICKS_PER_US) {
-        acc -= 1000u * FM1_TICKS_PER_US;
-        ms++;
-    }
+    ms += clock_step(&msclock, fm1_ticks(), 1000u * FM1_TICKS_PER_US);
     if (++sub == 5u) {
         sub = 0;
         usb_poll();
@@ -92,6 +87,7 @@ static void app_main(void)
 {
     hold_t hold = {0, 0};
     uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
+    int crash;
     {
         uint32_t f = irq_save();
         flash_ok = (uint8_t)flash_part_ok(FL_FAR(fl_jedec_ram)());
@@ -104,16 +100,20 @@ static void app_main(void)
     fm1_input_init();
     fm1_adc_init();
     usb_start();
+    clock_start(&msclock, fm1_ticks());
     fm1_timer5_start(isr_timer5, 4);
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_lcd_backlight(1);
-    if (guard_take_crash(&guard))                     // the crash test ('X'): fault before the boot is healthy
+    crash = guard_take_crash(&guard);                 // the crash tests: 'X' faults here, 'Y' in the loop below
+    if (crash == CRASH_AT_BOOT)
         *(volatile uint32_t *)0 = 1;
 
     for (;;) {
         uint32_t now = ms, h, dot, both;
         fm1_wdt_feed();
+        if (crash == CRASH_IN_LOOP && now >= 3000u)
+            *(volatile uint32_t *)0 = 1;
         usb_retry(now);
         if (usb.uboot_req)                            // the SysEx soft key
             go_update_mode();
