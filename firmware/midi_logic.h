@@ -36,6 +36,17 @@ static int midi_byte(midi_parser_t *p, uint8_t b, midi_msg_t *out) {
     return 1;
 }
 
+// A DMA ring of len bytes, n of them new since the last look. If it was lapped, only the newest len exist: move *at
+// past the lost ones and forget the half-read message. Returns how many to read.
+static uint32_t uart_window(uint32_t n, uint32_t len, uint32_t *at, midi_parser_t *p) {
+    if (n <= len)
+        return n;
+    *at += n - len;
+    p->status = 0;
+    p->have = 0;
+    return len;
+}
+
 // One USB-MIDI event packet. 1 = a channel message.
 static int midi_usb(uint32_t packet, midi_msg_t *out) {
     uint8_t cin = (uint8_t)(packet & 15u), st = (uint8_t)(packet >> 8);

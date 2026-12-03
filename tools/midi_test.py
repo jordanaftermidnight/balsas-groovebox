@@ -12,7 +12,9 @@ import device  # noqa: E402
 
 
 def port():
-    names = [n for n in mido.get_output_names() if any(k in n for k in ("Felucca", "FM-1", "Groovebox"))]
+    # never an update loader ("ota-FM-1_...", "Felucca Update"): test traffic must not reach a unit that is writing flash
+    names = [n for n in mido.get_output_names() if any(k in n for k in ("Felucca", "FM-1", "Groovebox"))
+             and not any(k in n.lower() for k in ("ota", "update"))]
     if not names:
         raise SystemExit("midi_test: no FM-1 MIDI port")
     return mido.open_output(names[0])
@@ -84,7 +86,7 @@ if __name__ == "__main__":
         elif what == "hold":
             hold(out)
         else:
-            flood(out, float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)
+            flood(out, float(sys.argv[2]) if len(sys.argv) > 2 else 4.0)
     if what != "flood":
         try:
             print(device.ask(b"p").strip())

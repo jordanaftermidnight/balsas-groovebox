@@ -55,12 +55,21 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     }
 }
 
-// Take what has arrived and forget it. Used while audio is stopped (an update): a queue left full would make the
-// unit refuse USB data, the updater's included.
-static void midi_discard(void)
+static void usb_discard(void)
 {
     mi_r = mi_w;
     midi_in_overflow = 0;
+}
+
+// Take what has arrived on both inputs and forget it. Only while audio is stopped (an update): the interrupt is then
+// not reading, a USB queue left full would make the unit refuse the updater's data, and TRS bytes would pile up.
+static void midi_discard(void)
+{
+    if (audio_on)                                     // ota.c also calls the idle hook with audio running
+        return;
+    usb_discard();
+    uart_at += fm1_uart1_rx_take();
+    uart_parser.status = uart_parser.have = 0;
 }
 
 static void midi_poll(void)
@@ -68,7 +77,7 @@ static void midi_poll(void)
     uint32_t n;
     midi_msg_t m;
     if (midi_in_overflow) {                           // messages were lost: note-offs may be among them
-        midi_discard();
+        usb_discard();
         gb_panic();
     }
     while (mi_r != mi_w) {
@@ -78,7 +87,7 @@ static void midi_poll(void)
         if (midi_usb(packet, &m))
             midi_do(&m);
     }
-    for (n = fm1_uart1_rx_take(); n; n--) {
+    for (n = uart_window(fm1_uart1_rx_take(), UART_RING, &uart_at, &uart_parser); n; n--) {
         uint8_t b = uart_ring[uart_at++ % UART_RING];
         if (midi_byte(&uart_parser, b, &m))
             midi_do(&m);

@@ -198,7 +198,18 @@ static void actions(void) {
     assert(midi_action(&cut, &a) && a.kind == ACT_PARAM && a.part == 0 && a.a == P_CUTOFF && a.b == 33);
     assert(!midi_action(&drums, &a));
 }
+/* more bytes than the ring holds arrived unread: only the newest ring-full exists, and the stream has a gap */
+static void a_lapped_trs_ring_is_not_replayed(void) {
+    midi_parser_t q = {0x90, 60, 1};
+    uint32_t at = 10;
+    assert(uart_window(5, 256, &at, &q) == 5 && at == 10 && q.status == 0x90 && q.have == 1);
+    assert(uart_window(256, 256, &at, &q) == 256 && at == 10 && q.status == 0x90);
+    assert(uart_window(1000, 256, &at, &q) == 256 && at == 754 && q.status == 0 && q.have == 0);
+    midi_msg_t m;
+    assert(!midi_byte(&q, 60, &m) && !midi_byte(&q, 100, &m));   /* data after the gap joins nothing */
+}
 int main(void) {
+    a_lapped_trs_ring_is_not_replayed();
     running_status_and_realtime_bytes();
     sysex_is_skipped_and_ends_running_status();
     data_without_status_is_ignored();

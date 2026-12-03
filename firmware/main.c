@@ -139,6 +139,7 @@ static void app_main(void)
             if (flash_ok) {
                 audio_stop();                         // the flash is about to be written
                 ota_session();                        // returns only if nothing was committed
+                midi_discard();                       // what arrived meanwhile is stale
                 gb_panic();
                 audio_resume();
             }
