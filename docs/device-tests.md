@@ -12,3 +12,4 @@
 | 2026-12-03 | 5: crash test at boot (X) | red twice, update mode 5.3 s after the command; power cycle returned to purple |
 | 2026-12-03 | 5a: late crash test (Y) | ran, crashed, ran, crashed, update mode 10.8 s after the command; power cycle returned to purple |
 | 2026-12-03 | 5b: stock V15 installed from our firmware, then main.fwsc installed from stock (stock starts our loader) | owner: all worked; FM-1_701 |
+| 2026-12-03 | 6: five power cycles, 15 s or more each | owner: all five came up; never update mode |
