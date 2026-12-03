@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "gb.h"
+#include "parts.h"
 #include "env.h"
 #include "svf.h"
 #include "vf/shapes.h"
@@ -27,11 +28,23 @@ struct Voice {
     float note, target;                      // semitones; the pitch glides to target
     float timbre, color;
     float level;                             // amplitude at the end of the last block
+    float gain;                              // from the velocity
+    int midi;                                // the note asked for
+    int part;
+    int next_note, next_velocity;            // waiting for the fade of a taken voice (next_note < 0: none)
+    bool next_off;                           // released while it was still waiting
+};
+
+// a part's patch and the envelope coefficients worked out from it, once
+struct Part {
+    gb_patch_t patch;
+    gb::Adsr amp, fenv;
+    float bend;
 };
 
 alignas(vf::Shapes) unsigned char store[GB_VOICES][sizeof(vf::Shapes)];
 Voice voices[GB_VOICES];
-gb_patch_t patch;
+Part parts[GB_PARTS];
 float glideCoef, smoothCoef;
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -39,6 +52,12 @@ inline float unit(int v) { return static_cast<float>(v) * (1.f / 127.f); }
 // 0..127 -> 1 ms .. 4 s, equal ratios per step
 inline float seconds(int v) { return 0.001f * std::exp(static_cast<float>(v) * (8.29404964f / 127.f)); }
 inline bool finite(float x) { return x - x == 0.f; }
+inline int partOf(int v) { return v < 2 ? v : 2; }
+inline bool valid(int v) { return v >= 0 && v < GB_VOICES; }
+inline float velocityGain(int vel) {
+    const float u = unit(clampi(vel, 1, 127));
+    return 0.25f + 0.75f * u * u;
+}
 
 // linear to 0.8, then a soft knee that never reaches 1
 inline float softClip(float x) {
@@ -48,9 +67,32 @@ inline float softClip(float x) {
     return x < 0.f ? -y : y;
 }
 
+// the envelope's settings from the part, its present value and stage kept
+void takeTimes(gb::Adsr &e, const gb::Adsr &from) {
+    e.attackStep = from.attackStep;
+    e.decayCoef = from.decayCoef;
+    e.releaseCoef = from.releaseCoef;
+    e.sustain = from.sustain;
+}
 void applyTimes(Voice &v) {
-    v.amp.set(seconds(patch.attack), seconds(patch.decay), unit(patch.sustain), seconds(patch.release), kSteps);
-    v.fenv.set(0.001f, seconds(patch.fenv_decay), 0.f, seconds(patch.release), kSteps);
+    takeTimes(v.amp, parts[v.part].amp);
+    takeTimes(v.fenv, parts[v.part].fenv);
+}
+
+void start(Voice &v, int note, int velocity) {
+    const gb_patch_t &p = parts[v.part].patch;
+    v.midi = clampi(note, 0, 127);
+    v.target = static_cast<float>(v.midi);
+    v.gain = velocityGain(velocity);
+    if (!v.amp.active() && v.level == 0.f) {  // from silence: no glide, nothing left in the filter
+        v.note = v.target;
+        v.timbre = unit(p.timbre);
+        v.color = unit(p.color);
+        v.filter.reset();
+        v.fenv.value = 0.f;
+    }
+    v.amp.gate(true);
+    v.fenv.gate(true);
 }
 
 }  // namespace
@@ -69,19 +111,29 @@ extern "C" void gb_default_patch(gb_patch_t *p) {
     p->fenv_decay = 60;
 }
 
+extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
+    if (part < 0 || part >= GB_PARTS) return;
+    Part &q = parts[part];
+    gb_patch_t &d = q.patch;
+    d.timbre = clampi(p->timbre, 0, 127);
+    d.color = clampi(p->color, 0, 127);
+    d.cutoff = clampi(p->cutoff, 0, 127);
+    d.resonance = clampi(p->resonance, 0, 127);
+    d.mode = clampi(p->mode, 0, 2);
+    d.attack = clampi(p->attack, 0, 127);
+    d.decay = clampi(p->decay, 0, 127);
+    d.sustain = clampi(p->sustain, 0, 127);
+    d.release = clampi(p->release, 0, 127);
+    d.fenv_amount = clampi(p->fenv_amount, 0, 127);
+    d.fenv_decay = clampi(p->fenv_decay, 0, 127);
+    q.amp.set(seconds(d.attack), seconds(d.decay), unit(d.sustain), seconds(d.release), kSteps);
+    q.fenv.set(0.001f, seconds(d.fenv_decay), 0.f, seconds(d.release), kSteps);
+    for (Voice &v : voices)
+        if (v.part == part) applyTimes(v);
+}
+
 extern "C" void gb_set_patch(const gb_patch_t *p) {
-    patch.timbre = clampi(p->timbre, 0, 127);
-    patch.color = clampi(p->color, 0, 127);
-    patch.cutoff = clampi(p->cutoff, 0, 127);
-    patch.resonance = clampi(p->resonance, 0, 127);
-    patch.mode = clampi(p->mode, 0, 2);
-    patch.attack = clampi(p->attack, 0, 127);
-    patch.decay = clampi(p->decay, 0, 127);
-    patch.sustain = clampi(p->sustain, 0, 127);
-    patch.release = clampi(p->release, 0, 127);
-    patch.fenv_amount = clampi(p->fenv_amount, 0, 127);
-    patch.fenv_decay = clampi(p->fenv_decay, 0, 127);
-    for (Voice &v : voices) applyTimes(v);
+    for (int i = 0; i < GB_PARTS; i++) gb_part_patch(i, p);
 }
 
 extern "C" void gb_init(void) {
@@ -96,61 +148,92 @@ extern "C" void gb_init(void) {
         v.fenv = gb::Adsr();
         v.note = v.target = 69.f;
         v.timbre = v.color = v.level = 0.f;
+        v.gain = 1.f;
+        v.midi = 69;
+        v.part = partOf(i);
+        v.next_note = -1;
+        v.next_off = false;
     }
+    for (Part &q : parts) q = Part();
     gb_patch_t p;
     gb_default_patch(&p);
     gb_set_patch(&p);
+    gb_parts_reset();
 }
 
-extern "C" void gb_note_on(int i, int midi_note) {
-    if (i < 0 || i >= GB_VOICES) return;
+extern "C" void gb_voice_on(int i, int note, int velocity) {
+    if (!valid(i)) return;
+    voices[i].next_note = -1;
+    start(voices[i], note, velocity);
+}
+
+extern "C" void gb_voice_glide(int i, int note) {
+    if (!valid(i)) return;
     Voice &v = voices[i];
-    v.target = static_cast<float>(clampi(midi_note, 0, 127));
-    if (!v.amp.active()) {                   // from silence: no glide, nothing left in the filter
-        v.note = v.target;
-        v.timbre = unit(patch.timbre);
-        v.color = unit(patch.color);
-        v.filter.reset();
-        v.level = 0.f;
-        v.fenv.value = 0.f;
-    }
-    v.amp.gate(true);
-    v.fenv.gate(true);
+    v.midi = clampi(note, 0, 127);
+    v.target = static_cast<float>(v.midi);
 }
 
-extern "C" void gb_note_off(int i) {
-    if (i < 0 || i >= GB_VOICES) return;
-    voices[i].amp.gate(false);
-    voices[i].fenv.gate(false);
+extern "C" void gb_voice_steal(int i, int note, int velocity) {
+    if (!valid(i)) return;
+    Voice &v = voices[i];
+    if (!v.amp.active() && v.level == 0.f) {
+        gb_voice_on(i, note, velocity);
+        return;
+    }
+    v.next_note = clampi(note, 0, 127);
+    v.next_velocity = velocity;
+    v.next_off = false;
+}
+
+extern "C" void gb_voice_off(int i) {
+    if (!valid(i)) return;
+    Voice &v = voices[i];
+    if (v.next_note >= 0) {
+        v.next_off = true;                   // it will start, then release
+        return;
+    }
+    v.amp.gate(false);
+    v.fenv.gate(false);
 }
 
 extern "C" void gb_kill(int i) {
-    if (i < 0 || i >= GB_VOICES) return;
-    voices[i].amp = gb::Adsr();
-    voices[i].fenv = gb::Adsr();
-    voices[i].level = 0.f;
-    applyTimes(voices[i]);
+    if (!valid(i)) return;
+    Voice &v = voices[i];
+    v.amp = gb::Adsr();
+    v.fenv = gb::Adsr();
+    v.level = 0.f;
+    v.next_note = -1;
+    applyTimes(v);
+}
+
+extern "C" void gb_bend(int part, float semitones) {
+    if (part >= 0 && part < GB_PARTS && finite(semitones)) parts[part].bend = semitones;
 }
 
 extern "C" void gb_render(float *out, int n) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     for (int i = 0; i < n; i++) out[i] = 0.f;
     if (n <= 0) return;
-    const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
     for (Voice &v : voices) {
-        if (!v.amp.active() && v.level == 0.f) continue;
+        const bool fading = v.next_note >= 0;
+        if (!fading && !v.amp.active() && v.level == 0.f) continue;
+        const Part &q = parts[v.part];
+        const gb_patch_t &patch = q.patch;
         v.note += (v.target - v.note) * glideCoef;
         v.timbre += (unit(patch.timbre) - v.timbre) * smoothCoef;
         v.color += (unit(patch.color) - v.color) * smoothCoef;
-        const float amp = v.amp.step();
+        const float amp = fading ? 0.f : v.amp.step() * v.gain;
         const float fe = v.fenv.step();
         const int open = clampi(patch.cutoff + static_cast<int>(fe * static_cast<float>(patch.fenv_amount)), 0, 127);
         v.filter.set(gb::cutoffHz(open), unit(patch.resonance), kSr);
 
         float osc[GB_BLOCK];
-        vf::RenderIn in{440.f * std::exp2((v.note - 69.f) * (1.f / 12.f)), v.timbre, v.color, nullptr, nullptr, false};
+        const float semis = v.note + q.bend - 69.f;
+        vf::RenderIn in{440.f * std::exp2(semis * (1.f / 12.f)), v.timbre, v.color, nullptr, nullptr, false};
         v.shapes->render(vf::ShapeId::Analog, in, osc, n);
 
+        const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
         float g = v.level;
         const float step = (amp - v.level) / static_cast<float>(n);
         for (int i = 0; i < n; i++) {
@@ -163,18 +246,38 @@ extern "C" void gb_render(float *out, int n) {
             out[i] += y * g * kVoiceGain;
         }
         v.level = amp;
+
+        if (fading) {                        // faded out: now the new note, from silence
+            const int note = v.next_note;
+            v.next_note = -1;
+            v.level = 0.f;
+            v.amp.value = 0.f;
+            v.amp.stage = gb::Adsr::IDLE;
+            start(v, note, v.next_velocity);
+            if (v.next_off) {
+                v.amp.gate(false);
+                v.fenv.gate(false);
+            }
+        }
     }
     for (int i = 0; i < n; i++) out[i] = softClip(out[i]);
 }
 
+extern "C" int gb_voice_active(int i) { return valid(i) && (voices[i].amp.active() || voices[i].next_note >= 0); }
+
+extern "C" int gb_voice_note(int i) {
+    if (!gb_voice_active(i)) return -1;
+    return voices[i].next_note >= 0 ? voices[i].next_note : voices[i].midi;
+}
+
 extern "C" int gb_active(void) {
     int n = 0;
-    for (const Voice &v : voices) n += v.amp.active();
+    for (int i = 0; i < GB_VOICES; i++) n += gb_voice_active(i);
     return n;
 }
 
 #ifdef GB_TEST
 extern "C" void gb_test_poison(int i) {
-    if (i >= 0 && i < GB_VOICES) voices[i].filter.ic1 = voices[i].filter.ic2 = __builtin_nanf("");
+    if (valid(i)) voices[i].filter.ic1 = voices[i].filter.ic2 = __builtin_nanf("");
 }
 #endif

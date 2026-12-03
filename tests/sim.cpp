@@ -19,8 +19,8 @@ int main() {
         p.cutoff = 40 + (at * 60) / total;               // the sweep
         gb_set_patch(&p);
         const int k = at / note_len, into = at % note_len;
-        if (k < 14 && into < GB_BLOCK) gb_note_on(0, phrase[k % 8]);
-        if (k < 14 && into >= note_len * 3 / 4 && into < note_len * 3 / 4 + GB_BLOCK) gb_note_off(0);
+        if (k < 14 && into < GB_BLOCK) gb_voice_on(0, phrase[k % 8], 100);
+        if (k < 14 && into >= note_len * 3 / 4 && into < note_len * 3 / 4 + GB_BLOCK) gb_voice_off(0);
         gb_render(out.data() + at, total - at < GB_BLOCK ? total - at : GB_BLOCK);
     }
     float peak = 0.f;
