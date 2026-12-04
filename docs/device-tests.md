@@ -53,3 +53,4 @@
 | 2026-12-04 | note | owner hears a slight pop when the FM-1 is switched to a different mode (which switch not yet confirmed) |
 | 2026-12-04 | the pop | owner: it is when switching into update mode or installing (audio output cut without a fade), not on autosave |
 | 2026-12-04 | 7: crash test (X) | update mode 5.3 s after the command (unit had restarted 9 s before, consistent with the key test) |
+| 2026-12-04 | flash dump after the session, against the 2026-12-02 backup | boot head unchanged; our records only in 0xCE000..0xDFFFF. Also changed: app area; settings stores at 0xE5000, 0xE8000-0xE9FFF, 0xFC000-0xFDFFF; and 0x95000, 0x99000-0x9AFFF ("X0X0"), 0x9F000 ("FELU") went from data to blank. Our app and loader have no erase path to those four (code check); written by stock V15 or Felucca presumably, not proven. The original dump holds their contents. |
