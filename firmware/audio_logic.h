@@ -72,6 +72,69 @@ static int shift_step(shift_t *s, int down, int knob_turned) {
     return tap;
 }
 
+// HOME: tap = change view; held with one of the first 8 white keys = a slot. Released before SLOT_SAVE_MS the key
+// loads it; held that long it saves. Loading waits for the release, so that saving never loads over the sound first.
+#define SLOT_SAVE_MS 1500u
+#define HOME_TAP_MS 400u
+enum { HOME_NONE, HOME_VIEW, HOME_LOAD, HOME_SAVE };
+typedef struct { uint8_t held, used, fired; int8_t key; uint32_t t_home, t_key; } home_t;
+
+static int slot_of_key(int key) {
+    static const int8_t of[13] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7};     // the lowest key is an F
+    return key >= 0 && key < 13 ? of[key] : -1;
+}
+
+// the held note keys as one bit a slot
+static uint32_t slot_bits(uint32_t keys) {
+    uint32_t out = 0;
+    int k;
+    for (k = 0; k < 13; k++)
+        if ((keys & (1u << k)) && slot_of_key(k) >= 0)
+            out |= 1u << slot_of_key(k);
+    return out;
+}
+
+// slot_keys: slot_bits() of the keys down. Returns HOME_*; *slot set for LOAD and SAVE.
+static int home_step(home_t *h, int down, uint32_t slot_keys, uint32_t now, int *slot) {
+    int i;
+    if (!down) {
+        int tap = h->held && !h->used && now - h->t_home < HOME_TAP_MS;
+        h->held = 0;
+        return tap ? HOME_VIEW : HOME_NONE;
+    }
+    if (!h->held) {
+        h->held = 1;
+        h->used = h->fired = 0;
+        h->key = -1;
+        h->t_home = now;
+    }
+    if (h->key < 0) {
+        for (i = 0; i < 8; i++) {
+            if (slot_keys & (1u << i)) {
+                h->key = (int8_t)i;
+                h->t_key = now;
+                h->used = 1;
+                h->fired = 0;
+                break;
+            }
+        }
+        return HOME_NONE;
+    }
+    if (!(slot_keys & (1u << h->key))) {
+        int load = !h->fired;
+        if (load)
+            *slot = h->key;
+        h->key = -1;
+        return load ? HOME_LOAD : HOME_NONE;
+    }
+    if (!h->fired && now - h->t_key >= SLOT_SAVE_MS) {
+        h->fired = 1;
+        *slot = h->key;
+        return HOME_SAVE;
+    }
+    return HOME_NONE;
+}
+
 // The keys pressed since the last call (returned) and released since then.
 static uint32_t keys_changed(keys_t *k, uint32_t mask, uint32_t *released) {
     uint32_t pressed = mask & ~k->held;

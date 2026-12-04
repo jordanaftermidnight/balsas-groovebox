@@ -208,7 +208,66 @@ static void a_lapped_trs_ring_is_not_replayed(void) {
     midi_msg_t m;
     assert(!midi_byte(&q, 60, &m) && !midi_byte(&q, 100, &m));   /* data after the gap joins nothing */
 }
+/* HOME and the slot keys; slot_keys is a bit per slot (0..7) */
+static int step(home_t *h, int down, uint32_t keys, uint32_t now) { int s = -1; int r = home_step(h, down, keys, now, &s); return r * 100 + s; }
+static void slot_keys_are_the_first_eight_white_keys(void) {
+    static const int white[8] = {0, 2, 4, 6, 7, 9, 11, 12};
+    for (int i = 0; i < 8; i++) assert(slot_of_key(white[i]) == i);
+    assert(slot_of_key(1) == -1 && slot_of_key(8) == -1 && slot_of_key(14) == -1 && slot_of_key(26) == -1 && slot_of_key(-1) == -1);
+    assert(slot_bits((1u << 0) | (1u << 1) | (1u << 12)) == ((1u << 0) | (1u << 7)));
+}
+static void home_tap_changes_view(void) {
+    home_t h = {0};
+    assert(step(&h, 0, 0, 0) == HOME_NONE * 100 - 1);
+    assert(step(&h, 1, 0, 1000) == -1);
+    assert(step(&h, 0, 0, 1399) == HOME_VIEW * 100 - 1);
+}
+static void long_home_without_key_does_nothing(void) {
+    home_t h = {0};
+    step(&h, 1, 0, 1000);
+    assert(step(&h, 0, 0, 1401) == -1);
+}
+static void key_release_loads(void) {
+    home_t h = {0};
+    step(&h, 1, 0, 1000);
+    assert(step(&h, 1, 1u << 3, 1100) == -1);
+    assert(step(&h, 1, 1u << 3, 2000) == -1);
+    assert(step(&h, 1, 0, 2599) == HOME_LOAD * 100 + 3);
+    assert(step(&h, 0, 0, 2700) == -1);                  /* not also a tap */
+}
+static void long_key_saves_once_and_does_not_load(void) {
+    home_t h = {0};
+    step(&h, 1, 0, 1000);
+    step(&h, 1, 1u << 5, 1100);
+    assert(step(&h, 1, 1u << 5, 2599) == -1);
+    assert(step(&h, 1, 1u << 5, 2600) == HOME_SAVE * 100 + 5);
+    assert(step(&h, 1, 1u << 5, 9000) == -1);
+    assert(step(&h, 1, 0, 9100) == -1 && step(&h, 0, 0, 9200) == -1);
+}
+static void releasing_home_first_cancels(void) {
+    home_t h = {0};
+    step(&h, 1, 0, 1000);
+    step(&h, 1, 1u << 2, 1100);
+    assert(step(&h, 0, 1u << 2, 1200) == -1);
+    assert(step(&h, 0, 0, 1300) == -1);
+    assert(step(&h, 1, 0, 2000) == -1 && step(&h, 0, 0, 2100) == HOME_VIEW * 100 - 1);   /* and it recovers */
+}
+static void two_slot_keys_use_the_first(void) {
+    home_t h = {0};
+    step(&h, 1, 0, 1000);
+    step(&h, 1, 1u << 4, 1100);
+    step(&h, 1, (1u << 4) | (1u << 1), 1200);
+    assert(step(&h, 1, 1u << 4, 1300) == -1);            /* the second one let go: nothing */
+    assert(step(&h, 1, 0, 1400) == HOME_LOAD * 100 + 4);
+}
 int main(void) {
+    slot_keys_are_the_first_eight_white_keys();
+    home_tap_changes_view();
+    long_home_without_key_does_nothing();
+    key_release_loads();
+    long_key_saves_once_and_does_not_load();
+    releasing_home_first_cancels();
+    two_slot_keys_use_the_first();
     a_lapped_trs_ring_is_not_replayed();
     running_status_and_realtime_bytes();
     sysex_is_skipped_and_ends_running_status();
