@@ -8,6 +8,9 @@
 
 typedef struct { uint8_t status, d1, d2; } midi_msg_t;
 typedef struct { uint8_t status, d1, have; } midi_parser_t;
+#define MIDI_DRUMS 3                             // the drum part's number here and on the panel
+#define DRUM_NOTE_BASE 36                        // notes 36..43 are lanes 0..7
+
 enum { ACT_ON = 1, ACT_OFF, ACT_SUSTAIN, ACT_ALL_OFF, ACT_BEND, ACT_PARAM };
 typedef struct { int kind, part, a, b; } midi_action_t;
 
@@ -58,9 +61,9 @@ static int midi_usb(uint32_t packet, midi_msg_t *out) {
     return 1;
 }
 
-// Channel 0..15 -> part: channels 1..8 the poly part (2), 11 and 12 the mono parts (0, 1); 10 is for drums later.
+// Channel 0..15 -> part: channels 1..8 the poly part (2), 11 and 12 the mono parts (0, 1), 10 the drums.
 static int midi_part(uint8_t channel0) {
-    return channel0 < 8u ? 2 : channel0 == 10u ? 0 : channel0 == 11u ? 1 : -1;
+    return channel0 < 8u ? 2 : channel0 == 9u ? MIDI_DRUMS : channel0 == 10u ? 0 : channel0 == 11u ? 1 : -1;
 }
 
 // CC 74 is not used: it is the MPE "slide".
@@ -88,6 +91,13 @@ static int midi_action(const midi_msg_t *m, midi_action_t *out) {
     out->part = part;
     out->a = m->d1;
     out->b = m->d2;
+    if (part == MIDI_DRUMS) {                    // hits only: a drum plays to its end
+        if (type != 0x90 || !m->d2 || m->d1 < DRUM_NOTE_BASE || m->d1 >= DRUM_NOTE_BASE + 8)
+            return 0;
+        out->kind = ACT_ON;
+        out->a = m->d1 - DRUM_NOTE_BASE;
+        return 1;
+    }
     if (type == 0x90 && m->d2) {
         out->kind = ACT_ON;
     } else if (type == 0x80 || type == 0x90) {

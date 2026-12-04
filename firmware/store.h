@@ -9,16 +9,18 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 1u
+#define STORE_VERSION 2u
 #define STORE_HEAD 16u
 #define STORE_PAYLOAD_MAX (STORE_SECTOR - STORE_HEAD)
 #define AUTOSAVE_MS 3000u
 
-// Version 1. Later versions only append: older firmware reads the part it knows.
+// Version 1 ends after rsv; version 2 adds the drums. Later versions only append: older firmware reads the part it knows.
 typedef struct {
     uint8_t selected, slot;
     uint8_t patch[3][11];                         // gb_patch_t's fields in order
     uint8_t rsv[5];
+    uint8_t kit;
+    uint8_t lane[8][3];                           // level, tune, decay
 } state_t;
 
 typedef struct {
@@ -52,12 +54,23 @@ static void state_defaults(state_t *s) {
     s->selected = 2;
     for (p = 0; p < 3; p++)
         st_copy(s->patch[p], sound, sizeof sound);
+    for (p = 0; p < 8; p++) {
+        s->lane[p][0] = 100;
+        s->lane[p][1] = 64;
+        s->lane[p][2] = 127;
+    }
 }
 
 static void state_clamp(state_t *s) {
     int p, i;
-    if (s->selected > 2)
+    if (s->selected > 3)                          // 0..2 the synth parts, 3 the drums
         s->selected = 2;
+    if (s->kit >= 8)
+        s->kit = 0;
+    for (p = 0; p < 8; p++)
+        for (i = 0; i < 3; i++)
+            if (s->lane[p][i] > 127)
+                s->lane[p][i] = 127;
     if (s->slot >= STORE_OBJECTS)
         s->slot = 0;
     for (p = 0; p < 3; p++) {

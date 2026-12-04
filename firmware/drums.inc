@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The drum part: which kit, and each lane's level, tune and decay. The kits lie in flash at KITS_ADDR (build.py).
+#define KITS_MAX 8
+
+static const kit_head_t *kit_ptr[KITS_MAX];
+static uint32_t kit_count;
+static uint8_t drum_kit;
+static uint8_t drum_lane[KIT_LANES][3];               // level, tune, decay
+
+static void lane_send(uint32_t lane)
+{
+    uint32_t f = irq_save();
+    gb_drum_lane((int)lane, drum_lane[lane][0], drum_lane[lane][1], drum_lane[lane][2]);
+    irq_restore(f);
+}
+
+static void kit_select(int kit)
+{
+    uint32_t f;
+    if (!kit_count)
+        return;
+    kit = kit < 0 ? 0 : kit >= (int)kit_count ? (int)kit_count - 1 : kit;
+    if (kit != drum_kit) {
+        drum_kit = (uint8_t)kit;
+        f = irq_save();
+        gb_drum_kit(kit_ptr[drum_kit]);
+        irq_restore(f);
+        state_changed = 1;
+    }
+}
+
+static void drum_change(uint32_t lane, uint32_t what, int value)
+{
+    drum_lane[lane][what] = (uint8_t)value;
+    lane_send(lane);
+    state_changed = 1;
+}
+
+static void drums_capture(state_t *s)
+{
+    uint32_t l, i;
+    s->kit = drum_kit;
+    for (l = 0; l < KIT_LANES; l++)
+        for (i = 0; i < 3u; i++)
+            s->lane[l][i] = drum_lane[l][i];
+}
+
+static void drums_apply(const state_t *s)
+{
+    uint32_t l, i, f;
+    for (l = 0; l < KIT_LANES; l++) {
+        for (i = 0; i < 3u; i++)
+            drum_lane[l][i] = s->lane[l][i];
+        lane_send(l);
+    }
+    drum_kit = (uint8_t)(s->kit < kit_count ? s->kit : 0);
+    f = irq_save();
+    gb_drum_kit(kit_count ? kit_ptr[drum_kit] : 0);
+    irq_restore(f);
+}
+
+// Check the kits once (a few milliseconds), and start with the first at the default lane settings.
+static void drums_boot(void)
+{
+    state_t s;
+    uint32_t k, n = 0;
+    if (KITS_BYTES)
+        n = kits_count((const void *)KITS_ADDR, KITS_BYTES);
+    for (k = 0; k < n && kit_count < KITS_MAX; k++) {
+        const kit_head_t *h = kits_get((const void *)KITS_ADDR, KITS_BYTES, (int)k);
+        if (!h)
+            break;
+        fm1_wdt_feed();
+        kit_ptr[kit_count++] = h;
+    }
+    state_defaults(&s);
+    drums_apply(&s);
+}

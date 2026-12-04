@@ -50,13 +50,15 @@ static void status(void)
     putd("saves=", saves);
     putd("store_err=", store_err);
     putd("part=", (uint32_t)selected);
-    puts_("patch=");
-    {
+    putd("kit=", drum_kit);
+    putd("kits=", kit_count);
+    if (selected != MIDI_DRUMS) {
         uint32_t i;
+        puts_("patch=");
         for (i = 0; i < P_COUNT; i++)
             putd("", (uint32_t)*patch_field(selected, (int)i));
+        putd("mode=", (uint32_t)patches[selected].mode);
     }
-    putd("mode=", (uint32_t)patches[selected].mode);
     puts_("\r\n");
 }
 

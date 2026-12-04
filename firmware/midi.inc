@@ -6,7 +6,6 @@
 static gb_patch_t patches[GB_PARTS];
 static int selected = 2;                              // the part the panel plays and edits (2 = poly)
 static volatile uint8_t screen_dirty;                 // MIDI changed what is on screen
-static volatile uint8_t state_changed;                // something worth saving changed (panel or MIDI)
 static volatile uint32_t midi_count;
 static uint8_t uart_ring[UART_RING] __attribute__((aligned(16)));
 static uint32_t uart_at;
@@ -43,7 +42,12 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
         return;
     midi_count++;
     switch (a.kind) {
-    case ACT_ON: gb_part_note_on(a.part, a.a, a.b); break;
+    case ACT_ON:
+        if (a.part == MIDI_DRUMS)
+            gb_drum_hit(a.a, a.b);
+        else
+            gb_part_note_on(a.part, a.a, a.b);
+        break;
     case ACT_OFF: gb_part_note_off(a.part, a.a); break;
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
     case ACT_ALL_OFF: gb_part_all_off(a.part); break;

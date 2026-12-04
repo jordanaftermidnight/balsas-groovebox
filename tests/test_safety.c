@@ -172,7 +172,7 @@ static void usb_packets(void) {
 static void channels_route(void) {
     for (int c = 0; c < 8; c++) assert(midi_part((uint8_t)c) == 2);
     assert(midi_part(10) == 0 && midi_part(11) == 1);
-    assert(midi_part(8) == -1 && midi_part(9) == -1);
+    assert(midi_part(8) == -1 && midi_part(9) == MIDI_DRUMS);
     for (int c = 12; c < 16; c++) assert(midi_part((uint8_t)c) == -1);
 }
 static void cc_map(void) {
@@ -196,7 +196,7 @@ static void actions(void) {
     assert(midi_action(&bend, &a) && a.kind == ACT_BEND && a.a > 8000);
     assert(midi_action(&mid, &a) && a.a == 0);
     assert(midi_action(&cut, &a) && a.kind == ACT_PARAM && a.part == 0 && a.a == P_CUTOFF && a.b == 33);
-    assert(!midi_action(&drums, &a));
+    assert(midi_action(&drums, &a) && a.kind == ACT_ON && a.part == MIDI_DRUMS && a.a == 0 && a.b == 100);
 }
 /* more bytes than the ring holds arrived unread: only the newest ring-full exists, and the stream has a gap */
 static void a_lapped_trs_ring_is_not_replayed(void) {
@@ -276,7 +276,18 @@ static void a_key_already_held_is_not_a_slot_key(void) {
     assert(step(&h, 1, 1u << 2, 9200) == -1);            /* pressed again, now with HOME down: a choice */
     assert(step(&h, 1, 0, 9300) == HOME_LOAD * 100 + 2);
 }
+static void midi_channel_10_plays_drum_lanes(void) {
+    midi_action_t a;
+    for (int n = 36; n <= 43; n++) {
+        midi_msg_t m = {0x99, (uint8_t)n, 90};
+        assert(midi_action(&m, &a) && a.kind == ACT_ON && a.part == MIDI_DRUMS && a.a == n - 36 && a.b == 90);
+    }
+    midi_msg_t low = {0x99, 35, 90}, high = {0x99, 44, 90}, off = {0x89, 36, 0}, vel0 = {0x99, 36, 0}, cc = {0xB9, 70, 5};
+    assert(!midi_action(&low, &a) && !midi_action(&high, &a));
+    assert(!midi_action(&off, &a) && !midi_action(&vel0, &a) && !midi_action(&cc, &a));   /* hits play to their end */
+}
 int main(void) {
+    midi_channel_10_plays_drum_lanes();
     a_key_already_held_is_not_a_slot_key();
     slot_keys_are_the_first_eight_white_keys();
     home_tap_changes_view();

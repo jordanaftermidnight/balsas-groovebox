@@ -32,6 +32,8 @@
 #include "safety.h"
 #include "gb.h"
 #include "parts.h"
+#include "drums.h"
+#include "kit.h"
 #include "audio_logic.h"
 #include "midi_logic.h"
 #include "store.h"
@@ -59,7 +61,9 @@ void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, U
 }
 extern void isr_timer5(void);
 
+static volatile uint8_t state_changed;                // something worth saving changed
 #include "audio.inc"
+#include "drums.inc"
 #include "midi.inc"
 
 // Every reset we choose goes through here first, so it does not count as a failed boot.
@@ -91,7 +95,8 @@ static void go_update_mode(void)
 static void fm1_fault(const fm1_crash_t *c)
 {
     (void)c;
-    audio_stop();
+    audio_on = 0;                                     // at once: no fade from a fault
+    fm1_audio_stop();
     lcd_rect(0, 0, 240, 240, RED);
     fm1_delay_ms(1500);
     fm1_reboot();
@@ -113,6 +118,7 @@ static void app_main(void)
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
+    drums_boot();                                     // the built-in kits
     store_boot();                                     // as it was left
     controls_draw();
     fm1_input_init();

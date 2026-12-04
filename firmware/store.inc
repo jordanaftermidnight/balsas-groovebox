@@ -36,6 +36,7 @@ static void state_capture(state_t *s)
     f = irq_save();                                   // MIDI changes patches in the audio interrupt
     s->selected = (uint8_t)selected;
     s->slot = current_slot;
+    drums_capture(s);
     for (p = 0; p < GB_PARTS; p++)
         for (i = 0; i < 11u; i++)
             s->patch[p][i] = (uint8_t)((const int *)&patches[p])[i];
@@ -53,6 +54,7 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
         gb_part_patch((int)p, &patches[p]);
         irq_restore(f);
     }
+    drums_apply(s);
 }
 
 // 0 = written. Only with the expected flash chip, and only called while nothing sounds.

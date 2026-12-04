@@ -47,9 +47,13 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
         worst_us = us;
     if (us > HALF_US)
         late_blocks++;
-    if (shed_step(&shed, us) && bench_n > 0) {       // overload: drop a test voice at once
-        gb_kill(BENCH_VOICE(bench_n));
-        bench_n--;
+    if (shed_step(&shed, us)) {                      // overload: the oldest drum hit goes first, then test voices
+        if (gb_drum_active()) {
+            gb_drum_stop_oldest();
+        } else if (bench_n > 0) {
+            gb_kill(BENCH_VOICE(bench_n));
+            bench_n--;
+        }
     }
 }
 extern void isr_alnk0(void);
@@ -60,8 +64,12 @@ static void audio_init(void)                         // once, with interrupts of
     audio_on = 1;
 }
 
-static void audio_stop(void)                         // before any update, reset or crash screen
+static void audio_stop(void)                         // before any update or reset
 {
+    if (audio_on) {                                  // fade first, or the cut is heard as a pop
+        audio_gain = 0.f;
+        fm1_delay_ms(25);
+    }
     audio_on = 0;
     fm1_audio_stop();
 }

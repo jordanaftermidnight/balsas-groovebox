@@ -37,6 +37,8 @@ static state_t sample(int k) {
     memset(&s, 0, sizeof s);
     s.selected = (uint8_t)(k % 3);
     s.slot = (uint8_t)(k % 9);
+    s.kit = (uint8_t)(k % 3);
+    for (int l = 0; l < 8; l++) { s.lane[l][0] = (uint8_t)(l + k); s.lane[l][1] = 64; s.lane[l][2] = 127; }
     for (int p = 0; p < 3; p++)
         for (int i = 0; i < 11; i++) s.patch[p][i] = (uint8_t)((k * 7 + p * 11 + i) % 128);
     for (int p = 0; p < 3; p++) s.patch[p][4] = (uint8_t)(k % 3);    // the filter mode
@@ -118,7 +120,9 @@ static void clamp_fixes_out_of_range(void) {
     state_t s;
     memset(&s, 0xFF, sizeof s);
     state_clamp(&s);
-    assert(s.selected < 3 && s.slot < STORE_OBJECTS);
+    assert(s.selected < 4 && s.slot < STORE_OBJECTS);
+    for (int l = 0; l < 8; l++) for (int i = 0; i < 3; i++) assert(s.lane[l][i] <= 127);
+    assert(s.kit < 8);
     for (int p = 0; p < 3; p++) {
         for (int i = 0; i < 11; i++) assert(s.patch[p][i] <= 127);
         assert(s.patch[p][4] <= 2);
@@ -160,7 +164,24 @@ static void slot_view_stays_while_saving_or_reporting(void) {
     assert(slots_visible(1, 0, 0, 0) && slots_visible(0, 1, 0, 0));
     assert(slots_visible(0, 0, 3, 0) && slots_visible(0, 0, 0, 2));
 }
+// a save made before drums existed (40 bytes) loads with the drums at their defaults
+static void version_1_save_loads_with_default_drums(void) {
+    state_t a = sample(8), out;
+    blank();
+    assert(store_write_record(&io, 3, 0, 1, 7, (const uint8_t *)&a, 40) == 0);
+    assert(store_load(&io, 3, &out));
+    assert(out.selected == a.selected && !memcmp(out.patch, a.patch, sizeof a.patch) && out.kit == 0);
+    for (int l = 0; l < 8; l++) assert(out.lane[l][0] == 100 && out.lane[l][1] == 64 && out.lane[l][2] == 127);
+}
+static void version_2_keeps_kit_lanes_and_the_drum_part(void) {
+    state_t a = sample(2), out;
+    blank();
+    a.selected = 3; a.kit = 2; a.lane[5][1] = 12; a.lane[7][2] = 33;
+    assert(store_save(&io, 1, &a) == 0 && store_load(&io, 1, &out) && same(&a, &out));
+}
 int main(void) {
+    version_1_save_loads_with_default_drums();
+    version_2_keeps_kit_lanes_and_the_drum_part();
     a_waiting_save_keeps_the_sound_it_was_asked_to_save();
     slot_view_stays_while_saving_or_reporting();
     blank_flash_is_empty();
