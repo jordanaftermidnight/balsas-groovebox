@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Saving: nine objects (the autosaved state and slots 1..8), each two flash sectors. A save writes the copy that is
+// not current, payload first and header last, so a power cut leaves the old one. No hardware access.
+#ifndef STORE_H
+#define STORE_H
+#include <stdint.h>
+#include <string.h>
+
+#define STORE_BASE 0xCE000u                       // 18 sectors up to 0xE0000: nothing outside is ever touched
+#define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
+#define STORE_SECTOR 4096u
+#define STORE_MAGIC 0x31534247u                   // "GBS1"
+#define STORE_VERSION 1u
+#define STORE_HEAD 16u
+#define STORE_PAYLOAD_MAX (STORE_SECTOR - STORE_HEAD)
+#define AUTOSAVE_MS 3000u
+
+// Version 1. Later versions only append: older firmware reads the part it knows.
+typedef struct {
+    uint8_t selected, slot;
+    uint8_t patch[3][11];                         // gb_patch_t's fields in order
+    uint8_t rsv[5];
+} state_t;
+
+typedef struct {
+    int (*read)(uint32_t off, void *dst, uint32_t n);      // 0 = ok
+    int (*erase)(uint32_t off);                            // one sector
+    int (*prog)(uint32_t off, const void *src, uint32_t n);
+} flash_io_t;
+
+typedef struct { uint32_t pending, since; } autosave_t;
+
+static void state_defaults(state_t *s) {
+    static const uint8_t sound[11] = {0, 64, 90, 30, 0, 2, 60, 100, 40, 40, 60};   // gb_default_patch
+    int p;
+    memset(s, 0, sizeof *s);
+    s->selected = 2;
+    for (p = 0; p < 3; p++)
+        memcpy(s->patch[p], sound, sizeof sound);
+}
+
+static void state_clamp(state_t *s) {
+    int p, i;
+    if (s->selected > 2)
+        s->selected = 2;
+    if (s->slot >= STORE_OBJECTS)
+        s->slot = 0;
+    for (p = 0; p < 3; p++) {
+        for (i = 0; i < 11; i++)
+            if (s->patch[p][i] > 127)
+                s->patch[p][i] = 127;
+        if (s->patch[p][4] > 2)                   // the filter mode
+            s->patch[p][4] = 2;
+    }
+}
+
+static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) {   // CRC-32, bit by bit: small and enough
+    uint32_t i;
+    while (n--) {
+        c ^= *p++;
+        for (i = 0; i < 8u; i++)
+            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return c;
+}
+
+static uint32_t store_off(int obj, int copy) { return STORE_BASE + (uint32_t)(obj * 2 + copy) * STORE_SECTOR; }
+
+typedef struct { uint32_t magic; uint16_t version, len; uint32_t seq, crc; } store_head_t;
+
+// 1 = a whole, undamaged record; *h filled in
+static int store_check(const flash_io_t *io, int obj, int copy, store_head_t *h) {
+    uint8_t chunk[64];
+    uint32_t at, n, c;
+    if (io->read(store_off(obj, copy), h, STORE_HEAD) || h->magic != STORE_MAGIC || h->len > STORE_PAYLOAD_MAX)
+        return 0;
+    c = store_crc(0xFFFFFFFFu, (const uint8_t *)&h->version, 8);        // version, len, seq
+    for (at = 0; at < h->len; at += n) {
+        n = h->len - at > sizeof chunk ? (uint32_t)sizeof chunk : h->len - at;
+        if (io->read(store_off(obj, copy) + STORE_HEAD + at, chunk, n))
+            return 0;
+        c = store_crc(c, chunk, n);
+    }
+    return h->crc == ~c;
+}
+
+// the newer good copy, -1 if neither is good
+static int store_current(const flash_io_t *io, int obj, store_head_t *h) {
+    store_head_t a, b;
+    int ga = store_check(io, obj, 0, &a), gb = store_check(io, obj, 1, &b);
+    if (ga && (!gb || (int32_t)(a.seq - b.seq) > 0)) {
+        *h = a;
+        return 0;
+    }
+    if (!gb)
+        return -1;
+    *h = b;
+    return 1;
+}
+
+static int store_write_record(const flash_io_t *io, int obj, int copy, uint16_t version, uint32_t seq,
+                              const uint8_t *payload, uint32_t len) {
+    store_head_t h = {STORE_MAGIC, version, (uint16_t)len, seq, 0}, back;
+    if (obj < 0 || obj >= STORE_OBJECTS || len > STORE_PAYLOAD_MAX)
+        return -1;
+    h.crc = ~store_crc(store_crc(0xFFFFFFFFu, (const uint8_t *)&h.version, 8), payload, len);
+    if (io->erase(store_off(obj, copy)) || io->prog(store_off(obj, copy) + STORE_HEAD, payload, len)
+        || io->prog(store_off(obj, copy), &h, STORE_HEAD))
+        return -2;
+    return store_check(io, obj, copy, &back) && back.crc == h.crc ? 0 : -3;
+}
+
+// 1 = found a good copy; *out is then complete and in range
+static int store_load(const flash_io_t *io, int obj, state_t *out) {
+    store_head_t h;
+    int copy;
+    if (obj < 0 || obj >= STORE_OBJECTS || (copy = store_current(io, obj, &h)) < 0)
+        return 0;
+    state_defaults(out);
+    if (io->read(store_off(obj, copy) + STORE_HEAD, out, h.len < sizeof *out ? h.len : (uint32_t)sizeof *out))
+        return 0;
+    state_clamp(out);
+    return 1;
+}
+
+// 0 = written and read back
+static int store_save(const flash_io_t *io, int obj, const state_t *in) {
+    store_head_t h;
+    int copy;
+    uint32_t seq = 1;
+    if (obj < 0 || obj >= STORE_OBJECTS)
+        return -1;
+    copy = store_current(io, obj, &h);
+    if (copy >= 0)
+        seq = h.seq + 1u;
+    return store_write_record(io, obj, copy == 0 ? 1 : 0, STORE_VERSION, seq, (const uint8_t *)in, sizeof *in);
+}
+
+// Call often. changed: something to keep has just changed. 1 = write now: quiet for AUTOSAVE_MS and nothing sounding.
+static int autosave_due(autosave_t *a, int changed, int voices, uint32_t now_ms) {
+    if (changed) {
+        a->pending = 1;
+        a->since = now_ms;
+    }
+    if (!a->pending || voices || now_ms - a->since < AUTOSAVE_MS)
+        return 0;
+    a->pending = 0;
+    return 1;
+}
+
+#endif

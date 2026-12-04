@@ -9,3 +9,5 @@ BAL=balsas/core/src
 for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
 c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_engine tests/test_engine.cpp engine/gb.cpp engine/parts.cpp build/host_*.o
 build/test_engine
+cc -std=c99 -Wall -Werror -o build/test_store tests/test_store.c
+build/test_store
