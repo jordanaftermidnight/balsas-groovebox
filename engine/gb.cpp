@@ -5,6 +5,7 @@
 
 #include "gb.h"
 #include "parts.h"
+#include "drums.h"
 #include "env.h"
 #include "svf.h"
 #include "vf/shapes.h"
@@ -33,6 +34,7 @@ struct Voice {
     int part;
     int next_note, next_velocity;            // waiting for the fade of a taken voice (next_note < 0: none)
     bool next_off;                           // released while it was still waiting
+    bool fresh, off_pending;                 // not rendered yet: a release waits for one block, or nothing is heard
 };
 
 // a part's patch and the envelope coefficients worked out from it, once
@@ -91,6 +93,8 @@ void start(Voice &v, int note, int velocity) {
         v.filter.reset();
         v.fenv.value = 0.f;
     }
+    v.fresh = true;
+    v.off_pending = false;
     v.amp.gate(true);
     v.fenv.gate(true);
 }
@@ -153,12 +157,14 @@ extern "C" void gb_init(void) {
         v.part = partOf(i);
         v.next_note = -1;
         v.next_off = false;
+        v.fresh = v.off_pending = false;
     }
     for (Part &q : parts) q = Part();
     gb_patch_t p;
     gb_default_patch(&p);
     gb_set_patch(&p);
     gb_parts_reset();
+    gb_drums_reset();
 }
 
 extern "C" void gb_voice_on(int i, int note, int velocity) {
@@ -193,6 +199,10 @@ extern "C" void gb_voice_off(int i) {
         v.next_off = true;                   // it will start, then release
         return;
     }
+    if (v.fresh && v.amp.active()) {
+        v.off_pending = true;
+        return;
+    }
     v.amp.gate(false);
     v.fenv.gate(false);
 }
@@ -204,6 +214,7 @@ extern "C" void gb_kill(int i) {
     v.fenv = gb::Adsr();
     v.level = 0.f;
     v.next_note = -1;
+    v.fresh = v.off_pending = false;
     applyTimes(v);
 }
 
@@ -246,6 +257,14 @@ extern "C" void gb_render(float *out, int n) {
             out[i] += y * g * kVoiceGain;
         }
         v.level = amp;
+        if (!fading) {
+            v.fresh = false;
+            if (v.off_pending) {
+                v.off_pending = false;
+                v.amp.gate(false);
+                v.fenv.gate(false);
+            }
+        }
 
         if (fading) {                        // faded out: now the new note, from silence
             const int note = v.next_note;
@@ -254,12 +273,10 @@ extern "C" void gb_render(float *out, int n) {
             v.amp.value = 0.f;
             v.amp.stage = gb::Adsr::IDLE;
             start(v, note, v.next_velocity);
-            if (v.next_off) {
-                v.amp.gate(false);
-                v.fenv.gate(false);
-            }
+            v.off_pending = v.next_off;
         }
     }
+    gb_drums_render(out, n);
     for (int i = 0; i < n; i++) out[i] = softClip(out[i]);
 }
 
@@ -273,7 +290,7 @@ extern "C" int gb_voice_note(int i) {
 extern "C" int gb_active(void) {
     int n = 0;
     for (int i = 0; i < GB_VOICES; i++) n += gb_voice_active(i);
-    return n;
+    return n + gb_drum_active();
 }
 
 #ifdef GB_TEST

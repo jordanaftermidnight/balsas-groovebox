@@ -249,7 +249,19 @@ static void velocity_changes_level() {
     gb_panic(); gb_part_note_on(2, 57, 20); run(0.2f); const float soft = peak_of(40);
     assert(loud > 2.f * soft && soft > 0.f);
 }
+// a clip or a drum pad can send a note's off within the same 3 ms as its on
+static void note_on_and_off_in_one_block_is_heard() {
+    gb_patch_t p; fresh(&p);
+    gb_part_note_on(2, 69, 127); gb_part_note_off(2, 69);
+    gb_part_note_on(0, 45, 127); gb_part_note_off(0, 45);
+    render(buf, 4410);
+    float peak = 0.f;
+    for (int i = 0; i < 4410; i++) peak = std::fabs(buf[i]) > peak ? std::fabs(buf[i]) : peak;
+    assert(peak > 0.02f);
+    render(buf, 44100); assert(gb_active() == 0);
+}
 int main() {
+    note_on_and_off_in_one_block_is_heard();
     kill_silences_at_once_whatever_the_release();
     shim_floor_matches();
     lp_passes_100hz_and_cuts_8khz_at_cutoff_500();

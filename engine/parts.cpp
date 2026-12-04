@@ -3,6 +3,7 @@
 // its voice, else a free voice, else the oldest released one, else the oldest held that is not the lowest.
 #include <stdint.h>
 #include "parts.h"
+#include "drums.h"
 
 namespace {
 
@@ -173,6 +174,7 @@ extern "C" void gb_part_all_off(int part) {
 
 extern "C" void gb_panic(void) {
     for (int v = 0; v < GB_VOICES; v++) gb_kill(v);
+    gb_drum_stop_all();
     gb_parts_reset();
     for (int p = 0; p < GB_PARTS; p++) gb_bend(p, 0.f);
 }
