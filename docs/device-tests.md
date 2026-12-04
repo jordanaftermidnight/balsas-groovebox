@@ -60,3 +60,6 @@
 | Date | Step | Seen |
 |---|---|---|
 | 2026-12-05 | 1: first install with kits | owner: drums sound good, controls work; screen flicker on the pad and kit rows when playing (fixed: strips painted over them each redraw); install time not reported |
+| 2026-12-05 | controls | owner: flicker gone; layout good; decay inaudible below 30 % (fixed), K2 tune again with sweep on SEL |
+| 2026-12-05 | 3: MIDI channel 10 from the Mac | owner: all sounded fine |
+| 2026-12-05 | 4: load | beat 8 % (0.48 ms); 6 synth notes 42 % (1.42 ms); 6 synth + all drums 63 %, worst block 1.94 ms of 2.90; no late blocks; owner: no dropouts |
