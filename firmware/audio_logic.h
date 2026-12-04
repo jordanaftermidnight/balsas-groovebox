@@ -140,6 +140,15 @@ static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slo
     return HOME_NONE;
 }
 
+// A drum lane's settings. 0..2 are stored in lane[], 3..7 in shape[], in this order.
+enum { D_LEVEL, D_TUNE, D_DECAY, D_SWEEP, D_FILTER, D_DRIVE, D_CRUNCH, D_SEND };
+
+// Drum screen: encoder -> setting. K1..K4 are encoders 2..5; sel = SEL held.
+static int drum_route(uint32_t encoder, int sel) {
+    static const int8_t map[2][4] = {{D_LEVEL, D_SWEEP, D_DECAY, D_FILTER}, {D_DRIVE, D_TUNE, D_CRUNCH, D_SEND}};
+    return encoder >= 2u && encoder <= 5u ? map[sel != 0][encoder - 2u] : P_NONE;
+}
+
 // The keys pressed since the last call (returned) and released since then.
 static uint32_t keys_changed(keys_t *k, uint32_t mask, uint32_t *released) {
     uint32_t pressed = mask & ~k->held;

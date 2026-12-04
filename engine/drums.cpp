@@ -24,6 +24,11 @@ struct Lane {
     uint32_t order;
     uint8_t active, choke;
     int level, tune, decay;
+    int sweep, filter, drive, crunch;
+    float semis, sweepEnv, sweepCoef;            // pitch sweep: semitones at the hit, decaying
+    float a, lp;                                 // one-pole filter
+    float driveGain, crunchStep, held;
+    int hold, holdLeft;
 };
 
 const kit_head_t *kit_;
@@ -47,6 +52,49 @@ void cut(Lane &l) {
     l.active = 0;
     l.tail += l.last;
     l.last = 0.f;
+}
+
+void applyShape(Lane &l) {
+    float s = static_cast<float>(l.sweep - 64) * (1.f / 63.f);
+    if (s < -1.f) s = -1.f;
+    const float mag = s < 0.f ? -s : s;
+    l.semis = 24.f * s;
+    l.sweepCoef = std::exp(-4.6f / ((0.02f + 0.25f * mag) * kSr));
+    if (l.filter == 64) {
+        l.a = 0.f;
+    } else {
+        const float hz = l.filter < 64 ? 200.f * std::exp(static_cast<float>(l.filter) * (4.4998097f / 63.f))   // 200..18k
+                                       : 20.f * std::exp(static_cast<float>(l.filter - 65) * (5.2983174f / 62.f));  // 20..4k
+        l.a = 1.f - std::exp(-6.2831853f * hz / kSr);
+    }
+    const float d = static_cast<float>(l.drive) * (1.f / 127.f);
+    l.driveGain = 1.f + 7.f * d * d;
+    l.hold = 1 + (15 * l.crunch) / 127;                          // sample rate down to 1/16
+    l.crunchStep = static_cast<float>(1 << ((11 * l.crunch) / 127));   // 16 bits down to 5
+}
+
+// crunch, then drive, then the filter, on a sample in the 16-bit range
+inline float shape(Lane &l, float x) {
+    if (l.crunch) {
+        if (l.holdLeft <= 0) {
+            const float q = x / l.crunchStep;
+            int n = static_cast<int>(q);
+            if (static_cast<float>(n) > q) n--;                  // floor, without the library call
+            l.held = static_cast<float>(n) * l.crunchStep;
+            l.holdLeft = l.hold;
+        }
+        l.holdLeft--;
+        x = l.held;
+    }
+    if (l.drive) {                                               // soft clip; a full-scale sample stays full scale
+        const float v = x * (l.driveGain / 32768.f);
+        x = v / (1.f + (v < 0.f ? -v : v)) * ((1.f + l.driveGain) / l.driveGain) * 32768.f;
+    }
+    if (l.a > 0.f) {
+        l.lp += l.a * (x - l.lp);
+        x = l.filter < 64 ? l.lp : x - l.lp;
+    }
+    return x;
 }
 
 void apply(Lane &l) {
@@ -75,7 +123,9 @@ extern "C" void gb_drums_reset(void) {
         l.level = 100;
         l.tune = 64;
         l.decay = 127;
+        l.sweep = l.filter = 64;
         apply(l);
+        applyShape(l);
     }
 }
 
@@ -86,6 +136,16 @@ extern "C" void gb_drum_lane(int i, int level, int tune, int decay) {
     l.tune = clampi(tune, 0, 127);
     l.decay = clampi(decay, 0, 127);
     apply(l);
+}
+
+extern "C" void gb_drum_shape(int i, int sweep, int filter, int drive, int crunch) {
+    if (i < 0 || i >= KIT_LANES) return;
+    Lane &l = lane_[i];
+    l.sweep = clampi(sweep, 0, 127);
+    l.filter = clampi(filter, 0, 127);
+    l.drive = clampi(drive, 0, 127);
+    l.crunch = clampi(crunch, 0, 127);
+    applyShape(l);
 }
 
 extern "C" void gb_drum_hit(int i, int velocity) {
@@ -108,6 +168,9 @@ extern "C" void gb_drum_hit(int i, int velocity) {
     l.frac = 0.f;
     l.gain = level * level * (0.25f + 0.75f * v * v) * kFull;
     l.env = 1.f;
+    l.sweepEnv = 1.f;
+    l.lp = 0.f;
+    l.holdLeft = 0;
     l.order = ++clock_;
     l.choke = k.choke;
     l.active = 1;
@@ -129,12 +192,17 @@ extern "C" int gb_drum_active(void) {
 extern "C" void gb_drums_render(float *out, int n) {
     for (Lane &l : lane_) {
         if (!l.active && l.tail == 0.f) continue;
+        float rate = l.rate;
         for (int i = 0; i < n; i++) {
             float y = 0.f;
             if (l.active) {
-                y = (l.s0 + (l.s1 - l.s0) * l.frac) * l.gain * l.env;
+                if (l.semis != 0.f) {            // the sweep: the pitch looked up every 16 samples
+                    if ((i & 15) == 0) rate = l.rate * std::exp2(l.semis * l.sweepEnv * (1.f / 12.f));
+                    l.sweepEnv *= l.sweepCoef;
+                }
+                y = shape(l, l.s0 + (l.s1 - l.s0) * l.frac) * l.gain * l.env;
                 l.env *= l.envCoef;
-                l.frac += l.rate;
+                l.frac += rate;
                 while (l.frac >= 1.f) {
                     l.s0 = l.s1;
                     l.s1 = decode(l);

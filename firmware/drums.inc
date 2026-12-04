@@ -6,6 +6,7 @@ static const kit_head_t *kit_ptr[KITS_MAX];
 static uint32_t kit_count;
 static uint8_t drum_kit;
 static uint8_t drum_lane[KIT_LANES][3];               // level, tune, decay
+static uint8_t drum_shape_[KIT_LANES][5];             // sweep, filter, drive, crunch, delay send (not wired yet)
 static uint32_t builtin_count;
 static uint8_t user_listed;                           // the uploaded kit is the last in the list
 
@@ -13,6 +14,7 @@ static void lane_send(uint32_t lane)
 {
     uint32_t f = irq_save();
     gb_drum_lane((int)lane, drum_lane[lane][0], drum_lane[lane][1], drum_lane[lane][2]);
+    gb_drum_shape((int)lane, drum_shape_[lane][0], drum_shape_[lane][1], drum_shape_[lane][2], drum_shape_[lane][3]);
     irq_restore(f);
 }
 
@@ -31,9 +33,14 @@ static void kit_select(int kit)
     }
 }
 
-static void drum_change(uint32_t lane, uint32_t what, int value)
+static uint8_t *drum_value(uint32_t lane, int id)     // id: D_LEVEL..D_SEND
 {
-    drum_lane[lane][what] = (uint8_t)value;
+    return id < D_SWEEP ? &drum_lane[lane][id] : &drum_shape_[lane][id - D_SWEEP];
+}
+
+static void drum_change(uint32_t lane, int id, int value)
+{
+    *drum_value(lane, id) = (uint8_t)value;
     lane_send(lane);
     state_changed = 1;
 }
@@ -45,6 +52,9 @@ static void drums_capture(state_t *s)
     for (l = 0; l < KIT_LANES; l++)
         for (i = 0; i < 3u; i++)
             s->lane[l][i] = drum_lane[l][i];
+    for (l = 0; l < KIT_LANES; l++)
+        for (i = 0; i < 5u; i++)
+            s->shape[l][i] = drum_shape_[l][i];
 }
 
 static void drums_apply(const state_t *s)
@@ -53,6 +63,8 @@ static void drums_apply(const state_t *s)
     for (l = 0; l < KIT_LANES; l++) {
         for (i = 0; i < 3u; i++)
             drum_lane[l][i] = s->lane[l][i];
+        for (i = 0; i < 5u; i++)
+            drum_shape_[l][i] = s->shape[l][i];
         lane_send(l);
     }
     drum_kit = (uint8_t)(s->kit < kit_count ? s->kit : 0);

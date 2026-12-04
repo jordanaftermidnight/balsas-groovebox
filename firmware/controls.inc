@@ -5,8 +5,10 @@
 // HOME tapped changes the view (sound bars / slots). HOME held shows the slots, and the first eight white keys are
 // slots 1..8: release to load, hold 1.5 s to save.
 // PRESETS steps through drums, part 2, 3, 4 (four squares). On the drums the first eight white keys hit the lanes;
-// K1 level, K2 tune, K3 decay of the lane last hit; ALGORITHM chooses the kit.
+// K1 level, K2 pitch sweep, K3 decay, K4 filter of the lane last hit; with SEL held K1 drive, K2 tune, K3 crunch,
+// K4 delay send (saved, the delay comes later). ALGORITHM chooses the kit.
 #define BTN_FX 2u
+#define BTN_SEL 3u
 #define ENC_PART 6u
 #define BTN_HOME 8u
 #define FLASH_MS 600u                              // how long a slot shows what happened
@@ -20,6 +22,7 @@ static int flash_slot;                              // a slot showing a result: 
 static uint16_t flash_color;
 static uint32_t flash_until;
 static uint32_t last_lane;                          // the drum lane the knobs edit
+static int sel_shown;                               // the drum screen shows the SEL layer
 
 static const uint8_t PART_ORDER[4] = {MIDI_DRUMS, 0, 1, 2};   // as PRESETS and the squares show them
 static uint32_t part_place(int part)
@@ -58,7 +61,11 @@ static void controls_draw(void)
     if (kind == 2) {
         draw_slots(ms);
     } else if (kind == 1) {
-        screen_drums(lcd_rect, part_place(selected), drum_lane[last_lane], (int)last_lane, drum_kit, (int)kit_count);
+        uint8_t value[4];
+        int i;
+        for (i = 0; i < 4; i++)
+            value[i] = *drum_value(last_lane, drum_route(2u + (uint32_t)i, sel_shown));
+        screen_drums(lcd_rect, part_place(selected), value, (int)last_lane, drum_kit, (int)kit_count, sel_shown);
     } else {
         int value[P_COUNT], i;
         for (i = 0; i < P_COUNT; i++)
@@ -159,6 +166,12 @@ static void controls_poll(uint32_t now)
     uint32_t i, released, pressed = keys_changed(&keys, fm1_in.notes, &released);
     int fx = (int)((fm1_in.buttons >> BTN_FX) & 1u);
     int turned = 0, changed = 0;
+    int sel = (int)((fm1_in.buttons >> BTN_SEL) & 1u);
+    if (sel != sel_shown) {
+        sel_shown = sel;
+        if (selected == MIDI_DRUMS)
+            changed = 1;
+    }
     if ((fm1_in.buttons >> BTN_HOME) & 1u)
         pressed = 0;                                 // with HOME held the keys choose slots, they do not play
     for (i = 0; i < 27u; i++) {
@@ -188,8 +201,9 @@ static void controls_poll(uint32_t now)
             if (selected != before)
                 state_changed = 1;
         } else if (selected == MIDI_DRUMS) {
-            if (i >= 2u && i <= 4u) {                // K1..K3
-                drum_change(last_lane, i - 2u, knob_apply(drum_lane[last_lane][i - 2u], (int)s));
+            int d = drum_route(i, sel);
+            if (d != P_NONE) {
+                drum_change(last_lane, d, knob_apply(*drum_value(last_lane, d), (int)s));
                 changed = 1;
             } else if (i == 1u) {                    // ALGORITHM
                 kit_select((int)drum_kit + (s > 0 ? 1 : -1));

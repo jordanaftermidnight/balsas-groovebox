@@ -286,7 +286,15 @@ static void midi_channel_10_plays_drum_lanes(void) {
     assert(!midi_action(&low, &a) && !midi_action(&high, &a));
     assert(!midi_action(&off, &a) && !midi_action(&vel0, &a) && !midi_action(&cc, &a));   /* hits play to their end */
 }
+/* drum knobs: K1..K4 are encoders 2..5; SEL held gives the second layer */
+static void drum_knobs_and_their_sel_layer(void) {
+    assert(drum_route(2, 0) == D_LEVEL && drum_route(3, 0) == D_SWEEP && drum_route(4, 0) == D_DECAY && drum_route(5, 0) == D_FILTER);
+    assert(drum_route(2, 1) == D_DRIVE && drum_route(3, 1) == D_TUNE && drum_route(4, 1) == D_CRUNCH && drum_route(5, 1) == D_SEND);
+    for (uint32_t e = 0; e < 8; e++)
+        if (e < 2 || e > 5) assert(drum_route(e, 0) == P_NONE && drum_route(e, 1) == P_NONE);
+}
 int main(void) {
+    drum_knobs_and_their_sel_layer();
     midi_channel_10_plays_drum_lanes();
     a_key_already_held_is_not_a_slot_key();
     slot_keys_are_the_first_eight_white_keys();

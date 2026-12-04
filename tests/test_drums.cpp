@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <stdint.h>
 #include "adpcm.h"
 #include "kit.h"
@@ -169,8 +170,62 @@ static void stop_oldest_takes_the_first_hit() {
 static void panic_stops_drums() {
     fresh_drums(); gb_drum_hit(5, 127); gb_panic(); assert(gb_drum_active() == 0);
 }
+// ---- sweep, filter, drive, crunch; lanes 0 (440 Hz, 0.1 s) and 2 (440 Hz, 0.5 s), lane 4 (110 Hz) ----
+static float render_hit(int lane, int sweep, int filter, int drive, int crunch, int n) {
+    fresh_drums(); gb_drum_shape(lane, sweep, filter, drive, crunch); gb_drum_hit(lane, 127); render(n); return peak(n);
+}
+static int ups(int from, int to) { int u = 0; for (int i = from + 1; i < to; i++) u += out[i - 1] < 0.f && out[i] >= 0.f; return u; }
+static float rms(int from, int to) { double s = 0; for (int i = from; i < to; i++) s += out[i] * out[i]; return (float)std::sqrt(s / (to - from)); }
+static float plain[44100];
+static void neutral_settings_change_nothing() {
+    fresh_drums(); gb_drum_hit(2, 127); render(8192); std::memcpy(plain, out, sizeof(float) * 8192);
+    render_hit(2, 64, 64, 0, 0, 8192);
+    for (int i = 0; i < 8192; i++) assert(out[i] == plain[i]);
+}
+static void sweep_starts_away_from_the_tune_and_comes_back() {
+    render_hit(2, 64, 64, 0, 0, 22050); const int early = ups(0, 441), late = ups(11025, 15435);
+    render_hit(2, 127, 64, 0, 0, 22050);                     // from above, falling
+    assert(ups(0, 441) >= 2 * early && std::abs(ups(11025, 15435) - late) <= 2);
+    render_hit(2, 0, 64, 0, 0, 22050);                       // from below, rising
+    assert(ups(0, 441) <= early / 2 && std::abs(ups(11025, 15435) - late) <= 2);
+}
+static void filter_left_darkens_and_right_thins() {
+    render_hit(2, 64, 64, 0, 0, 8192); const float high = rms(1000, 8000);
+    render_hit(4, 64, 64, 0, 0, 8192); const float low = rms(1000, 8000);
+    render_hit(2, 64, 0, 0, 0, 8192); assert(rms(1000, 8000) < 0.6f * high);      // 440 Hz through a 200 Hz low pass
+    render_hit(4, 64, 127, 0, 0, 8192); assert(rms(1000, 8000) < 0.2f * low);     // 110 Hz through a 4 kHz high pass
+    render_hit(2, 64, 127, 0, 0, 8192); assert(rms(1000, 8000) < 0.3f * high);
+}
+static void drive_thickens_without_raising_the_peak() {
+    const float p0 = render_hit(2, 64, 64, 0, 0, 8192), r0 = rms(1000, 8000);
+    const float p1 = render_hit(2, 64, 64, 127, 0, 8192), r1 = rms(1000, 8000);
+    assert(r1 > 1.15f * r0 && p1 <= 1.15f * p0 / (20000.f / 32768.f));     // never above a full-scale sample
+}
+static void crunch_holds_and_coarsens() {
+    render_hit(2, 64, 64, 0, 0, 4096); int same0 = 0; for (int i = 1001; i < 4000; i++) same0 += out[i] == out[i - 1];
+    render_hit(2, 64, 64, 0, 127, 4096); int same1 = 0; for (int i = 1001; i < 4000; i++) same1 += out[i] == out[i - 1];
+    assert(same1 > same0 + 1500);
+}
+static void shaped_extremes_stay_bounded() {
+    for (int s : {0, 127, -50, 999})
+        for (int f : {0, 127})
+            for (int d : {0, 127}) {
+                fresh_drums();
+                for (int l = 0; l < 8; l++) { gb_drum_lane(l, 127, 127, 127); gb_drum_shape(l, s, f, d, d); }
+                for (int l = 0; l < 8; l++) gb_drum_hit(l, 127);
+                render(22050);
+                for (int i = 0; i < 22050; i++) assert(std::isfinite(out[i]) && std::fabs(out[i]) <= 1.f);
+            }
+    gb_drum_shape(-1, 1, 1, 1, 1); gb_drum_shape(8, 1, 1, 1, 1);
+}
 int main() {
     make_kit();
+    neutral_settings_change_nothing();
+    sweep_starts_away_from_the_tune_and_comes_back();
+    filter_left_darkens_and_right_thins();
+    drive_thickens_without_raising_the_peak();
+    crunch_holds_and_coarsens();
+    shaped_extremes_stay_bounded();
     adpcm_matches_reference_vectors();
     kit_check_accepts_a_good_kit();
     kit_check_rejects();

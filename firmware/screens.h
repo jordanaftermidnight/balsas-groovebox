@@ -26,9 +26,9 @@ static void screen_part_squares(rect_fn rect, uint32_t place) {
         rect(SCREEN_X + i * 20u, 4, 12, 8, i == place ? COL_WHITE : COL_BLACK);
 }
 
-static void screen_bar(rect_fn rect, uint32_t row, int value) {
+static void screen_bar(rect_fn rect, uint32_t row, int value, uint16_t colour) {
     uint32_t y = 20u + row * 24u, w = 2u + (uint32_t)value * (SCREEN_BAR_W - 2u) / 127u;
-    rect(SCREEN_X, y, w, 12, COL_WHITE);
+    rect(SCREEN_X, y, w, 12, colour);
     if (w < SCREEN_BAR_W)
         rect(SCREEN_X + w, y, SCREEN_BAR_W - w, 12, COL_BLACK);
 }
@@ -38,17 +38,17 @@ static void screen_synth(rect_fn rect, uint32_t place, const int value[7], int m
     uint32_t i;
     screen_part_squares(rect, place);
     for (i = 0; i < 7u; i++)
-        screen_bar(rect, i, value[i]);
+        screen_bar(rect, i, value[i], COL_WHITE);
     for (i = 0; i < 3u; i++)
         rect(SCREEN_X + i * 20u, 196, 12, 12, (int)i <= mode ? COL_WHITE : COL_BLACK);
 }
 
-// The drums: level, tune, decay of one lane; the eight lanes; the kits.
-static void screen_drums(rect_fn rect, uint32_t place, const uint8_t value[3], int lane, int kit, int kits) {
+// The drums: one lane's four knob settings (green while SEL shows the second layer); the eight lanes; the kits.
+static void screen_drums(rect_fn rect, uint32_t place, const uint8_t value[4], int lane, int kit, int kits, int sel) {
     int i;
     screen_part_squares(rect, place);
-    for (i = 0; i < 3; i++)
-        screen_bar(rect, (uint32_t)i, value[i]);
+    for (i = 0; i < 4; i++)
+        screen_bar(rect, (uint32_t)i, value[i], sel ? COL_GREEN : COL_WHITE);
     for (i = 0; i < 8; i++)
         rect(SCREEN_X + (uint32_t)i * 25u, SCREEN_PAD_Y, 20, 20, i == lane ? COL_WHITE : COL_GREY);
     for (i = 0; i < 8; i++)

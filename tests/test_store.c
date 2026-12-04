@@ -39,6 +39,7 @@ static state_t sample(int k) {
     s.slot = (uint8_t)(k % 9);
     s.kit = (uint8_t)(k % 3);
     for (int l = 0; l < 8; l++) { s.lane[l][0] = (uint8_t)(l + k); s.lane[l][1] = 64; s.lane[l][2] = 127; }
+    for (int l = 0; l < 8; l++) for (int i = 0; i < 5; i++) s.shape[l][i] = (uint8_t)((l * 5 + i + k) % 128);
     for (int p = 0; p < 3; p++)
         for (int i = 0; i < 11; i++) s.patch[p][i] = (uint8_t)((k * 7 + p * 11 + i) % 128);
     for (int p = 0; p < 3; p++) s.patch[p][4] = (uint8_t)(k % 3);    // the filter mode
@@ -123,6 +124,7 @@ static void clamp_fixes_out_of_range(void) {
     assert(s.selected < 4 && s.slot < STORE_OBJECTS);
     for (int l = 0; l < 8; l++) for (int i = 0; i < 3; i++) assert(s.lane[l][i] <= 127);
     assert(s.kit < 8);
+    for (int l = 0; l < 8; l++) for (int i = 0; i < 5; i++) assert(s.shape[l][i] <= 127);
     for (int p = 0; p < 3; p++) {
         for (int i = 0; i < 11; i++) assert(s.patch[p][i] <= 127);
         assert(s.patch[p][4] <= 2);
@@ -179,7 +181,17 @@ static void version_2_keeps_kit_lanes_and_the_drum_part(void) {
     a.selected = 3; a.kit = 2; a.lane[5][1] = 12; a.lane[7][2] = 33;
     assert(store_save(&io, 1, &a) == 0 && store_load(&io, 1, &out) && same(&a, &out));
 }
+// a save with drums but before their sweep, filter, drive, crunch and send (65 bytes) loads those at neutral
+static void version_2_save_loads_with_neutral_shaping(void) {
+    state_t a = sample(4), out;
+    blank();
+    assert(store_write_record(&io, 2, 0, 2, 7, (const uint8_t *)&a, 65) == 0);
+    assert(store_load(&io, 2, &out) && out.kit == a.kit && !memcmp(out.lane, a.lane, sizeof a.lane));
+    for (int l = 0; l < 8; l++)
+        assert(out.shape[l][0] == 64 && out.shape[l][1] == 64 && !out.shape[l][2] && !out.shape[l][3] && !out.shape[l][4]);
+}
 int main(void) {
+    version_2_save_loads_with_neutral_shaping();
     version_1_save_loads_with_default_drums();
     version_2_keeps_kit_lanes_and_the_drum_part();
     a_waiting_save_keeps_the_sound_it_was_asked_to_save();

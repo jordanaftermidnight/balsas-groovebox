@@ -22,8 +22,8 @@ static void drum_view_paints_each_pixel_once(void) {
     for (int lane = 0; lane < 8; lane++)
         for (int kits = 0; kits <= 8; kits++) {
             fresh();
-            const uint8_t v[3] = {127, 64, 0};
-            screen_drums(rect, 0, v, lane, kits ? kits - 1 : 0, kits);
+            const uint8_t v[4] = {127, 64, 0, 5};
+            screen_drums(rect, 0, v, lane, kits ? kits - 1 : 0, kits, kits & 1);
             assert(!repaints);
             assert(px[SCREEN_PAD_Y + 2][SCREEN_X + (uint32_t)lane * 25u + 2] == COL_WHITE);
         }
