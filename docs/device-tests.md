@@ -51,3 +51,5 @@
 | 2026-12-04 | 5: switching off during and after saves, several times | owner: always started, slots 1-3 intact |
 | 2026-12-04 | 6: Felucca installed, then ours again | owner: slots 1 to 3 still load |
 | 2026-12-04 | note | owner hears a slight pop when the FM-1 is switched to a different mode (which switch not yet confirmed) |
+| 2026-12-04 | the pop | owner: it is when switching into update mode or installing (audio output cut without a fade), not on autosave |
+| 2026-12-04 | 7: crash test (X) | update mode 5.3 s after the command (unit had restarted 9 s before, consistent with the key test) |
