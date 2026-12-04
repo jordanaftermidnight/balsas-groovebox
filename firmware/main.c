@@ -37,6 +37,7 @@
 #include "audio_logic.h"
 #include "midi_logic.h"
 #include "store.h"
+#include "upload.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -62,6 +63,7 @@ void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, U
 extern void isr_timer5(void);
 
 static volatile uint8_t state_changed;                // something worth saving changed
+static volatile uint8_t screen_dirty;                 // what is on screen changed elsewhere (MIDI, an upload)
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
@@ -88,6 +90,7 @@ static void go_update_mode(void)
 #include "screen.inc"
 #include "update.inc"
 #include "store.inc"
+#include "upload.inc"
 #include "controls.inc"
 #include "console.inc"
 
@@ -142,6 +145,7 @@ static void app_main(void)
         usb_retry(now);
         if (usb.uboot_req)                            // the SysEx soft key
             go_update_mode();
+        upload_poll();                                // our SysEx first: the updater drops what it does not know
         ota_service();                                // the installer's handshake
         if (usb.ota_req) {                            // and its update: commits and resets, or comes back
             usb.ota_req = 0;

@@ -5,7 +5,6 @@
 
 static gb_patch_t patches[GB_PARTS];
 static int selected = 2;                              // the part the panel plays and edits (2 = poly)
-static volatile uint8_t screen_dirty;                 // MIDI changed what is on screen
 static volatile uint32_t midi_count;
 static uint8_t uart_ring[UART_RING] __attribute__((aligned(16)));
 static uint32_t uart_at;

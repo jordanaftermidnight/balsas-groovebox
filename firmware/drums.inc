@@ -6,6 +6,8 @@ static const kit_head_t *kit_ptr[KITS_MAX];
 static uint32_t kit_count;
 static uint8_t drum_kit;
 static uint8_t drum_lane[KIT_LANES][3];               // level, tune, decay
+static uint32_t builtin_count;
+static uint8_t user_listed;                           // the uploaded kit is the last in the list
 
 static void lane_send(uint32_t lane)
 {
@@ -59,6 +61,34 @@ static void drums_apply(const state_t *s)
     irq_restore(f);
 }
 
+// The uploaded kit, if the area holds a whole one: read in place, through the unencrypted window.
+static void user_kit_add(void)
+{
+    const kit_head_t *h = kit_check((const void *)FL_XIP(UPLOAD_BASE), UPLOAD_ROOM);
+    if (h && !user_listed && kit_count < KITS_MAX) {
+        kit_ptr[kit_count++] = h;
+        user_listed = 1;
+        if (kit_count == 1u)
+            kit_select(0);
+    }
+}
+
+static void user_kit_drop(void)                       // before its flash is rewritten
+{
+    uint32_t f;
+    if (!user_listed)
+        return;
+    user_listed = 0;
+    kit_count--;
+    if (drum_kit >= kit_count) {
+        drum_kit = 0;
+        f = irq_save();
+        gb_drum_kit(kit_count ? kit_ptr[0] : 0);
+        irq_restore(f);
+        screen_dirty = 1;
+    }
+}
+
 // Check the kits once (a few milliseconds), and start with the first at the default lane settings.
 static void drums_boot(void)
 {
@@ -73,6 +103,9 @@ static void drums_boot(void)
         fm1_wdt_feed();
         kit_ptr[kit_count++] = h;
     }
+    builtin_count = kit_count;
+    fl_plain_window_init();                           // the data area reads as it is written
+    user_kit_add();
     state_defaults(&s);
     drums_apply(&s);
 }
