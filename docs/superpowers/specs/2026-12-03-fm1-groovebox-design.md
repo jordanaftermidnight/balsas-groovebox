@@ -96,11 +96,15 @@ Digitakt. (c) A synth drum engine of our own: possible later.
 
 ## Drums and samples
 
-- Per lane: sample, level, tune, decay, pan. [call]
-- Own upload tool on the Mac, over USB. Samples kept in flash and read in place. [call]
-- Format: mono 16-bit at 44.1 kHz. About 2.7 s of audio per 240 KB; the real size is set with the flash map. A smaller
-  format is added only if that is too little. [call]
-- No built-in kit. [call]
+Changed 2026-12-05 [you: ADPCM, built-in plus user kit; kit 1, kit 2, kit 3]:
+
+- 8 lanes: kick, snare, closed hat, open hat, clap, tom, cymbal, rim. Per lane: level, tune, decay. [call] No pan yet:
+  the engine is mono.
+- 4-bit IMA ADPCM, mono 44.1 kHz: four times the room of 16-bit.
+- Built-in kits in the firmware image at a fixed address (kit 1, kit 2, kit 3, from the owner's Mac). Their
+  licence is unknown: never in the repository or a published build.
+- One user kit uploaded over USB into `0x97000..0xCDFFF`.
+- Non-goals: moving samples between kits on the unit; a drum synth engine. [you]
 
 ## Sequencer and effects
 

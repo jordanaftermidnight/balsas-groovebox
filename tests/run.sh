@@ -11,3 +11,7 @@ c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_engine 
 build/test_engine
 cc -std=c99 -Wall -Werror -o build/test_store tests/test_store.c
 build/test_store
+c++ -std=c++17 -Wall -Werror -Iengine -o build/test_drums tests/test_drums.cpp
+build/test_drums
+c++ -std=c++17 -Wall -Werror -Iengine -o build/kitdec tests/kitdec.cpp
+python3 -I tests/test_kits.py
