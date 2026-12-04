@@ -99,9 +99,9 @@ inline float shape(Lane &l, float x) {
 
 void apply(Lane &l) {
     l.rate = std::exp2(static_cast<float>(l.tune - 64) * (1.f / 64.f));     // +-1 octave over the range
-    // decay 127: none. Else 5 ms .. 2 s to 1 %.
+    // decay 127: none. Else 50 ms .. 3 s to 1 %, equal ratios per step: the lowest is still a short sound.
     l.envCoef = l.decay >= 127 ? 1.f
-                               : std::exp(-4.6f / (0.005f * std::exp(static_cast<float>(l.decay) * (5.99146455f / 127.f)) * kSr));
+                               : std::exp(-4.6f / (0.05f * std::exp(static_cast<float>(l.decay) * (4.09434456f / 127.f)) * kSr));   // ln 60
 }
 
 }  // namespace

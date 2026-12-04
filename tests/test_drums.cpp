@@ -218,8 +218,21 @@ static void shaped_extremes_stay_bounded() {
             }
     gb_drum_shape(-1, 1, 1, 1, 1); gb_drum_shape(8, 1, 1, 1, 1);
 }
+// the whole knob is usable: at its lowest a hit is still heard as a short sound, and the range keeps opening up
+static void decay_is_audible_over_the_whole_knob() {
+    int len[4], i = 0;
+    for (int d : {0, 30, 60, 90}) {
+        fresh_drums(); gb_drum_lane(2, 100, 64, d); gb_drum_hit(2, 127); render(22050);
+        int last = -1;
+        for (int n = 0; n < 22050; n++) if (std::fabs(out[n]) > 0.01f) last = n;     // within about 26 dB of full
+        len[i++] = last;
+    }
+    assert(len[0] > 600 && len[0] < 2200);                       // 14 to 50 ms
+    assert(len[1] > len[0] * 3 / 2 && len[2] > len[1] * 3 / 2 && len[3] > len[2] * 5 / 4);
+}
 int main() {
     make_kit();
+    decay_is_audible_over_the_whole_knob();
     neutral_settings_change_nothing();
     sweep_starts_away_from_the_tune_and_comes_back();
     filter_left_darkens_and_right_thins();

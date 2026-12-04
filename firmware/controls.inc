@@ -5,7 +5,7 @@
 // HOME tapped changes the view (sound bars / slots). HOME held shows the slots, and the first eight white keys are
 // slots 1..8: release to load, hold 1.5 s to save.
 // PRESETS steps through drums, part 2, 3, 4 (four squares). On the drums the first eight white keys hit the lanes;
-// K1 level, K2 pitch sweep, K3 decay, K4 filter of the lane last hit; with SEL held K1 drive, K2 tune, K3 crunch,
+// K1 level, K2 tune, K3 decay, K4 filter of the lane last hit; with SEL held K1 drive, K2 pitch sweep, K3 crunch,
 // K4 delay send (saved, the delay comes later). ALGORITHM chooses the kit.
 #define BTN_FX 2u
 #define BTN_SEL 3u

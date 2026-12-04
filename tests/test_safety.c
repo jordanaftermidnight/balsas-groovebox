@@ -288,8 +288,8 @@ static void midi_channel_10_plays_drum_lanes(void) {
 }
 /* drum knobs: K1..K4 are encoders 2..5; SEL held gives the second layer */
 static void drum_knobs_and_their_sel_layer(void) {
-    assert(drum_route(2, 0) == D_LEVEL && drum_route(3, 0) == D_SWEEP && drum_route(4, 0) == D_DECAY && drum_route(5, 0) == D_FILTER);
-    assert(drum_route(2, 1) == D_DRIVE && drum_route(3, 1) == D_TUNE && drum_route(4, 1) == D_CRUNCH && drum_route(5, 1) == D_SEND);
+    assert(drum_route(2, 0) == D_LEVEL && drum_route(3, 0) == D_TUNE && drum_route(4, 0) == D_DECAY && drum_route(5, 0) == D_FILTER);
+    assert(drum_route(2, 1) == D_DRIVE && drum_route(3, 1) == D_SWEEP && drum_route(4, 1) == D_CRUNCH && drum_route(5, 1) == D_SEND);
     for (uint32_t e = 0; e < 8; e++)
         if (e < 2 || e > 5) assert(drum_route(e, 0) == P_NONE && drum_route(e, 1) == P_NONE);
 }
