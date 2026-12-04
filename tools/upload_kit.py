@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Send a kit to the unit's user slot over USB (run with venv/bin/python): upload_kit.py NAME
+"""Send a kit to the unit's user slot over USB (run with venv/bin/python): upload_kit.py NAME [--slow]
+--slow takes about 20 s (to test pulling the cable).
 NAME is a kit in tools/kits.json ("user" or "kits"). Stop playing first: the unit writes only while silent."""
 import json
 import struct
@@ -70,6 +71,9 @@ def send(out, inp, cmd, body, tries=8):
 
 
 def main():
+    slow = "--slow" in sys.argv
+    if slow:
+        sys.argv.remove("--slow")
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     blob = blob_for(sys.argv[1])
@@ -86,6 +90,8 @@ def main():
             part = blob[at:at + SIZE]
             send(out, inp, CHUNK, struct.pack("<IHI", at, len(part), zlib.crc32(part)) + part)
             print(f"\r{100 * (at + len(part)) // len(blob):3d} %", end="", flush=True)
+            if slow:
+                time.sleep(0.1)
         send(out, inp, END, struct.pack("<I", zlib.crc32(blob)))
     print("\ndone: the kit is the last one under ALGORITHM on the drum part")
 
