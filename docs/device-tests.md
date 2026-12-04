@@ -49,3 +49,5 @@
 | 2026-12-04 | 3: slots | owner: save and load fine, still there after a power cycle |
 | 2026-12-04 | 4: save while a note is held | square blinked after HOME release; slot 1 loaded meanwhile; saved on release (saves 20 -> 21); owner: slot 3 has the sound from when it was asked |
 | 2026-12-04 | 5: switching off during and after saves, several times | owner: always started, slots 1-3 intact |
+| 2026-12-04 | 6: Felucca installed, then ours again | owner: slots 1 to 3 still load |
+| 2026-12-04 | note | owner hears a slight pop when the FM-1 is switched to a different mode (which switch not yet confirmed) |
