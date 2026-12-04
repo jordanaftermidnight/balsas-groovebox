@@ -6,8 +6,8 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 
 | Bit | Button | Used by our firmware today |
 |---|---|---|
-| 0 | OCT- | octave; with OCT+ held 5 s: update mode |
-| 1 | OCT+ | octave |
+| 0 | OCT- | only with OCT+ held 5 s: update mode (no octave shift yet) |
+| 1 | OCT+ | only with OCT- held 5 s: update mode |
 | 2 | FX | synth: filter mode, and held with ALGORITHM for colour |
 | 3 | SEL | drums: second knob layer |
 | 4 | ENV | no |
