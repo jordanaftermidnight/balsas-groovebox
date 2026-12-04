@@ -46,3 +46,5 @@
 |---|---|---|
 | 2026-12-04 | 1: slot view | owner: eight grey squares on HOME |
 | 2026-12-04 | 2: autosave | saves=3, store_err=0, no late blocks; owner: sound normal after the writes; after power off/on all parts as left |
+| 2026-12-04 | 3: slots | owner: save and load fine, still there after a power cycle |
+| 2026-12-04 | 4: save while a note is held | square blinked after HOME release; slot 1 loaded meanwhile; saved on release (saves 20 -> 21); owner: slot 3 has the sound from when it was asked |
