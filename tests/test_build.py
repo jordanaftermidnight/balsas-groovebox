@@ -55,6 +55,34 @@ def test_engine_is_linked_for_the_fpu():
     assert ".init_array" not in sections and ".ctors" not in sections
 
 
+def test_kits_sit_at_a_fixed_place_near_the_end_of_the_slot():
+    end = build.APP_XIP + build.APP_SLOT
+    kits = bytes(range(256)) * 900                          # 230 400 bytes
+    addr = build.kits_address(len(kits))
+    assert addr % 0x1000 == 0 and end - 0x1000 < addr + len(kits) <= end and addr == 0x02055000, hex(addr)
+    for code_len in (1000, 38000, 38004, 90000):            # a code change does not move them
+        img = build.place_kits(bytes(code_len), kits)
+        assert img[addr - build.APP_XIP:][:len(kits)] == kits and len(img) <= build.APP_SLOT and len(img) % 4 == 0
+        assert img[:code_len] == bytes(code_len) and img[code_len:addr - build.APP_XIP] == b"\xff" * (addr - build.APP_XIP - code_len)
+    assert build.place_kits(bytes(100), b"") == bytes(100)  # no kits: nothing added
+    for bad in ((bytes(addr - build.APP_XIP - 50 * 1024), kits),      # code too close: 100 KB must stay free
+                (bytes(100), bytes(500 * 1024))):                     # kits too big
+        try:
+            build.place_kits(*bad)
+        except SystemExit:
+            continue
+        raise AssertionError("accepted")
+
+
+def test_the_image_holds_the_built_kits():
+    kits = (ROOT / "build" / "kits.bin").read_bytes()
+    app = (ROOT / "build" / "main" / "app.bin").read_bytes()
+    assert kits[:4] == b"GBKS" and len(app) <= build.APP_SLOT
+    if len(kits) > 8:
+        off = build.kits_address(len(kits)) - build.APP_XIP
+        assert app[off:off + len(kits)] == kits
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

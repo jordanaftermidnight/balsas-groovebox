@@ -63,6 +63,29 @@ def ldr_wrap(image: bytes) -> bytes:
     return ldr_head(crc16(body), 0x20, len(body), 0x41, LOADER_NAME) + body
 
 
+KITS_FLOOR = 0x02030000             # built-in kits never start below this
+CODE_SPARE = 100 * 1024             # flash kept free for code between the program and the kits
+
+
+def kits_address(nbytes: int) -> int:
+    """the kits end at the end of the app slot, on a sector boundary: a code change does not move them, so the
+    update skips their sectors"""
+    addr = (APP_XIP + APP_SLOT - nbytes) & ~0xFFF
+    if addr < KITS_FLOOR:
+        raise SystemExit(f"build: {nbytes} bytes of kits do not fit")
+    return addr
+
+
+def place_kits(img: bytes, kits: bytes) -> bytes:
+    if len(kits) <= 8:              # an empty list
+        return img
+    off = kits_address(len(kits)) - APP_XIP
+    if len(img) > off - CODE_SPARE:
+        raise SystemExit(f"build: the program ({len(img)} B) leaves less than {CODE_SPARE} B before the kits")
+    out = img + b"\xff" * (off - len(img)) + kits
+    return out + b"\xff" * (-len(out) % 4)
+
+
 def tc(tool, *args):
     """a JieLi tool in a container with no network; paths are relative to the project root"""
     args = [str(a.relative_to(ROOT)) if isinstance(a, Path) else a for a in args]
@@ -101,7 +124,7 @@ def includes():
     return [f"-I{p}" for p in ("firmware", "bsp/chip", "bsp/boards/fm1")]
 
 
-ENGINE = ["engine/gb.cpp", "engine/parts.cpp", "balsas/core/src/vf/shapes.cpp", "balsas/core/src/vf/osc.cpp",
+ENGINE = ["engine/gb.cpp", "engine/parts.cpp", "engine/drums.cpp", "balsas/core/src/vf/shapes.cpp", "balsas/core/src/vf/osc.cpp",
           "balsas/core/src/vf/bytebeat.cpp", "balsas/core/src/vf/wavetable.cpp"]
 CXXFLAGS = ["-O2", "-ffunction-sections", "-std=c++1z", "-ffreestanding", "-fno-exceptions", "-fno-rtti",
             "-fno-threadsafe-statics", "-Wall"]
@@ -138,7 +161,7 @@ def build_loader():
     return out / "ota.bin"
 
 
-def build_app(source: Path, defines, engine=False):
+def build_app(source: Path, defines, engine=False, kits=b""):
     out = OUT / source.stem
     out.mkdir(parents=True, exist_ok=True)
     ld = source.parent / "app.ld"
@@ -181,6 +204,11 @@ def build_app(source: Path, defines, engine=False):
         raise SystemExit(f"build: image starts with {img[:4].hex()}, not the entry stub")
     if len(img) > APP_SLOT:
         raise SystemExit(f"build: image {len(img)} B exceeds the app slot")
+    program = len(img)
+    img = place_kits(bytes(img), kits)
+    if len(img) > APP_SLOT:
+        raise SystemExit(f"build: image {len(img)} B exceeds the app slot")
+    (out / "program.size").write_text(str(program))
     (out / "app.bin").write_bytes(img)
     return out / "app.bin"
 
@@ -215,11 +243,20 @@ def main():
         check_names(a.product, USB_PRODUCT)
         defines = [f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
                    '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
+    kits = b""
+    if source.parent == ROOT / "firmware":
+        import make_kits
+        OUT.mkdir(parents=True, exist_ok=True)
+        kits = make_kits.build(ROOT / "tools" / "kits.json", ROOT / "samples")
+        (OUT / "kits.bin").write_bytes(kits)
+        n = len(kits) if len(kits) > 8 else 0
+        defines += [f"-DKITS_ADDR={kits_address(len(kits)) if n else 0:#x}u", f"-DKITS_BYTES={n}u"]
     ota = a.ota.resolve() if a.ota else build_loader()
-    app = build_app(source, defines, engine=source.parent == ROOT / "firmware")
+    app = build_app(source, defines, engine=source.parent == ROOT / "firmware", kits=kits)
     dest = OUT / f"{source.stem}.fwsc"
     package(app, ota, dest, a.product)
-    print(f"app {app.stat().st_size} B, loader {ota.stat().st_size} B -> {dest.relative_to(ROOT)}")
+    program = (app.parent / "program.size").read_text()
+    print(f"program {program} B, image {app.stat().st_size} B, loader {ota.stat().st_size} B -> {dest.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

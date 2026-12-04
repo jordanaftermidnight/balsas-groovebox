@@ -191,6 +191,9 @@ File layout, flash and memory maps, font, test harness, console commands.
 - An FM engine unlike the DX7-style ones on the stock and other firmware [you]. Directions offered: cross-FM between the
   two mono parts; drum hits as FM modulators; free-ratio FM with feedback; MPE on FM amount. Balsas's PM shape could be
   its base.
+- **FM drum synth engine** [you, 2026-12-05: "that could work"; replaces the earlier non-goal]: a synthesised kit in the
+  same 8 lanes; each lane a small FM voice; OP1 to OP6 pick the lane's modulator (free-ratio sine, feedback, noise,
+  click, a sample from the loaded kit, a mono part). Later step with its own design; measure one voice first.
 - Buttons [you: think about them]. Proposed: OP1 to OP4 select the part; OP5, OP6 knob pages; OP1 held + keys mute drum
   lanes; MONO / POLY voice mode; PIT octave, tune, glide; GLO tempo and MIDI channels; keep two free for the sequencer.
   Only OCT- (0), OCT+ (1), FX (2) and HOME (8) are identified on the unit so far.
