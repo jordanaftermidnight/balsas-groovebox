@@ -39,3 +39,10 @@
 | 2026-12-03 | 6: 6 part voices + 6 spare | 6 voices 40 % (1.22 ms); 12 voices 81 %, worst block 2.39 ms of 2.90, no late blocks, none dropped; all released |
 | 2026-12-03 | 7: crash test (X) | update mode 5.2 s after the command (unit had restarted 8 s before, consistent with the key test; the keys were not separately reported) |
 | 2026-12-03 | 5: Push 3 | owner: "usb worked, midi worked, all parts play as expected, ch1 poly ch11,12 mono"; sustain and bend not reported |
+
+## Step 7: storage
+
+| Date | Step | Seen |
+|---|---|---|
+| 2026-12-04 | 1: slot view | owner: eight grey squares on HOME |
+| 2026-12-04 | 2: autosave | saves=3, store_err=0, no late blocks; owner: sound normal after the writes; after power off/on all parts as left |
