@@ -77,7 +77,7 @@ static int shift_step(shift_t *s, int down, int knob_turned) {
 #define SLOT_SAVE_MS 1500u
 #define HOME_TAP_MS 400u
 enum { HOME_NONE, HOME_VIEW, HOME_LOAD, HOME_SAVE };
-typedef struct { uint8_t held, used, fired; int8_t key; uint32_t t_home, t_key; } home_t;
+typedef struct { uint8_t held, used, fired; int8_t key; uint32_t t_home, t_key, before; } home_t;
 
 static int slot_of_key(int key) {
     static const int8_t of[13] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7};     // the lowest key is an F
@@ -94,8 +94,10 @@ static uint32_t slot_bits(uint32_t keys) {
     return out;
 }
 
-// slot_keys: slot_bits() of the keys down. Returns HOME_*; *slot set for LOAD and SAVE.
-static int home_step(home_t *h, int down, uint32_t slot_keys, uint32_t now, int *slot) {
+// notes: the note keys down. Keys already down when HOME was pressed are notes, not choices, until released.
+// Returns HOME_*; *slot set for LOAD and SAVE.
+static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slot) {
+    uint32_t slot_keys;
     int i;
     if (!down) {
         int tap = h->held && !h->used && now - h->t_home < HOME_TAP_MS;
@@ -107,7 +109,10 @@ static int home_step(home_t *h, int down, uint32_t slot_keys, uint32_t now, int 
         h->used = h->fired = 0;
         h->key = -1;
         h->t_home = now;
+        h->before = notes;
     }
+    h->before &= notes;                          // released once, it may be chosen
+    slot_keys = slot_bits(notes & ~h->before);
     if (h->key < 0) {
         for (i = 0; i < 8; i++) {
             if (slot_keys & (1u << i)) {

@@ -34,6 +34,7 @@
 #include "parts.h"
 #include "audio_logic.h"
 #include "midi_logic.h"
+#include "store.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -82,6 +83,7 @@ static void go_update_mode(void)
 
 #include "screen.inc"
 #include "update.inc"
+#include "store.inc"
 #include "controls.inc"
 #include "console.inc"
 
@@ -111,6 +113,7 @@ static void app_main(void)
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
+    store_boot();                                     // as it was left
     controls_draw();
     fm1_input_init();
     fm1_adc_init();

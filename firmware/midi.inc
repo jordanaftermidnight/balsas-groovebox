@@ -6,6 +6,7 @@
 static gb_patch_t patches[GB_PARTS];
 static int selected = 2;                              // the part the panel plays and edits (2 = poly)
 static volatile uint8_t screen_dirty;                 // MIDI changed what is on screen
+static volatile uint8_t state_changed;                // something worth saving changed (panel or MIDI)
 static volatile uint32_t midi_count;
 static uint8_t uart_ring[UART_RING] __attribute__((aligned(16)));
 static uint32_t uart_at;
@@ -31,6 +32,7 @@ static void patch_change(int part, int id, int value)
     uint32_t f = irq_save();
     *patch_field(part, id) = value;
     gb_part_patch(part, &patches[part]);
+    state_changed = 1;
     irq_restore(f);
 }
 
@@ -49,6 +51,7 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     case ACT_PARAM:
         *patch_field(a.part, a.a) = a.a == P_MODE ? midi_mode_of(a.b) : a.b;
         gb_part_patch(a.part, &patches[a.part]);
+        state_changed = 1;
         if (a.part == selected)
             screen_dirty = 1;
         break;

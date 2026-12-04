@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // From felucca-bsp examples/hwtest/hwtest.c: ST7789 240x240, RGB565 sent high byte first.
 #define C(x) ((uint16_t)((((x) >> 8) | ((x) << 8)) & 0xFFFFu))
-enum { RED = 0xF800, GRN = 0x07E0, WHT = 0xFFFF, BLK = 0, PURPLE = 0x7AD7 };
+enum { RED = 0xF800, GRN = 0x07E0, WHT = 0xFFFF, BLK = 0, PURPLE = 0x7AD7, GREY = 0x39C7 };
 static uint16_t row_px[240];
 
 static void lcd_cmd(uint8_t c, const uint8_t *d, uint32_t n)

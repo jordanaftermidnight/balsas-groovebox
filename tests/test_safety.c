@@ -208,8 +208,14 @@ static void a_lapped_trs_ring_is_not_replayed(void) {
     midi_msg_t m;
     assert(!midi_byte(&q, 60, &m) && !midi_byte(&q, 100, &m));   /* data after the gap joins nothing */
 }
-/* HOME and the slot keys; slot_keys is a bit per slot (0..7) */
-static int step(home_t *h, int down, uint32_t keys, uint32_t now) { int s = -1; int r = home_step(h, down, keys, now, &s); return r * 100 + s; }
+/* HOME and the slot keys; keys are written here as a bit per slot (0..7) and turned into note-key bits */
+static uint32_t note_keys(uint32_t slots) {
+    static const int white[8] = {0, 2, 4, 6, 7, 9, 11, 12};
+    uint32_t m = 0;
+    for (int i = 0; i < 8; i++) if (slots & (1u << i)) m |= 1u << white[i];
+    return m;
+}
+static int step(home_t *h, int down, uint32_t slots, uint32_t now) { int s = -1; int r = home_step(h, down, note_keys(slots), now, &s); return r * 100 + s; }
 static void slot_keys_are_the_first_eight_white_keys(void) {
     static const int white[8] = {0, 2, 4, 6, 7, 9, 11, 12};
     for (int i = 0; i < 8; i++) assert(slot_of_key(white[i]) == i);
@@ -260,7 +266,18 @@ static void two_slot_keys_use_the_first(void) {
     assert(step(&h, 1, 1u << 4, 1300) == -1);            /* the second one let go: nothing */
     assert(step(&h, 1, 0, 1400) == HOME_LOAD * 100 + 4);
 }
+/* a note being played when HOME goes down is not a slot choice: it must never load or overwrite a slot */
+static void a_key_already_held_is_not_a_slot_key(void) {
+    home_t h = {0};
+    step(&h, 0, 1u << 2, 500);                           /* playing */
+    step(&h, 1, 1u << 2, 1000);
+    assert(step(&h, 1, 1u << 2, 9000) == -1);            /* no save */
+    assert(step(&h, 1, 0, 9100) == -1);                  /* no load */
+    assert(step(&h, 1, 1u << 2, 9200) == -1);            /* pressed again, now with HOME down: a choice */
+    assert(step(&h, 1, 0, 9300) == HOME_LOAD * 100 + 2);
+}
 int main(void) {
+    a_key_already_held_is_not_a_slot_key();
     slot_keys_are_the_first_eight_white_keys();
     home_tap_changes_view();
     long_home_without_key_does_nothing();

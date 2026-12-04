@@ -4,7 +4,6 @@
 #ifndef STORE_H
 #define STORE_H
 #include <stdint.h>
-#include <string.h>
 
 #define STORE_BASE 0xCE000u                       // 18 sectors up to 0xE0000: nothing outside is ever touched
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
@@ -30,13 +29,29 @@ typedef struct {
 
 typedef struct { uint32_t pending, since; } autosave_t;
 
+// no C library on the device
+static inline void st_copy(void *d, const void *s, uint32_t n) {
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        ((uint8_t *)d)[i] = ((const uint8_t *)s)[i];
+}
+static inline int st_same(const void *a, const void *b, uint32_t n) {
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        if (((const uint8_t *)a)[i] != ((const uint8_t *)b)[i])
+            return 0;
+    return 1;
+}
+
 static void state_defaults(state_t *s) {
     static const uint8_t sound[11] = {0, 64, 90, 30, 0, 2, 60, 100, 40, 40, 60};   // gb_default_patch
     int p;
-    memset(s, 0, sizeof *s);
+    uint32_t i;
+    for (i = 0; i < sizeof *s; i++)
+        ((uint8_t *)s)[i] = 0;
     s->selected = 2;
     for (p = 0; p < 3; p++)
-        memcpy(s->patch[p], sound, sizeof sound);
+        st_copy(s->patch[p], sound, sizeof sound);
 }
 
 static void state_clamp(state_t *s) {

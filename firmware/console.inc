@@ -45,6 +45,9 @@ static void status(void)
     putd("voices=", (uint32_t)gb_active());
     putd("bench=", (uint32_t)bench_n);
     putd("midi=", midi_count);
+    putd("slot=", current_slot);
+    putd("saves=", saves);
+    putd("store_err=", store_err);
     putd("part=", (uint32_t)selected);
     puts_("patch=");
     {
