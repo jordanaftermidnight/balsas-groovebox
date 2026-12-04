@@ -64,3 +64,5 @@
 | 2026-12-05 | 3: MIDI channel 10 from the Mac | owner: all sounded fine |
 | 2026-12-05 | 4: load | beat 8 % (0.48 ms); 6 synth notes 42 % (1.42 ms); 6 synth + all drums 63 %, worst block 1.94 ms of 2.90; no late blocks; owner: no dropouts |
 | 2026-12-05 | 5: slots with drum settings | owner: slots 5 and 6 come back, also after power off/on |
+| 2026-12-05 | 6: upload kit 4 | 59 KB in 4 s; 4 kits; owner: fourth kit works, still there after power off/on |
+| 2026-12-05 | 6: cable pulled at 50 % of a second upload (kit 2) | owner: on replugging, the tool carried on to 100 % by itself; nothing happened on the screen; 4 kits, no errors |
