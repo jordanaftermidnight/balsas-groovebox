@@ -134,7 +134,35 @@ static void autosave_waits_for_quiet(void) {
     assert(autosave_due(&a, 0, 0, 9001));
     assert(!autosave_due(&a, 0, 0, 20000));       // once
 }
+// A save waits for silence: it must hold the sound as it was when asked, whatever happens meanwhile.
+static void a_waiting_save_keeps_the_sound_it_was_asked_to_save(void) {
+    pending_t q = {0};
+    state_t live = sample(1), asked = live, out;
+    assert(pending_take(&q, 0, &out) == 0);       // nothing asked
+    pending_request(&q, 3, &live);
+    live = sample(5);                             // another slot loaded, knobs turned
+    assert(pending_take(&q, 2, &out) == 0 && q.slot == 3);     // still sounding: keeps waiting
+    assert(pending_take(&q, 0, &out) == 3);
+    asked.slot = 3;
+    assert(same(&out, &asked));
+    assert(q.slot == 0 && pending_take(&q, 0, &out) == 0);     // once
+    pending_request(&q, 2, &live);
+    live = sample(7);
+    pending_request(&q, 4, &live);                // asked again before silence: the newer request
+    assert(pending_take(&q, 0, &out) == 4 && out.patch[0][0] == live.patch[0][0]);
+    pending_request(&q, 0, &live);                // not a slot
+    pending_request(&q, 9, &live);
+    assert(pending_take(&q, 0, &out) == 0);
+}
+// The slot view stays up for as long as there is something to say, not only while HOME is held.
+static void slot_view_stays_while_saving_or_reporting(void) {
+    assert(!slots_visible(0, 0, 0, 0));
+    assert(slots_visible(1, 0, 0, 0) && slots_visible(0, 1, 0, 0));
+    assert(slots_visible(0, 0, 3, 0) && slots_visible(0, 0, 0, 2));
+}
 int main(void) {
+    a_waiting_save_keeps_the_sound_it_was_asked_to_save();
+    slot_view_stays_while_saving_or_reporting();
     blank_flash_is_empty();
     save_then_load_round_trips();
     second_save_uses_the_other_copy_and_wins();

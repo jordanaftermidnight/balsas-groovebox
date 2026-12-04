@@ -28,7 +28,7 @@ static void draw_slots(uint32_t now)
         uint16_t col = slot_used[o] ? WHT : GREY;
         if (o == current_slot)
             col = GRN;
-        if (o == pending_slot && ((now >> 7) & 1u))  // waiting for silence: blinking
+        if (o == pending.slot && ((now >> 7) & 1u))  // waiting for silence: blinking
             col = BLK;
         if (o == flash_slot)
             col = flash_color;
@@ -102,35 +102,37 @@ static int home_poll(uint32_t now)
         slot_load(slot + 1, now);
         redraw = 1;
         break;
-    case HOME_SAVE:
-        pending_slot = slot + 1;                     // written when nothing sounds
+    case HOME_SAVE: {
+        state_t s;
+        state_capture(&s);                           // the sound as it is now; written when nothing sounds
+        pending_request(&pending, slot + 1, &s);
         redraw = 1;
         break;
     }
-    if (pending_slot && !gb_active()) {
+    }
+    {
         state_t s;
-        int o = pending_slot, before = current_slot;
-        pending_slot = 0;
-        current_slot = (uint8_t)o;
-        state_capture(&s);
-        if (state_write(o, &s)) {
-            current_slot = (uint8_t)before;
-            slot_flash(o, RED, ms);
-        } else {
-            state_changed = 1;                       // the autosave remembers the slot in use
-            slot_flash(o, GRN, ms);
+        int o = pending_take(&pending, gb_active(), &s);
+        if (o) {
+            if (state_write(o, &s)) {
+                slot_flash(o, RED, ms);
+            } else {
+                current_slot = (uint8_t)o;
+                state_changed = 1;                   // the autosave remembers the slot in use
+                slot_flash(o, GRN, ms);
+            }
+            redraw = 1;
         }
-        redraw = 1;
     }
     if (flash_slot && (int32_t)(now - flash_until) >= 0) {
         flash_slot = 0;
         redraw = 1;
     }
-    if (pending_slot && (now >> 7) != blink) {
+    if (pending.slot && (now >> 7) != blink) {
         blink = now >> 7;
         redraw = 1;
     }
-    shown = down || view;
+    shown = slots_visible(down, view, pending.slot, flash_slot);
     if (shown != view_shown) {
         view_shown = shown;
         lcd_rect(0, 0, 240, 240, PURPLE);

@@ -151,6 +151,33 @@ static int store_save(const flash_io_t *io, int obj, const state_t *in) {
     return store_write_record(io, obj, copy == 0 ? 1 : 0, STORE_VERSION, seq, (const uint8_t *)in, sizeof *in);
 }
 
+// A save asked for while notes sound. It keeps its own copy of the state, so a load or a knob turned while it waits
+// does not change what goes into the slot.
+typedef struct { int slot; state_t state; } pending_t;
+
+static void pending_request(pending_t *p, int slot, const state_t *now_state) {
+    if (slot < 1 || slot >= STORE_OBJECTS)
+        return;
+    p->slot = slot;
+    st_copy(&p->state, now_state, sizeof p->state);
+    p->state.slot = (uint8_t)slot;
+}
+
+// the slot to write (and *out) once nothing sounds, else 0
+static int pending_take(pending_t *p, int voices, state_t *out) {
+    int slot = p->slot;
+    if (!slot || voices)
+        return 0;
+    p->slot = 0;
+    st_copy(out, &p->state, sizeof *out);
+    return slot;
+}
+
+// shown while HOME is held, in the slot view, while a save waits and while a result is flashing
+static int slots_visible(int home_down, int view, int waiting_slot, int flashing_slot) {
+    return home_down || view || waiting_slot || flashing_slot;
+}
+
 // Call often. changed: something to keep has just changed. 1 = write now: quiet for AUTOSAVE_MS and nothing sounding.
 static int autosave_due(autosave_t *a, int changed, int voices, uint32_t now_ms) {
     if (changed) {

@@ -46,6 +46,7 @@ static void status(void)
     putd("bench=", (uint32_t)bench_n);
     putd("midi=", midi_count);
     putd("slot=", current_slot);
+    putd("pending=", (uint32_t)pending.slot);
     putd("saves=", saves);
     putd("store_err=", store_err);
     putd("part=", (uint32_t)selected);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saving on the unit (store.h): the state the panel and MIDI change, kept as an autosave and eight slots. A write
-// stops the audio: the flash cannot be read while it is written, and the sound's code runs from it.
+// mutes the audio: the flash cannot be read while it is written, and the sound's code runs from it.
 _Static_assert(sizeof(gb_patch_t) == 11u * sizeof(int), "a patch is stored as its eleven values");
 
 static int st_inside(uint32_t off, uint32_t n) { return FL_IN(off, n, STORE_BASE, STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR); }
@@ -26,7 +26,7 @@ static autosave_t autos;
 static state_t autosaved;                             // what object 0 holds: not written again if nothing differs
 static uint8_t current_slot;                          // 1..8 last loaded or saved, 0 none
 static uint8_t slot_used[STORE_OBJECTS];
-static int pending_slot;                              // a save waiting for silence
+static pending_t pending;                             // a save waiting for silence
 static uint32_t saves, store_err;
 
 static void state_capture(state_t *s)
@@ -62,9 +62,9 @@ static int state_write(int obj, const state_t *s)
     int rc = -1;
     if (flash_ok) {
         st_copy(&buf, s, sizeof buf);
-        audio_stop();
+        audio_mute();
         rc = store_save(&st_io, obj, &buf);
-        audio_resume();
+        audio_unmute();
     }
     if (rc)
         store_err++;

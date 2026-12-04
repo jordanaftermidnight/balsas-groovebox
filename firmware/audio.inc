@@ -75,6 +75,18 @@ static void audio_resume(void)                       // an update that came back
     FM1_ALNK_CON0 |= 0x800u;
 }
 
+// For a flash write while nothing sounds: the DMA keeps running on a silent buffer and the interrupt writes
+// nothing, so nothing has to be restarted afterwards.
+static void audio_mute(void)
+{
+    uint32_t i, f = irq_save();
+    audio_on = 0;
+    for (i = 0; i < 2u * HALF_WORDS; i++)
+        abuf[i] = 0;
+    irq_restore(f);
+}
+static void audio_unmute(void) { audio_on = 1; }
+
 // the engine is also touched by the audio interrupt: hold it off while changing notes and sounds
 static void part_on(int part, int note, int velocity)
 {
