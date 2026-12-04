@@ -68,3 +68,4 @@
 | 2026-12-05 | 6: cable pulled at 50 % of a second upload (kit 2) | owner: on replugging, the tool carried on to 100 % by itself; nothing happened on the screen; 4 kits, no errors |
 | 2026-12-05 | 6: upload abandoned half-way (from the Mac) | 3 kits listed (partial one ignored), installer still answers; kit 4 re-uploaded, 4 kits, no errors, no crash |
 | 2026-12-05 | 7: install while sounding; update mode by OCT keys | owner: no pop entering update, none with OCT keys into update mode; slight double pop when the unit restarts after install; install done; slots and kit 4 still there. Install time not reported. Crash test not yet run |
+| 2026-12-05 | 7: crash test (X), build with kits | update mode 5.5 s after the command; after power off/on the unit ran with slot 1, 4 kits, no storage errors |
