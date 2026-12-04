@@ -174,6 +174,10 @@ Balsas unchanged; r3 `libm` links.
 
 This is large. Each step ends in something that runs, and gets its own plan. [call]
 
+**Order changed 2026-12-04 [you]:** steps 1 to 3 are done. Next is **7 (storage)**, before 5 (sample upload and drum
+lanes), then the rest. Where step 4 (screens and controls) falls is decided after 7; storage brings only the screen
+feedback it needs. Storage starts with the parts' sounds, in a versioned format that later holds drums and sequences.
+
 ## Left to the builder
 
 File layout, flash and memory maps, font, test harness, console commands.
