@@ -38,6 +38,7 @@
 #include "midi_logic.h"
 #include "store.h"
 #include "upload.h"
+#include "screens.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -157,6 +158,7 @@ static void app_main(void)
                 audio_resume();
             }
             lcd_rect(0, 0, 240, 240, PURPLE);
+            drawn_kind = -1;
             controls_draw();
             shown_hold = 0;
             shown_dot = 0xFF;
@@ -170,8 +172,10 @@ static void app_main(void)
         if (h != shown_hold) {                        // one white block a second still to hold
             shown_hold = h;
             draw_countdown(h);
-            if (!h)
-                controls_draw();             // the squares covered the bars
+            if (!h) {
+                drawn_kind = -1;             // the squares covered the view
+                controls_draw();
+            }
         }
         if (!healthy && now >= HEALTHY_MS) {
             healthy = 1;

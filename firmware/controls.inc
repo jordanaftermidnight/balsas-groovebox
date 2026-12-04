@@ -30,30 +30,6 @@ static uint32_t part_place(int part)
     return i;
 }
 
-static void draw_bar(uint32_t row, int value)
-{
-    uint32_t y = 20u + row * 24u, w = 2u + (uint32_t)value * 196u / 127u;
-    lcd_rect(20, y, w, 12, WHT);
-    if (w < 198u)
-        lcd_rect(20 + w, y, 198u - w, 12, BLK);
-}
-
-// the drums: level, tune, decay of one lane; below them the eight lanes, then the kits
-static void draw_drums(void)
-{
-    uint32_t i;
-    for (i = 0; i < 3u; i++)
-        draw_bar(i, drum_lane[last_lane][i]);
-    for (i = 3; i < P_COUNT; i++)
-        lcd_rect(20, 20u + i * 24u, 198, 12, PURPLE);
-    for (i = 0; i < KIT_LANES; i++)
-        lcd_rect(20u + i * 25u, 120, 20, 20, i == last_lane ? WHT : GREY);
-    for (i = 0; i < kit_count; i++)
-        lcd_rect(20u + i * 25u, 160, 20, 20, i == drum_kit ? GRN : GREY);
-}
-
-// 1..3 squares at the top: the selected part. One bar per setting, top to bottom (cutoff, resonance, attack, release,
-// timbre, colour, filter envelope), and 1..3 squares at the bottom for the filter mode (low, band, high).
 static void draw_slots(uint32_t now)
 {
     int o;
@@ -70,26 +46,25 @@ static void draw_slots(uint32_t now)
     }
 }
 
+static int drawn_kind = -1;                         // what the screen holds: 0 synth, 1 drums, 2 slots, -1 anything
+
 static void controls_draw(void)
 {
-    uint32_t i;
-    if (view_shown) {
+    int kind = view_shown ? 2 : selected == MIDI_DRUMS ? 1 : 0;
+    if (kind != drawn_kind) {                       // another view: clear once, then paint nothing twice
+        lcd_rect(0, SCREEN_TOP, 240, 240 - SCREEN_TOP, PURPLE);
+        drawn_kind = kind;
+    }
+    if (kind == 2) {
         draw_slots(ms);
-        return;
+    } else if (kind == 1) {
+        screen_drums(lcd_rect, part_place(selected), drum_lane[last_lane], (int)last_lane, drum_kit, (int)kit_count);
+    } else {
+        int value[P_COUNT], i;
+        for (i = 0; i < P_COUNT; i++)
+            value[i] = *patch_field(selected, i);
+        screen_synth(lcd_rect, part_place(selected), value, patches[selected].mode);
     }
-    for (i = 0; i < 4u; i++)
-        lcd_rect(20u + i * 20u, 4, 12, 8, i == part_place(selected) ? WHT : BLK);
-    if (selected == MIDI_DRUMS) {
-        lcd_rect(20, 196, 56, 12, PURPLE);
-        draw_drums();
-        return;
-    }
-    lcd_rect(20, 120, 200, 20, PURPLE);              // what the drum view left, between the bars
-    lcd_rect(20, 160, 200, 20, PURPLE);
-    for (i = 0; i < P_COUNT; i++)
-        draw_bar(i, *patch_field(selected, (int)i));
-    for (i = 0; i < 3u; i++)
-        lcd_rect(20u + i * 20u, 196, 12, 12, i <= (uint32_t)patches[selected].mode ? WHT : BLK);
 }
 
 static void select_part(int part)
