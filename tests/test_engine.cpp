@@ -386,7 +386,86 @@ static void level_scales_loudness() {
     assert(quiet > same * 0.23f && quiet < same * 0.27f);
     assert(loud > same * 3.0f && loud < same * 4.1f);
 }
+
+// ---- parts 5 and 6 (numbers 3 and 4): wavetable and Bytebeat ----
+#include "vf/wavetable.h"
+static const uint32_t bank_words[] = {
+#include "wavebank.inc"
+};
+static void wavebank_matches_balsas() {
+    static vf::TableBank b; b.build();
+    assert(sizeof bank_words == sizeof b && !memcmp(bank_words, &b, sizeof b));
+}
+static void five_parts_have_their_voices() {
+    assert(GB_PARTS == 5);
+    const int want[5] = {0, 1, 2, 6, 7};
+    for (int p = 0; p < 5; p++) {
+        open_patch();
+        assert(gb_part_voice(p) == want[p]);
+        gb_part_note_on(p, 60, 100); run(0.01f);
+        assert(gb_voice_active(want[p]) && gb_active() == 1);
+    }
+}
+static void part_take(int part, int note, int timbre, float *into) {   // one second of one part
+    gb_patch_t p = open_patch(); gb_init(); p.timbre = timbre; gb_set_patch(&p);
+    gb_part_note_on(part, note, 127); render(into, 44100);
+}
+static void wavetable_part_follows_pitch_and_position() {
+    part_take(3, 57, 0, buf); const int low = ups(buf, 44100);
+    part_take(3, 69, 0, other); const int high = ups(other, 44100);
+    assert(low > 150 && high > low * 194 / 100 && high < low * 206 / 100);
+    part_take(3, 57, 127, other);
+    assert(memcmp(buf, other, sizeof buf));
+}
+static void bytebeat_part_sounds_and_follows_formula() {
+    part_take(4, 57, 0, buf); part_take(4, 57, 127, other);
+    float a = 0.f, b = 0.f;
+    for (int i = 0; i < 44100; i++) { a = std::fabs(buf[i]) > a ? std::fabs(buf[i]) : a; b = std::fabs(other[i]) > b ? std::fabs(other[i]) : b; }
+    assert(a > 0.02f && b > 0.02f && memcmp(buf, other, sizeof buf));
+    part_take(0, 57, 0, other);                                   // and it is not the Analog shape
+    assert(memcmp(buf, other, sizeof buf));
+}
+static void new_parts_are_mono_legato() {
+    for (int part = 3; part <= 4; part++) {
+        open_patch();
+        gb_part_note_on(part, 60, 100); run(0.05f); gb_part_note_on(part, 67, 100); run(0.05f);
+        assert(gb_active() == 1 && gb_voice_note(gb_part_voice(part)) == 67);
+        gb_part_note_off(part, 67); run(0.05f); assert(gb_voice_note(gb_part_voice(part)) == 60);
+        gb_part_note_off(part, 60); run(1.f); assert(gb_active() == 0);
+    }
+}
+static void new_parts_extremes_stay_bounded_and_end() {
+    for (int top = 0; top < 2; top++)
+        for (int target = 0; target < 4; target++) {
+            gb_patch_t p;
+            gb_init();
+            int *f = &p.timbre;
+            for (int i = 0; i < (int)(sizeof p / sizeof(int)); i++) f[i] = top ? 1000 : -1000;
+            p.lfo_target = target; p.release = 10;
+            if (!top) { p.attack = 0; p.sustain = 127; p.cutoff = 127; p.level = 127; }
+            gb_set_patch(&p);
+            gb_part_note_on(3, top ? 127 : 0, 127); gb_part_note_on(4, top ? 127 : 0, 127);
+            render(buf, 8820);
+            for (int i = 0; i < 8820; i++) assert(buf[i] - buf[i] == 0.f && std::fabs(buf[i]) <= 1.f);
+            gb_part_note_off(3, top ? 127 : 0); gb_part_note_off(4, top ? 127 : 0); run(1.f);
+            assert(gb_active() == 0);
+        }
+}
+static void all_parts_keep_their_voices() {
+    open_patch();
+    gb_part_note_on(0, 40, 100); gb_part_note_on(1, 47, 100);
+    for (int n : {60, 64, 67, 71, 74, 77}) gb_part_note_on(2, n, 100);
+    gb_part_note_on(3, 50, 100); gb_part_note_on(4, 55, 100); run(0.1f);
+    assert(gb_active() == 8 && gb_voice_note(6) == 50 && gb_voice_note(7) == 55);
+}
 int main() {
+    wavebank_matches_balsas();
+    five_parts_have_their_voices();
+    wavetable_part_follows_pitch_and_position();
+    bytebeat_part_sounds_and_follows_formula();
+    new_parts_are_mono_legato();
+    new_parts_extremes_stay_bounded_and_end();
+    all_parts_keep_their_voices();
     level_scales_loudness();
     wheel_follows_the_bend_range();
     note_on_and_off_in_one_block_is_heard();

@@ -22,14 +22,15 @@ struct Slot {
     bool key, pedal;                         // key still down; released but the pedal holds it
 };
 
-Mono mono[3];                                // 0, 1, and part 2 while it plays as one voice
+Mono mono[GB_PARTS];                         // every part but 2 is one voice; 2 too while it plays as one
 
 Slot slot[kPoly];
 bool polyPedal;
 uint32_t clock_;
 bool polyMono;                               // a setting: a reset or panic keeps it
 
-bool isMono(int part) { return part < 2 || polyMono; }   // a mono part's voice is its own number
+bool isMono(int part) { return part != 2 || polyMono; }
+int voiceOf(int part) { return part <= 2 ? part : part + 3; }   // parts 3 and 4: voices 6 and 7
 
 void monoRemove(Mono &m, int note) {
     int w = 0;
@@ -43,10 +44,10 @@ void monoOn(int part, int note, int velocity) {
     monoRemove(m, note);
     if (m.n == kStack) monoRemove(m, m.note[0]);
     m.note[m.n++] = static_cast<uint8_t>(note);
-    if (m.gated && gb_voice_active(part))
-        gb_voice_glide(part, note);          // legato: another note is still held
+    if (m.gated && gb_voice_active(voiceOf(part)))
+        gb_voice_glide(voiceOf(part), note);          // legato: another note is still held
     else
-        gb_voice_on(part, note, velocity);
+        gb_voice_on(voiceOf(part), note, velocity);
     m.gated = true;
     m.held_by_pedal = false;
 }
@@ -59,11 +60,11 @@ void monoOff(int part, int note) {
     const bool sounding = m.note[m.n - 1] == note;
     monoRemove(m, note);
     if (m.n) {
-        if (sounding) gb_voice_glide(part, m.note[m.n - 1]);
+        if (sounding) gb_voice_glide(voiceOf(part), m.note[m.n - 1]);
     } else if (m.pedal) {
         m.held_by_pedal = true;
     } else {
-        gb_voice_off(part);
+        gb_voice_off(voiceOf(part));
         m.gated = false;
     }
 }
@@ -145,7 +146,7 @@ extern "C" void gb_part_sustain(int part, int down) {
         Mono &m = mono[part];
         m.pedal = down != 0;
         if (!down && m.held_by_pedal && !m.n) {
-            gb_voice_off(part);
+            gb_voice_off(voiceOf(part));
             m.gated = false;
         }
         if (!down) m.held_by_pedal = false;
@@ -167,7 +168,7 @@ extern "C" void gb_part_all_off(int part) {
     if (part < 0 || part >= GB_PARTS) return;
     if (isMono(part)) {
         mono[part] = Mono();
-        gb_voice_off(part);
+        gb_voice_off(voiceOf(part));
         return;
     }
     polyPedal = false;
@@ -195,3 +196,5 @@ extern "C" void gb_parts_mode(int part, int on) {
     polyPedal = false;
     polyMono = on != 0;
 }
+
+extern "C" int gb_part_voice(int part) { return part >= 0 && part < GB_PARTS ? voiceOf(part) : -1; }

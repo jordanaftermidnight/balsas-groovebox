@@ -11,19 +11,21 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_view tests/test_vie
 build/test_view
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_leds tests/test_leds.c
 build/test_leds
-cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_patches tests/test_patches.c
+cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -Ibuild -o build/test_patches tests/test_patches.c
 build/test_patches
 BAL=balsas/core/src
-for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
-c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_engine tests/test_engine.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
+c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -o build/make_wavebank tools/make_wavebank.cpp $BAL/vf/wavetable.cpp
+build/make_wavebank > build/wavebank.inc
+for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
+c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -I$BAL -o build/test_engine tests/test_engine.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
 build/test_engine
-c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_sounds tests/test_sounds.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
+c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -I$BAL -o build/test_sounds tests/test_sounds.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
 build/test_sounds
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_store tests/test_store.c
 build/test_store
-c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibalsas/core/src -o build/test_drums tests/test_drums.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
+c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -Ibalsas/core/src -o build/test_drums tests/test_drums.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
 build/test_drums
-c++ -std=c++17 -Wall -Werror -Iengine -o build/kitdec tests/kitdec.cpp
+c++ -std=c++17 -Wall -Werror -Iengine -Ibuild -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_upload tests/test_upload.c
 build/test_upload

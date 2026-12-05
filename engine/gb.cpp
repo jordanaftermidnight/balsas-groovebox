@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Voices: Balsas Analog -> our filter -> our envelopes.
+// Voices: a Balsas shape (by part) -> our filter -> our envelopes.
 #include <stdint.h>
 #include <cmath>
 
@@ -51,6 +51,14 @@ struct Part {
 };
 
 alignas(vf::Shapes) unsigned char store[GB_VOICES][sizeof(vf::Shapes)];
+// Balsas's wavetables, made at build time (tools/make_wavebank.cpp): read where they lie, in the code space
+const uint32_t wavebank[] = {
+#include "wavebank.inc"
+};
+static_assert(sizeof wavebank == sizeof(vf::TableBank), "the bank made on the Mac is the engine's");
+// the Balsas shape of each part
+const vf::ShapeId shapeOf[GB_PARTS] = {vf::ShapeId::Analog, vf::ShapeId::Analog, vf::ShapeId::Analog,
+                                       vf::ShapeId::Wavetable, vf::ShapeId::Bytebeat};
 Voice voices[GB_VOICES];
 Part parts[GB_PARTS];
 float smoothCoef;
@@ -60,7 +68,8 @@ inline float unit(int v) { return static_cast<float>(v) * (1.f / 127.f); }
 // 0..127 -> 1 ms .. 4 s, equal ratios per step
 inline float seconds(int v) { return 0.001f * std::exp(static_cast<float>(v) * (8.29404964f / 127.f)); }
 inline bool finite(float x) { return x - x == 0.f; }
-inline int partOf(int v) { return v < 2 ? v : 2; }
+// voices 0, 1: parts 0, 1; 2..5: part 2; 6, 7: parts 3, 4; the spare ones (8..11) sound like part 2
+inline int partOf(int v) { return v < 2 ? v : v == 6 ? 3 : v == 7 ? 4 : 2; }
 inline bool valid(int v) { return v >= 0 && v < GB_VOICES; }
 inline float velocityGain(int vel) {
     const float u = unit(clampi(vel, 1, 127));
@@ -178,7 +187,7 @@ extern "C" void gb_init(void) {
     for (int i = 0; i < GB_VOICES; i++) {
         Voice &v = voices[i];
         v.shapes = new (store[i]) vf::Shapes;
-        v.shapes->init(kSr, nullptr);
+        v.shapes->init(kSr, reinterpret_cast<const vf::TableBank *>(wavebank));
         v.filter.reset();
         v.amp = gb::Adsr();
         v.fenv = gb::Adsr();
@@ -291,7 +300,7 @@ extern "C" void gb_render(float *out, int n) {
             timbre = timbre < 0.f ? 0.f : timbre > 1.f ? 1.f : timbre;
         }
         vf::RenderIn in{440.f * std::exp2(semis * (1.f / 12.f)), timbre, v.color, nullptr, nullptr, false};
-        v.shapes->render(vf::ShapeId::Analog, in, osc, n);
+        v.shapes->render(shapeOf[v.part], in, osc, n);
 
         const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
         float g = v.level;

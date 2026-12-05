@@ -131,13 +131,23 @@ CXXFLAGS = ["-O2", "-ffunction-sections", "-std=c++1z", "-ffreestanding", "-fno-
 LIBM = "/opt/jieli/pi32v2/lib/r3/libm.a"      # built for the FPU's core
 
 
+def make_wavebank():
+    """build/wavebank.inc, with the Mac's compiler, from Balsas's own code (engine/gb.cpp includes it)"""
+    OUT.mkdir(parents=True, exist_ok=True)
+    tool = OUT / "make_wavebank"
+    subprocess.run(["c++", "-std=c++17", "-O2", "-ffp-contract=off", "-Ibalsas/core/src", "-o", str(tool),
+                    "tools/make_wavebank.cpp", "balsas/core/src/vf/wavetable.cpp"], cwd=ROOT, check=True)
+    (OUT / "wavebank.inc").write_bytes(subprocess.run([str(tool)], check=True, capture_output=True).stdout)
+
+
 def build_engine(out: Path):
     """the sound engine (C++), and the math library it needs"""
+    make_wavebank()
     objs = []
     for unit in ENGINE:
         obj = out / (Path(unit).stem + ".o")
         tc("pi32v2/bin/clang++", "-target", "pi32v2", *CXXFLAGS, *FPU, "-Iengine/shim", "-Iengine",
-           "-Ibalsas/core/src", "-I/opt/jieli/pi32v2/include", "-c", ROOT / unit, "-o", obj)
+           "-Ibalsas/core/src", "-Ibuild", "-I/opt/jieli/pi32v2/include", "-c", ROOT / unit, "-o", obj)
         objs.append(obj)
     return objs + [LIBM]
 
