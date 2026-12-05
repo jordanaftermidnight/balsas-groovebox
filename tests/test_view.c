@@ -63,7 +63,8 @@ static void pages_show_their_names(void) {
     v = synth(PG_LFO);
     assert(has(&v, "WAVE") && has(&v, "TRI") && has(&v, "TARGET") && has(&v, "CUTOFF"));
     assert(v.row[2].bar < 0 && v.row[3].bar == 64);                   /* a choice has no bar */
-    v = synth(PG_FX); assert(has(&v, "FILTER") && has(&v, "LOW") && has(&v, "LEVEL") && v.row[3].bar == 64);
+    v = synth(PG_FILTER); assert(has(&v, "FILTER AND LEVEL"));
+    assert(has(&v, "FILTER") && has(&v, "LOW") && has(&v, "LEVEL") && v.row[3].bar == 64);
     v = synth(PG_PITCH); assert(has(&v, "OCTAVE") && has(&v, "SEMI") && has(&v, "GLIDE") && has(&v, "BEND") && has(&v, "VOICE"));
 }
 static void save_view_asks_for_the_place(void) {
@@ -95,7 +96,7 @@ static int same_view(const view_t *a, const view_t *b) {
 static void draws_everything_once(void) {
     view_t shown, want;
     const uint8_t knob[4] = {100, 64, 127, 0};
-    for (int page = PG_HOME; page < PG_SAVE; page++) {
+    for (int page = PG_HOME; page < PG_SENDS; page++) {
         want = synth(page);
         clean(); view_draw(&shown, &want, 1, rect, blit);
         assert(!repaints && painted > 20000 && same_view(&shown, &want));
@@ -221,12 +222,54 @@ static void shape_names_the_knobs(void) {
 static void glo_view_shows_key_scale_mode(void) {
     view_t v;
     const scaling_t s = {10, 11, SCALE_FOLD};
-    view_glo(&v, 2, &s);
+    view_glo(&v, 2, &s, 120, 0);
     assert(has(&v, "KEY") && has(&v, "A#") && has(&v, "SCALE") && has(&v, "MIXOLYDIAN") && has(&v, "MODE") && has(&v, "FOLD"));
     for (int sc = 0; sc < SCALE_COUNT; sc++) for (const char *c = scale_name(sc); *c; c++) assert(font_has(*c));
     for (int k = 0; k < 12; k++) for (const char *c = key_name(k); *c; c++) assert(font_has(*c));
 }
+static void effect_pages(void) {
+    const uint8_t sends[3] = {90, 0, 12};
+    uint8_t fx[FX_COUNT];
+    view_t v, shown;
+    for (int i = 0; i < FX_COUNT; i++) fx[i] = FX_DEFAULT[i];
+    view_fx(&v, 3, PG_SENDS, sends, fx, 7, 0);
+    assert(has(&v, "SENDS 1/4") && has(&v, "DELAY") && has(&v, "REVERB") && has(&v, "CHORUS") && v.row[2].bar == 90
+           && v.row[4].bar == 12 && v.row[0].mark_from == 9);
+    fx[FX_DRUM_REVERB] = 33;
+    view_fx(&v, 0, PG_SENDS, sends, fx, 7, 0);
+    assert(has(&v, "DELAY: PER LANE") && v.row[3].bar == 33 && v.row[4].bar == 0);
+    view_fx(&v, 3, PG_DELAY, sends, fx, 7, 0);
+    assert(has(&v, "DELAY 2/4") && has(&v, "TIME    1/8D") && has(&v, "FEEDBACK") && has(&v, "FILTER") && has(&v, "LEVEL")
+           && v.row[2].bar < 0 && v.row[3].bar == 51 && !has(&v, "HALVED"));
+    fx[FX_TIME] = 10;
+    view_fx(&v, 3, PG_DELAY, sends, fx, 8, 0);
+    assert(has(&v, "TIME    1/4 ") && has(&v, "HALVED FROM 1/2"));
+    view_fx(&v, 3, PG_REVERB, sends, fx, 7, 0);
+    assert(has(&v, "REVERB 3/4") && has(&v, "SIZE") && has(&v, "DAMPING") && has(&v, "FROM DLY") && !has(&v, "ONE CORE"));
+    view_fx(&v, 3, PG_REVERB, sends, fx, 7, 1);
+    assert(has(&v, "OFF ON ONE CORE"));
+    view_fx(&v, 3, PG_CHORUS, sends, fx, 7, 0);
+    assert(has(&v, "CHORUS 4/4") && has(&v, "SPEED") && has(&v, "DEPTH") && has(&v, "LEVEL") && v.row[4].bar < 0);
+    for (int page = PG_SENDS; page <= PG_CHORUS; page++)
+        for (int t = 0; t < FX_TIMES; t++) {
+            fx[FX_TIME] = (uint8_t)t;
+            view_fx(&v, page & 1, page, sends, fx, t, 1);
+            for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+        }
+    clean(); view_draw(&shown, &v, 1, rect, blit);
+    assert(!repaints);
+}
+static void glo_shows_the_tempo(void) {
+    scaling_t s = {0, 0, 0};
+    view_t v;
+    view_glo(&v, 2, &s, 133, 0);
+    assert(has(&v, "BPM     133") && !has(&v, "EXT"));
+    view_glo(&v, 2, &s, 98, 1);
+    assert(has(&v, "BPM     98") && has(&v, "EXT"));
+}
 int main(void) {
+    effect_pages();
+    glo_shows_the_tempo();
     save_view_names_what_will_be_written();
     shape_names_the_knobs();
     glo_view_shows_key_scale_mode();

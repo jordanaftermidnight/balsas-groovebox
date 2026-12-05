@@ -72,8 +72,8 @@ static void view_parts(view_t *v, int place) {          // 0 drums, 1..5 the syn
 }
 
 // part 0..4; sound: the name from sounds_name
-static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT], const char *sound) {
-    static const int8_t rows[PG_SAVE][6] = {
+static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT], const char *sound) {   // not the FX pages
+    static const int8_t rows[PG_SENDS][6] = {
         {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR, SP_FENV, SP_NONE},
         {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE, SP_NONE, SP_NONE},
         {SP_FENV, SP_FDECAY, SP_NONE, SP_NONE, SP_NONE, SP_NONE},
@@ -81,7 +81,7 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
         {SP_MODE, SP_LEVEL, SP_NONE, SP_NONE, SP_NONE, SP_NONE},
         {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND, SP_MONO, SP_NONE},
     };
-    static const char *const title[PG_SAVE] = {0, "VOLUME ENV 1/2", "FILTER ENV 2/2", "LFO", "FILTER AND LEVEL", "PITCH"};
+    static const char *const title[PG_SENDS] = {0, "VOLUME ENV 1/2", "FILTER ENV 2/2", "LFO", "FILTER AND LEVEL", "PITCH"};
     int i;
     view_clear(v);
     view_parts(v, part + 1);
@@ -94,6 +94,62 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
                   part == 3 ? "WAVETABLE" : part == 4 ? "BYTEBEAT" : param_word(SP_SHAPE, val[SP_SHAPE]));
     else
         view_text(v, 1 + VIEW_ROWS - 2, 0, title[page]);
+}
+
+// one 0..127 effect setting: name, bar and number
+static void view_amount(view_t *v, int row, const char *name, int value) {
+    char t[8];
+    int n = 0;
+    param_text(SP_CUTOFF, value, t);                    // a plain number
+    while (t[n])
+        n++;
+    view_text(v, row, 0, name);
+    view_text(v, row, VIEW_COLS - n, t);
+    v->row[row].bar = (int16_t)value;
+}
+
+// The FX pages. list_place as the part list (0 drums); sends: the part's; time_playing: the note value in use, which
+// is shorter than the one set when that would not fit in 3 s.
+static void view_fx(view_t *v, int list_place, int page, const uint8_t sends[3], const uint8_t fx[FX_COUNT],
+                    int time_playing, int one_core_no_reverb) {
+    static const char *const title[4] = {"SENDS 1/4", "DELAY 2/4", "REVERB 3/4", "CHORUS 4/4"};
+    static const char *const times[FX_TIMES] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4",
+                                                "1/4D", "1/2"};
+    view_clear(v);
+    view_parts(v, list_place);
+    if (page < PG_SENDS || page > PG_CHORUS)
+        return;
+    view_text(v, 1, 0, title[page - PG_SENDS]);
+    if (page == PG_SENDS) {
+        if (list_place) {
+            view_amount(v, 2, "DELAY", sends[0]);
+            view_amount(v, 3, "REVERB", sends[1]);
+            view_amount(v, 4, "CHORUS", sends[2]);
+        } else {                                        // the drums: rows as their knobs are
+            view_text(v, 2, 0, "DELAY: PER LANE");
+            view_amount(v, 3, "REVERB", fx[FX_DRUM_REVERB]);
+            view_amount(v, 4, "CHORUS", fx[FX_DRUM_CHORUS]);
+        }
+    } else if (page == PG_DELAY) {
+        view_text(v, 2, 0, "TIME");
+        view_text(v, 2, BAR_COL, times[time_playing < FX_TIMES ? time_playing : 0]);
+        view_amount(v, 3, "FEEDBACK", fx[FX_FEEDBACK]);
+        view_amount(v, 4, "FILTER", fx[FX_TONE]);
+        view_amount(v, 5, "LEVEL", fx[FX_DELAY_LEVEL]);
+        if (time_playing != fx[FX_TIME])
+            view_text(v, 7, view_text(v, 7, 0, "HALVED FROM "), times[fx[FX_TIME] < FX_TIMES ? fx[FX_TIME] : 0]);
+    } else if (page == PG_REVERB) {
+        view_amount(v, 2, "SIZE", fx[FX_SIZE]);
+        view_amount(v, 3, "DAMPING", fx[FX_DAMP]);
+        view_amount(v, 4, "FROM DLY", fx[FX_FROM_DELAY]);
+        view_amount(v, 5, "LEVEL", fx[FX_REVERB_LEVEL]);
+        if (one_core_no_reverb)
+            view_text(v, 7, 0, "OFF ON ONE CORE");
+    } else {
+        view_amount(v, 2, "SPEED", fx[FX_SPEED]);
+        view_amount(v, 3, "DEPTH", fx[FX_DEPTH]);
+        view_amount(v, 5, "LEVEL", fx[FX_CHORUS_LEVEL]);   // under K4, as on the other pages
+    }
 }
 
 // SAVE: list_place as the part list (0 drums), set = the whole instrument, place from 0, held: what is there ("" empty)
@@ -121,13 +177,23 @@ static void view_save(view_t *v, int list_place, int set, int place, const char 
     view_text(v, 7, 0, "HOME: CANCEL");
 }
 
-// GLO: key and scale, for the whole instrument
-static void view_glo(view_t *v, int list_place, const scaling_t *s) {
+// GLO: key, scale and tempo, for the whole instrument. external: the tempo comes from MIDI clock
+static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int external) {
     view_clear(v);
     view_parts(v, list_place);
     view_text(v, 2, view_text(v, 2, 0, "KEY     "), key_name(s->key));
     view_text(v, 3, view_text(v, 3, 0, "SCALE   "), scale_name(s->scale));
     view_text(v, 4, view_text(v, 4, 0, "MODE    "), s->mode == SCALE_FOLD ? "FOLD" : "SNAP");
+    {
+        char t[8] = {0};
+        int n = 0, d;
+        for (d = 100; d > 1 && bpm < d; d /= 10) {}
+        for (; d; d /= 10)
+            t[n++] = (char)('0' + (bpm / d) % 10);
+        view_text(v, 5, view_text(v, 5, 0, "BPM     "), t);
+        if (external)
+            view_text(v, 5, 14, "EXT");
+    }
     view_text(v, 7, 0, "GLOBAL");
 }
 

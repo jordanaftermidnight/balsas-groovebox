@@ -54,7 +54,7 @@ static void voice_mode_is_lit_on_part_4_under_edit(void) {
     in.part_place = 1; run(); assert(!lit(KEY(20)) && !lit(KEY(22)));
 }
 static void the_open_page_lights_its_button(void) {
-    const int page[5] = {PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_SAVE};
+    const int page[5] = {PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_SENDS, PG_SAVE};
     const int button[5] = {BT_ENV, BT_ENV, BT_LFO, BT_FX, BT_SAVE};
     for (int i = 0; i < 5; i++) {
         fresh(); in.page = page[i]; run();
@@ -94,7 +94,12 @@ static void scale_lights_root_brighter(void) {
         else assert(glow(KEY(n)) && !lit(KEY(n)));
     }
 }
+static void effect_and_filter_pages_light_their_buttons(void) {
+    for (int page = PG_SENDS; page <= PG_CHORUS; page++) { fresh(); in.page = page; run(); assert(lit(BT_FX) && !lit(BT_SEL)); }
+    fresh(); in.page = PG_FILTER; run(); assert(lit(BT_SEL) && !lit(BT_FX));
+}
 int main(void) {
+    effect_and_filter_pages_light_their_buttons();
     set_lights_while_home_is_held();
     scale_lights_root_brighter();
     resting_white_keys_and_buttons_glow_black_keys_dark();

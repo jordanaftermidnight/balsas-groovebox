@@ -4,18 +4,22 @@
 #define PANEL_H
 #include <stdint.h>
 #include "sounds.h"
+#include "fx.h"
 
-enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_PITCH, PG_SAVE, PG_GLO };
+// PG_SENDS .. PG_CHORUS: the four FX pages, in SELECT's order
+enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS, PG_DELAY, PG_REVERB, PG_CHORUS,
+       PG_SAVE, PG_GLO };
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9 };
-enum { GL_KEY, GL_SCALE, GL_MODE };                              // the GLO page's knobs
+enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM };                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 typedef struct { uint8_t page; int8_t place; uint8_t set; } panel_t;   // SAVE: set = the whole instrument; place: where
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_SAVE };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
+static int panel_fx_page(int page) { return page >= PG_SENDS && page <= PG_CHORUS; }
 // Call while HOME is held (loading time): an open SAVE closes, so nothing can be written by a later press that was
 // meant to open it. 1 = it was open.
 static int panel_home_held(panel_t *p) {
@@ -28,7 +32,7 @@ static int panel_home_held(panel_t *p) {
 // a button was pressed. PA_OPEN_SAVE: set place; PA_SAVE: write the sound there.
 static int panel_press(panel_t *p, int button, int drums) {
     int page;
-    if (drums && button != BT_GLO && button != BT_SAVE)
+    if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX)
         return PA_NONE;
     switch (button) {
     case BT_GLO:
@@ -37,9 +41,12 @@ static int panel_press(panel_t *p, int button, int drums) {
     case BT_ENV:
         p->page = p->page == PG_ENV_AMP || p->page == PG_ENV_FILTER ? PG_HOME : PG_ENV_AMP;
         return PA_DRAW;
-    case BT_LFO:
     case BT_FX:
-        page = button == BT_LFO ? PG_LFO : PG_FX;
+        p->page = (uint8_t)(panel_fx_page(p->page) ? PG_HOME : PG_SENDS);
+        return PA_DRAW;
+    case BT_LFO:
+    case BT_SEL:
+        page = button == BT_LFO ? PG_LFO : PG_FILTER;
         p->page = (uint8_t)(p->page == page ? PG_HOME : page);
         return PA_DRAW;
     case BT_SAVE:
@@ -63,6 +70,8 @@ static void panel_turn_page(panel_t *p, int dir) {
         p->page = PG_ENV_FILTER;
     else if (p->page == PG_ENV_FILTER && dir < 0)
         p->page = PG_ENV_AMP;
+    else if (panel_fx_page(p->page) && panel_fx_page(p->page + (dir > 0 ? 1 : -1)))
+        p->page = (uint8_t)(p->page + (dir > 0 ? 1 : -1));
 }
 // SELECT on the SAVE page: sound or set. 1 = it changed (set the place anew).
 static int panel_turn_kind(panel_t *p, int dir, int drums) {
@@ -87,8 +96,8 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND };
-typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX };
+typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
     static const int8_t knobs[PG_GLO + 1][4] = {
@@ -98,9 +107,20 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         {SP_LFO_WAVE, SP_LFO_SPEED, SP_LFO_DEPTH, SP_LFO_TARGET},
         {SP_MODE, SP_LEVEL, SP_NONE, SP_NONE},
         {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND},
+        {SP_SEND_DELAY, SP_SEND_REVERB, SP_SEND_CHORUS, SP_NONE},
+        {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
         {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
         {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
     };
+    // the delay, reverb and chorus pages; on the drums the first page sets the whole drum mix's reverb and chorus
+    static const int8_t effect[3][4] = {
+        {FX_TIME, FX_FEEDBACK, FX_TONE, FX_DELAY_LEVEL},
+        {FX_SIZE, FX_DAMP, FX_FROM_DELAY, FX_REVERB_LEVEL},
+        {FX_SPEED, FX_DEPTH, -1, FX_CHORUS_LEVEL},
+    };
+    static const int8_t drum_sends[4] = {-1, FX_DRUM_REVERB, FX_DRUM_CHORUS, -1};
     route_t r = {R_NONE, 0};
     int k = encoder - EN_K1;
     if (encoder < 0 || encoder > EN_PRESETS)
@@ -113,9 +133,30 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         return r;
     }
     if (p->page == PG_GLO && encoder != EN_PRESETS) {
-        if (k >= 0 && k <= GL_MODE) {
+        if (k >= 0 && k <= GL_BPM) {
             r.kind = R_GLOBAL;
             r.id = (int8_t)k;
+        }
+        return r;
+    }
+    if (panel_fx_page(p->page)) {
+        if (encoder == EN_PRESETS) {
+            r.kind = drums ? R_KIT : R_SOUND;
+        } else if (encoder == EN_SELECT) {
+            r.kind = R_PAGE;
+        } else if (k >= 0 && k < 4 && (p->page != PG_SENDS || drums)) {
+            const int id = p->page == PG_SENDS ? drum_sends[k] : effect[p->page - PG_DELAY][k];
+            if (id >= 0) {
+                r.kind = R_FX;
+                r.id = (int8_t)id;
+            }
+        } else if (k >= 0 && k < 4) {
+            if (knobs[PG_SENDS][k] != SP_NONE) {
+                r.kind = R_PARAM;
+                r.id = knobs[PG_SENDS][k];
+            }
+        } else if (!drums) {
+            r.kind = R_SHAPE;
         }
         return r;
     }

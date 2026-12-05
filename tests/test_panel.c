@@ -10,7 +10,7 @@ static panel_t home(void) { panel_t p = {PG_HOME, 0, 0}; return p; }
 static int is(route_t r, int kind, int id) { return r.kind == kind && r.id == id; }
 
 static void page_buttons_open_and_close(void) {
-    const int button[3] = {BT_ENV, BT_LFO, BT_FX}, page[3] = {PG_ENV_AMP, PG_LFO, PG_FX};
+    const int button[3] = {BT_ENV, BT_LFO, BT_SEL}, page[3] = {PG_ENV_AMP, PG_LFO, PG_FILTER};
     for (int i = 0; i < 3; i++) {
         panel_t p = home();
         assert(panel_press(&p, button[i], 0) == PA_DRAW && p.page == page[i]);
@@ -19,7 +19,7 @@ static void page_buttons_open_and_close(void) {
     panel_t p = home();
     panel_press(&p, BT_ENV, 0); panel_press(&p, BT_LFO, 0);
     assert(p.page == PG_LFO);                                   /* straight from one page to another */
-    assert(panel_press(&p, BT_SEL, 0) == PA_NONE && p.page == PG_LFO);
+    assert(panel_press(&p, 10 /* ARP: nothing yet */, 0) == PA_NONE && p.page == PG_LFO);
 }
 static void env_has_two_pages_on_select(void) {
     panel_t p = home();
@@ -55,7 +55,7 @@ static void routes_match_the_spec(void) {
     p.page = PG_LFO;
     for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_PARAM, k_lfo[k]));
     assert(panel_route(&p, 0, 0, 0).kind == R_NONE);
-    p.page = PG_FX;
+    p.page = PG_FILTER;
     assert(is(panel_route(&p, 2, 0, 0), R_PARAM, SP_MODE) && is(panel_route(&p, 3, 0, 0), R_PARAM, SP_LEVEL));
     assert(panel_route(&p, 4, 0, 0).kind == R_NONE);
     p.page = PG_PITCH;
@@ -76,9 +76,9 @@ static void routes_match_the_spec(void) {
     assert(panel_route(&p, 6, 1, 0).kind == R_KIT);
     assert(panel_route(&p, 0, 1, 0).kind == R_NONE && panel_route(&p, 1, 1, 0).kind == R_NONE);
 }
-static void drums_have_no_env_lfo_or_fx(void) {
+static void drums_have_no_env_lfo_or_filter_page(void) {
     panel_t p = home();
-    const int b[3] = {BT_ENV, BT_LFO, BT_FX};
+    const int b[3] = {BT_ENV, BT_LFO, BT_SEL};
     for (int i = 0; i < 3; i++) assert(panel_press(&p, b[i], 1) == PA_NONE && p.page == PG_HOME);
 }
 static void save_needs_two_presses(void) {
@@ -152,15 +152,15 @@ static void glo_opens_and_routes_key_scale_mode(void) {
     for (int drums = 0; drums < 2; drums++) {
         panel_t p = home();
         assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_GLO);
-        for (int k = 0; k < 3; k++) assert(is(panel_route(&p, 2 + k, drums, 0), R_GLOBAL, k));
-        assert(panel_route(&p, 5, drums, 0).kind == R_NONE && panel_route(&p, 0, drums, 0).kind == R_NONE);
+        for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, drums, 0), R_GLOBAL, k));
+        assert(panel_route(&p, 0, drums, 0).kind == R_NONE);
         assert(panel_route(&p, 6, drums, 0).kind == (drums ? R_KIT : R_SOUND));
         assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_HOME);
     }
 }
 static void algorithm_picks_the_shape_on_every_synth_page(void) {
     panel_t p = home();
-    for (int page = PG_HOME; page <= PG_PITCH; page++) { p.page = (uint8_t)page; assert(panel_route(&p, 1, 0, 0).kind == R_SHAPE); }
+    for (int page = PG_HOME; page <= PG_CHORUS; page++) { p.page = (uint8_t)page; assert(panel_route(&p, 1, 0, 0).kind == R_SHAPE); }
     p.page = PG_SAVE; assert(panel_route(&p, 1, 0, 0).kind == R_NONE);
 }
 static void save_chooses_sound_or_set(void) {
@@ -192,7 +192,59 @@ static void holding_home_closes_save(void) {
         assert(!panel_home_held(&q) && q.page == page);        /* other pages stay: HOME held is the set view */
     }
 }
+static void sel_opens_the_filter_page(void) {
+    panel_t p = home();
+    assert(panel_press(&p, BT_SEL, 0) == PA_DRAW && p.page == PG_FILTER);
+    assert(panel_route(&p, 0, 0, 0).kind == R_NONE);             /* SELECT does nothing there */
+    panel_turn_page(&p, 1); assert(p.page == PG_FILTER);
+    assert(panel_press(&p, BT_SEL, 0) == PA_DRAW && p.page == PG_HOME);
+    assert(panel_press(&p, BT_SEL, 1) == PA_NONE && p.page == PG_HOME);      /* the drums' second layer */
+}
+static void fx_opens_the_sends_and_select_walks_the_pages(void) {
+    for (int drums = 0; drums < 2; drums++) {
+        panel_t p = home();
+        assert(panel_press(&p, BT_FX, drums) == PA_DRAW && p.page == PG_SENDS);
+        assert(is(panel_route(&p, 0, drums, 0), R_PAGE, 0));
+        panel_turn_page(&p, -1); assert(p.page == PG_SENDS);
+        const int pages[3] = {PG_DELAY, PG_REVERB, PG_CHORUS};
+        for (int i = 0; i < 3; i++) { panel_turn_page(&p, 1); assert(p.page == pages[i]); }
+        panel_turn_page(&p, 1); assert(p.page == PG_CHORUS);
+        assert(panel_press(&p, BT_FX, drums) == PA_DRAW && p.page == PG_HOME);     /* from any of them */
+        panel_press(&p, BT_FX, drums); panel_turn_page(&p, 1); panel_home(&p);
+        assert(panel_press(&p, BT_FX, drums) == PA_DRAW && p.page == PG_SENDS);    /* always page 1 */
+    }
+}
+static void fx_knobs(void) {
+    const int fx[3][4] = {{FX_TIME, FX_FEEDBACK, FX_TONE, FX_DELAY_LEVEL},
+                          {FX_SIZE, FX_DAMP, FX_FROM_DELAY, FX_REVERB_LEVEL},
+                          {FX_SPEED, FX_DEPTH, -1, FX_CHORUS_LEVEL}};
+    const int page[3] = {PG_DELAY, PG_REVERB, PG_CHORUS};
+    panel_t p = home();
+    for (int drums = 0; drums < 2; drums++)
+        for (int sel = 0; sel < 2; sel++)
+            for (int n = 0; n < 3; n++) {
+                p.page = (uint8_t)page[n];
+                for (int k = 0; k < 4; k++) {
+                    const route_t r = panel_route(&p, 2 + k, drums, sel);
+                    assert(fx[n][k] < 0 ? r.kind == R_NONE : is(r, R_FX, fx[n][k]));
+                }
+                assert(panel_route(&p, 6, drums, 0).kind == (drums ? R_KIT : R_SOUND));
+                assert(panel_route(&p, 1, drums, 0).kind == (drums ? R_NONE : R_SHAPE));
+            }
+    p.page = PG_SENDS;
+    const int send[3] = {SP_SEND_DELAY, SP_SEND_REVERB, SP_SEND_CHORUS};
+    for (int k = 0; k < 3; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_PARAM, send[k]));
+    assert(panel_route(&p, 5, 0, 0).kind == R_NONE);
+    assert(panel_route(&p, 2, 1, 0).kind == R_NONE && is(panel_route(&p, 3, 1, 0), R_FX, FX_DRUM_REVERB)
+           && is(panel_route(&p, 4, 1, 0), R_FX, FX_DRUM_CHORUS) && panel_route(&p, 5, 1, 0).kind == R_NONE);
+    p.page = PG_HOME;
+    assert(is(panel_route(&p, 5, 1, 1), R_DRUM, D_SEND));
+}
+
 int main(void) {
+    sel_opens_the_filter_page();
+    fx_opens_the_sends_and_select_walks_the_pages();
+    fx_knobs();
     holding_home_closes_save();
     glo_opens_and_routes_key_scale_mode();
     algorithm_picks_the_shape_on_every_synth_page();
@@ -202,7 +254,7 @@ int main(void) {
     env_has_two_pages_on_select();
     home_leaves_any_page();
     routes_match_the_spec();
-    drums_have_no_env_lfo_or_fx();
+    drums_have_no_env_lfo_or_filter_page();
     save_needs_two_presses();
     home_and_page_buttons_cancel_save();
     save_starts_on_the_own_place_or_the_first_empty();

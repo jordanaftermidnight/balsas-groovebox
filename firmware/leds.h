@@ -59,8 +59,10 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_ENV;
     else if (in->page == PG_LFO)
         lit |= (uint64_t)1 << BT_LFO;
-    else if (in->page == PG_FX)
+    else if (in->page >= PG_SENDS && in->page <= PG_CHORUS)
         lit |= (uint64_t)1 << BT_FX;
+    else if (in->page == PG_FILTER)
+        lit |= (uint64_t)1 << BT_SEL;
     else if (in->page == PG_SAVE)
         lit |= (uint64_t)1 << BT_SAVE;
     else if (in->page == PG_GLO)
