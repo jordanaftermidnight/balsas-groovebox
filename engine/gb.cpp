@@ -74,6 +74,13 @@ float smoothCoef;
 // The shared effects' three buses (delay, reverb, chorus), one set for each core that renders voices
 float bus[2][3][GB_BLOCK] __attribute__((aligned(32)));
 bool sending;                                // decided once a slice: anything to send, or still ringing
+// The slice's summed sends, kept for the next one: written when a slice is finished, read by the effects after that
+float held[3][GB_BLOCK] __attribute__((aligned(32)));
+int fxWeight;                                // how many voices' work the effects are, for dealing
+void forgetHeld() {
+    for (int b = 0; b < 3; b++)
+        for (int i = 0; i < GB_BLOCK; i++) held[b][i] = 0.f;
+}
 float drumReverb, drumChorus, drumReverbNow, drumChorusNow;
 inline float sendGain(int v) { const float u = static_cast<float>(v) * (1.f / 127.f); return u * u; }
 // towards the target, arriving: a send at 0 is exactly 0
@@ -229,6 +236,8 @@ extern "C" void gb_init(void) {
     }
     for (Part &q : parts) q = Part();
     sending = false;
+    forgetHeld();
+    fxWeight = 3;
     drumReverb = drumChorus = drumReverbNow = drumChorusNow = 0.f;
     gb_fx_reset();
     gb_patch_t p;
@@ -316,13 +325,28 @@ extern "C" void gb_render_lfo(void) {
         }
     }
     any = any || gb_fx_ringing();
-    if (sending && !any) gb_fx_silence();    // stopping: nothing old may come back later
+    if (sending && !any) gb_effects_silence();   // stopping: nothing old may come back later
     sending = any;
-    int next = 0;                            // decided here, once, so that each voice is rendered by one core only
+    // decided here, once, so that each voice is rendered by one core only. Share 1 starts with the effects' weight.
+    int load[2] = {0, sending ? fxWeight : 0};
     for (Voice &v : voices) {
-        v.share = sounding(v) ? next : -1;
-        if (v.share >= 0) next ^= 1;
+        v.share = sounding(v) ? (load[1] < load[0] ? 1 : 0) : -1;
+        if (v.share >= 0) load[v.share]++;
     }
+}
+
+extern "C" void gb_fx_weight(int voices_) { fxWeight = clampi(voices_, 0, 8); }
+
+extern "C" void gb_effects_silence(void) {
+    gb_fx_silence();
+    forgetHeld();
+}
+
+extern "C" void gb_render_effects(float *wet, int n) {
+    if (n > GB_BLOCK) n = GB_BLOCK;
+    if (n <= 0) return;
+    for (int i = 0; i < n; i++) wet[i] = 0.f;
+    if (sending) gb_fx_process(held[0], held[1], held[2], wet, n);
 }
 
 extern "C" void gb_render_voices(float *out, int n, int share) {
@@ -411,7 +435,7 @@ extern "C" void gb_render_voices(float *out, int n, int share) {
     }
 }
 
-extern "C" void gb_render_finish(float *out, const float *other, int n) {
+extern "C" void gb_render_finish(float *out, const float *other, const float *wet, int n) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     if (n <= 0) return;
     if (other)
@@ -434,15 +458,20 @@ extern "C" void gb_render_finish(float *out, const float *other, int n) {
             bus[0][1][i] += drums[i] * (reverb + dr * static_cast<float>(i + 1));
             bus[0][2][i] += drums[i] * (chorus + dc * static_cast<float>(i + 1));
         }
-        gb_fx_process(bus[0][0], bus[0][1], bus[0][2], out, n);
+        for (int b = 0; b < 3; b++)
+            for (int i = 0; i < GB_BLOCK; i++) held[b][i] = i < n ? bus[0][b][i] : 0.f;
+        if (wet)
+            for (int i = 0; i < n; i++) out[i] += wet[i];
     }
     for (int i = 0; i < n; i++) out[i] = softClip(out[i]);
 }
 
 extern "C" void gb_render(float *out, int n) {
+    float wet[GB_BLOCK];
     gb_render_lfo();
+    gb_render_effects(wet, n);
     gb_render_voices(out, n, -1);
-    gb_render_finish(out, nullptr, n);
+    gb_render_finish(out, nullptr, wet, n);
 }
 
 extern "C" int gb_voice_active(int i) { return valid(i) && (voices[i].amp.active() || voices[i].next_note >= 0); }

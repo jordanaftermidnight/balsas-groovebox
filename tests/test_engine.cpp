@@ -516,12 +516,13 @@ static void load_up() {
     for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
     gb_part_note_on(0, 40, 100); gb_part_note_on(1, 47, 100); gb_part_note_on(3, 50, 100); gb_part_note_on(4, 55, 100);
 }
-static void split_slice(float *out) {
-    float other[GB_BLOCK];
+static void split_slice(float *out) {                     // in the order the two cores work
+    float other[GB_BLOCK], wet[GB_BLOCK];
     gb_render_lfo();
-    gb_render_voices(out, GB_BLOCK, 0);
+    gb_render_effects(wet, GB_BLOCK);
     gb_render_voices(other, GB_BLOCK, 1);
-    gb_render_finish(out, other, GB_BLOCK);
+    gb_render_voices(out, GB_BLOCK, 0);
+    gb_render_finish(out, other, wet, GB_BLOCK);
 }
 static float whole_[8832], split_[8832];
 static void both(void (*events)(int slice)) {
@@ -558,7 +559,7 @@ static void sounding_voices_are_dealt_evenly() {
         assert(count[0] - count[1] <= 1 && count[1] - count[0] <= 1);
         assert(gb_test_share(8) == -1 && gb_test_share(11) == -1);      // silent voices belong to neither
         gb_render_voices(out, GB_BLOCK, -1);
-        gb_render_finish(out, nullptr, GB_BLOCK);
+        gb_render_finish(out, nullptr, nullptr, GB_BLOCK);
     }
 }
 static void a_missing_share_stays_bounded() {
@@ -567,7 +568,7 @@ static void a_missing_share_stays_bounded() {
         float out[GB_BLOCK];
         gb_render_lfo();
         gb_render_voices(out, GB_BLOCK, 0);                             // the other half never arrives
-        gb_render_finish(out, nullptr, GB_BLOCK);
+        gb_render_finish(out, nullptr, nullptr, GB_BLOCK);
         for (int i = 0; i < GB_BLOCK; i++) assert(out[i] - out[i] == 0.f && std::fabs(out[i]) <= 1.f);
     }
 }
@@ -694,7 +695,88 @@ static void a_send_turned_down_and_up_brings_nothing_old() {
     for (int i = 0; i < 44096; i++) assert(run_[i] == 0.f);
 }
 
+// ---- the effects a slice behind ----
+static int onset(const float *x, int from, int n) {
+    for (int i = from; i < n; i++) if (std::fabs(x[i]) > 2e-3f) return i;
+    return -1;
+}
+static void effects_come_a_slice_late() {
+    static float dry[11040], sent[11040], diff[11040];
+    for (int pass = 0; pass < 2; pass++) {
+        float *to = pass ? sent : dry;
+        gb_init();
+        with_effects(0.05f);
+        uint8_t v[FX_COUNT];
+        memcpy(v, FX_DEFAULT, FX_COUNT);
+        v[FX_FEEDBACK] = 100;
+        gb_fx_set(v);
+        part_sends(0, pass ? 127 : 0, 0, 0);
+        slices(to, 0, 100);                                          // the send arrives at its value
+        gb_part_note_on(0, 57, 127);
+        slices(to, 0, 4);
+        gb_part_note_off(0, 57);
+        slices(to, 4, 341);
+    }
+    for (int i = 0; i < 11040; i++) diff[i] = sent[i] - dry[i];
+    const int start = onset(dry, 0, 11040), first = onset(diff, 0, 11040), second = onset(diff, first + 1800, 11040);
+    assert(start >= 0 && std::abs(first - start - (2205 + GB_BLOCK)) <= 3);
+    assert(std::abs(second - first - 2205) <= 4);                    // the spacing is the delay time
+}
+static void a_missing_wet_or_share_stays_bounded() {
+    load_up();
+    with_effects(0.03f);
+    for (int p = 0; p < GB_PARTS; p++) part_sends(p, 127, 127, 127);
+    for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
+    for (int k = 0; k < 400; k++) {
+        float out[GB_BLOCK], wet[GB_BLOCK];
+        gb_render_lfo();
+        if (k % 3) gb_render_effects(wet, GB_BLOCK);
+        gb_render_voices(out, GB_BLOCK, 0);
+        gb_render_finish(out, nullptr, k % 3 ? wet : nullptr, GB_BLOCK);
+        for (int i = 0; i < GB_BLOCK; i++) assert(out[i] - out[i] == 0.f && std::fabs(out[i]) <= 1.f);
+    }
+}
+static void silencing_drops_what_was_still_to_be_processed() {
+    gb_init();
+    with_effects(0.05f);
+    part_sends(0, 127, 127, 127);
+    gb_part_note_on(0, 57, 127);
+    slices(run_, 0, 100);
+    gb_kill(0);
+    gb_effects_silence();
+    slices(run_, 0, 200);
+    for (int i = 64; i < 200 * GB_BLOCK; i++) assert(std::fabs(run_[i]) < 1e-6f);
+    for (int i = 0; i < 64; i++) assert(std::fabs(run_[i]) < 0.05f);   // only what the killed voice leaves
+}
+static int dealt(int share) {
+    int n = 0;
+    for (int v = 0; v < GB_VOICES; v++) n += gb_test_share(v) == share;
+    return n;
+}
+static void dealing_leaves_room_for_the_effects() {
+    gb_init();
+    with_effects(0.1f);
+    for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
+    gb_part_note_on(0, 40, 100); gb_part_note_on(1, 47, 100);
+    gb_render_lfo();
+    assert(dealt(0) == 3 && dealt(1) == 3);                          // nothing sent: even
+    part_sends(0, 127, 0, 0);
+    gb_render_lfo();
+    assert(dealt(0) >= 4 && dealt(0) <= 5 && dealt(0) + dealt(1) == 6);
+    gb_fx_weight(0);
+    gb_render_lfo();
+    assert(dealt(0) == 3 && dealt(1) == 3);
+    gb_fx_weight(99);                                                // held to 8
+    gb_render_lfo();
+    assert(dealt(0) == 6);
+    gb_init();                                                       // back to the usual weight
+}
+
 int main() {
+    effects_come_a_slice_late();
+    a_missing_wet_or_share_stays_bounded();
+    silencing_drops_what_was_still_to_be_processed();
+    dealing_leaves_room_for_the_effects();
     dry_is_identical();
     part_send_echoes_only_that_part();
     sends_on_split_render_matches_whole();

@@ -38,11 +38,16 @@ void gb_kill(int voice);                                    // stop at once, no 
 void gb_bend(int part, float semitones);
 void gb_wheel(int part, float position);
 
-// The same in three parts, so two cores can share the voices of a slice. gb_render_lfo steps the LFOs and deals the
-// sounding voices alternately to share 0 and share 1; nothing else may change a voice until the slice is finished.
+// The same in parts, so two cores can share a slice. In this order: gb_render_lfo steps the LFOs and deals the sounding
+// voices to share 0 and share 1; gb_render_effects and the two gb_render_voices may then run at the same time on either
+// core; gb_render_finish puts them together. Nothing else may change a voice or the effects until the slice is finished.
+// The effects work on what was sent in the slice before, so their sound is one slice late.
 void gb_render_lfo(void);
-void gb_render_voices(float *out, int n, int share);   // -1 every voice, else that share; replaces out
-void gb_render_finish(float *out, const float *other, int n);   // adds the other share (may be 0), drums, clip
+void gb_render_effects(float *wet, int n);                  // replaces wet
+void gb_render_voices(float *out, int n, int share);        // -1 every voice, else that share; replaces out
+void gb_render_finish(float *out, const float *other, const float *wet, int n);   // adds other and wet (may be 0), drums, clip
+void gb_fx_weight(int voices);                              // 0..8 (3): the effects count as so many voices when dealing
+void gb_effects_silence(void);                              // every tail, and what was still to be processed
 void gb_render(float *out, int n);           // mono, n <= GB_BLOCK, replaces out; within -1..1
 int gb_active(void);                         // voices still sounding
 int gb_voice_active(int voice);
