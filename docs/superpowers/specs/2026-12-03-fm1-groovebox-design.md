@@ -226,3 +226,9 @@ File layout, flash and memory maps, font, test harness, console commands.
 - Lights: white keys and menu buttons lit, black keys dark or only momentarily. Built as: those glow dimly; anything
   held, the open page, a shifted octave and, with EDIT, the current part and voice mode are fully lit; with EDIT the
   black keys that do something glow.
+
+## MIDI effects wanted (owner, 2026-12-05)
+
+Stutter, arpeggiator, sequencer, sequence morph, probability, MIDI delay. To be designed with build 3. They decide
+which notes play, so they cost little processor time.
+The owner also wants to see how the second processor core can be used, before anything is trimmed for audio effects.
