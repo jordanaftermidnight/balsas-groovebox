@@ -4,7 +4,6 @@
 // line read at a moving point. No hardware access.
 #include <stdint.h>
 #include <cmath>
-#include <cstring>
 
 #include "fx.h"
 #include "gb.h"
@@ -48,6 +47,10 @@ struct Fx {
 Fx fx;
 
 constexpr uint32_t kLongAgo = 0x40000000u;
+
+template <class T> void zero(T *p, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) p[i] = T(0);
+}
 
 void quieten() {
     for (int i = 0; i < kCombs; i++) fx.combLp[i] = 0.f;
@@ -165,7 +168,7 @@ extern "C" void gb_fx_delay_seconds(float s) {
 }
 
 extern "C" void gb_fx_reset(void) {
-    std::memset(&fx, 0, sizeof fx);
+    fx = Fx{};
     fx.reverbOk = true;
     fx.quiet = kLongAgo;
     gb_fx_set(FX_DEFAULT);
@@ -225,8 +228,8 @@ extern "C" int gb_fx_ringing(void) {
 // and the chorus's lines are short enough to clear.
 extern "C" void gb_fx_silence(void) {
     if (!fx.delay || !fx.dirty) return;
-    std::memset(fx.reverb, 0, FX_REVERB_LEN * sizeof(float));
-    std::memset(fx.chorus, 0, FX_CHORUS_LEN * sizeof(int16_t));
+    zero(fx.reverb, FX_REVERB_LEN);
+    zero(fx.chorus, FX_CHORUS_LEN);
     quieten();
 }
 
@@ -234,7 +237,7 @@ extern "C" void gb_fx_reverb_allow(int yes) {
     if (fx.reverbOk == (yes != 0)) return;
     fx.reverbOk = yes != 0;
     if (fx.delay) {                                            // no stale tail later
-        std::memset(fx.reverb, 0, FX_REVERB_LEN * sizeof(float));
+        zero(fx.reverb, FX_REVERB_LEN);
         for (int i = 0; i < kCombs; i++) fx.combLp[i] = 0.f;
     }
 }
