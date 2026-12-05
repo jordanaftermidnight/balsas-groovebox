@@ -7,8 +7,7 @@
 #include <stdint.h>
 
 #define COL_WHITE 0xFFFFu
-#define COL_BLACK 0x0000u
-#define COL_PURPLE 0x7AD7u
+#define COL_BG 0x0000u                       // white on black
 #define COL_GREY 0x39C7u
 #define COL_GREEN 0x07E0u
 
@@ -141,13 +140,13 @@ static void view_char(uint32_t col, uint32_t y, char c, uint16_t fg, uint16_t bg
 static void view_bar(uint32_t y, int value, uint16_t colour, rect_fn rect) {
     uint32_t left = BAR_COL * CHAR_W, right = VALUE_COL * CHAR_W, x = left + 4u, w = right - left - 8u;
     uint32_t full = 2u + (uint32_t)value * (w - 2u) / 127u;
-    rect(left, y, right - left, 2, COL_PURPLE);
-    rect(left, y + CHAR_H - 2u, right - left, 2, COL_PURPLE);
-    rect(left, y + 2u, x - left, CHAR_H - 4u, COL_PURPLE);
+    rect(left, y, right - left, 2, COL_BG);
+    rect(left, y + CHAR_H - 2u, right - left, 2, COL_BG);
+    rect(left, y + 2u, x - left, CHAR_H - 4u, COL_BG);
     rect(x, y + 2u, full, CHAR_H - 4u, colour);
     if (full < w)
-        rect(x + full, y + 2u, w - full, CHAR_H - 4u, COL_BLACK);
-    rect(x + w, y + 2u, right - (x + w), CHAR_H - 4u, COL_PURPLE);
+        rect(x + full, y + 2u, w - full, CHAR_H - 4u, COL_GREY);
+    rect(x + w, y + 2u, right - (x + w), CHAR_H - 4u, COL_BG);
 }
 
 // Draws what differs between shown and want (everything if all), then shown = want.
@@ -164,8 +163,8 @@ static void view_draw(view_t *shown, const view_t *want, int all, rect_fn rect, 
             if (w->bar >= 0 && c >= BAR_COL && c < VALUE_COL)
                 continue;                                    // the bar is there
             if (whole || s->text[c] != w->text[c] || was != marked)
-                view_char((uint32_t)c, y, w->text[c], marked ? COL_PURPLE : w->colour,
-                          marked ? COL_WHITE : COL_PURPLE, blit);
+                view_char((uint32_t)c, y, w->text[c], marked ? COL_BG : w->colour,
+                          marked ? COL_WHITE : COL_BG, blit);
         }
         if (w->bar >= 0 && (whole || s->bar != w->bar))
             view_bar(y, w->bar, w->colour, rect);

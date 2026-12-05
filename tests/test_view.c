@@ -129,7 +129,16 @@ static void a_bar_row_turned_to_text_is_repainted_whole(void) {
     assert(!repaints);
 }
 
+// white on black (owner's choice), and an empty bar must still show on that background
+static void screen_is_white_on_black_with_visible_empty_bars(void) {
+    view_t shown, want = synth(PG_HOME);
+    clean(); view_draw(&shown, &want, 1, rect, blit);
+    assert(COL_BG == 0x0000u);
+    assert(px[view_row_y(1)][239] == 0x0000);                 /* background */
+    assert(px[view_row_y(4) + 8][180] == COL_GREY);           /* TIMBRE is 0: its bar is all empty */
+}
 int main(void) {
+    screen_is_white_on_black_with_visible_empty_bars();
     every_printable_name_has_glyphs();
     home_view_lists_the_spec_rows();
     pages_show_their_names();

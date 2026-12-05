@@ -122,7 +122,7 @@ static void app_main(void)
     }
     gb_init();
     lcd_init();
-    lcd_rect(0, 0, 240, 240, PURPLE);
+    lcd_rect(0, 0, 240, 240, BG);
     controls_init();
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     drums_boot();                                     // the built-in kits
@@ -160,7 +160,7 @@ static void app_main(void)
                 gb_panic();
                 audio_resume();
             }
-            lcd_rect(0, 0, 240, 240, PURPLE);
+            lcd_rect(0, 0, 240, 240, BG);
             drawn_kind = -1;
             controls_draw();
             shown_hold = 0;
@@ -190,7 +190,7 @@ static void app_main(void)
         dot = usb.config ? 1u + ((now >> 9) & 1u) : 0u;
         if (dot != shown_dot) {                       // red: USB not configured; green, blinking: configured
             shown_dot = dot;
-            lcd_rect(224, 224, 10, 10, dot == 0u ? RED : dot == 1u ? GRN : PURPLE);
+            lcd_rect(224, 224, 10, 10, dot == 0u ? RED : dot == 1u ? GRN : BG);
         }
     }
 }
