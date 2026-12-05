@@ -15,8 +15,10 @@ enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO
 enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM, GL_WAIT };            // GL_WAIT: on SELECT                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
-typedef struct { uint8_t page; int8_t place; uint8_t set; } panel_t;   // SAVE: set = the whole instrument; place: where
-enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_SAVE };
+// the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
+typedef struct { uint8_t page; int8_t place; uint8_t set, action; } panel_t;
+enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
+enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
 static int panel_fx_page(int page) { return page >= PG_SENDS && page <= PG_CHORUS; }
@@ -29,9 +31,11 @@ static int panel_home_held(panel_t *p) {
     return 1;
 }
 
-// a button was pressed. PA_OPEN_SAVE: set place; PA_SAVE: write the sound there.
+// a button was pressed. PA_OPEN_SAVE: set place; PA_DO: carry out the menu's action; PA_UNDO, PA_REDO: on GLO.
 static int panel_press(panel_t *p, int button, int drums) {
     int page;
+    if (p->page == PG_GLO && (button == BT_SEL || button == BT_ENV))
+        return button == BT_SEL ? PA_UNDO : PA_REDO;
     if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX)
         return PA_NONE;
     switch (button) {
@@ -52,10 +56,11 @@ static int panel_press(panel_t *p, int button, int drums) {
     case BT_SAVE:
         if (p->page == PG_SAVE) {
             p->page = PG_HOME;
-            return PA_SAVE;
+            return PA_DO;
         }
         p->page = PG_SAVE;
         p->set = drums != 0;                              // the drums have no sound of their own to keep
+        p->action = AC_SAVE;
         return PA_OPEN_SAVE;
     }
     return PA_NONE;
@@ -73,12 +78,23 @@ static void panel_turn_page(panel_t *p, int dir) {
     else if (panel_fx_page(p->page) && panel_fx_page(p->page + (dir > 0 ? 1 : -1)))
         p->page = (uint8_t)(p->page + (dir > 0 ? 1 : -1));
 }
-// SELECT on the SAVE page: sound or set. 1 = it changed (set the place anew).
+// SELECT on the SAVE page: sound or set. 1 = it changed (set the place anew). The drums have no sound places: their
+// SOUND is only for INIT.
 static int panel_turn_kind(panel_t *p, int dir, int drums) {
-    uint8_t set = (uint8_t)(drums || dir > 0);
+    uint8_t set = (uint8_t)(dir > 0);
     if (set == p->set)
         return 0;
     p->set = set;
+    if (drums)
+        p->action = (uint8_t)(set ? AC_SAVE : AC_INIT);
+    return 1;
+}
+// ALGORITHM on the SAVE page. 1 = it changed.
+static int panel_turn_action(panel_t *p, int dir, int drums) {
+    int a = p->action + (dir > 0 ? 1 : -1);
+    if ((drums && !p->set) || a < AC_SAVE || a > AC_INIT)
+        return 0;
+    p->action = (uint8_t)a;
     return 1;
 }
 static void panel_turn_place(panel_t *p, int by, int places) {
@@ -96,7 +112,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -130,6 +146,8 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_PLACE;
         else if (encoder == EN_SELECT)
             r.kind = R_KIND;
+        else if (encoder == EN_ALGORITHM)
+            r.kind = R_ACTION;
         return r;
     }
     if (p->page == PG_GLO && encoder != EN_PRESETS) {

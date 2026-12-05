@@ -152,35 +152,51 @@ static void view_fx(view_t *v, int list_place, int page, const uint8_t sends[3],
     }
 }
 
-// SAVE: list_place as the part list (0 drums), set = the whole instrument, place from 0, held: what is there ("" empty)
-static void view_save(view_t *v, int list_place, int set, int place, const char *held) {
+// The SAVE menu. list_place as the part list (0 drums); set: the whole instrument; place from 0; held: what the
+// place holds ("" empty); blocked: another set is still waiting to be written.
+static void view_menu(view_t *v, int list_place, int set, int action, int place, const char *held, int blocked) {
+    static const char *const word[4] = {"SAVE", "LOAD", "CLEAR", "INIT"};
+    static const char *const verb[3] = {"REPLACES ", "LOADS ", "CLEARS "};
     char at[4] = {'U', (char)('0' + (place + 1) / 10), (char)('0' + (place + 1) % 10), 0};
     char number[2] = {(char)('1' + place % 8), 0}, part[3] = {'P', (char)('1' + list_place), 0};
     int c;
     view_clear(v);
     view_parts(v, list_place);
-    c = view_text(v, 2, 0, "SAVE   ");
+    c = view_text(v, 2, 0, "WHAT   ");
     if (set)
         view_text(v, 2, c, "SET");
+    else if (!list_place)
+        view_text(v, 2, c, "DRUMS");
     else
-        view_text(v, 2, view_text(v, 2, c, "SOUND  "), part);
-    c = view_text(v, 3, 0, "TO     ");
-    if (set)
-        view_text(v, 3, view_text(v, 3, c, "SET "), number);
+        view_text(v, 2, view_text(v, 2, c, "SOUND "), part);
+    view_text(v, 3, view_text(v, 3, 0, "ACTION "), word[action & 3]);
+    c = view_text(v, 4, 0, "PLACE  ");
+    if (action == AC_INIT)
+        view_text(v, 4, c, "-");
+    else if (set)
+        view_text(v, 4, view_text(v, 4, c, "SET "), number);
     else
-        view_text(v, 3, c, at);
-    if (held[0])
-        view_text(v, 4, view_text(v, 4, 0, set ? "" : "REPLACES "), held);
+        view_text(v, 4, c, at);
+    if (blocked)
+        view_text(v, 5, 0, "WAIT: STILL SAVING");
+    else if (action == AC_INIT)
+        view_text(v, 5, 0, "TO DEFAULTS");
+    else if (held[0])
+        view_text(v, 5, view_text(v, 5, 0, verb[action]), held);
     else
-        view_text(v, 4, 0, "EMPTY");
-    view_text(v, 6, 0, "SAVE: WRITE");
+        view_text(v, 5, 0, "EMPTY");
+    view_text(v, 6, 0, "SAVE: DO IT");
     view_text(v, 7, 0, "HOME: CANCEL");
 }
 
 // GLO: key, scale, tempo and what a save waits for, for the whole instrument. external: the tempo comes from MIDI clock
-static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int external, int wait_echoes) {
+// undo, redo: what each would bring back, "" for nothing
+static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int external, int wait_echoes,
+                     const char *undo, const char *redo) {
     view_clear(v);
     view_parts(v, list_place);
+    view_text(v, 1, view_text(v, 1, 0, "SEL:"), undo[0] ? undo : "-");    // what each would bring back
+    view_text(v, 1, view_text(v, 1, 11, "ENV:"), redo[0] ? redo : "-");
     view_text(v, 2, view_text(v, 2, 0, "KEY     "), key_name(s->key));
     view_text(v, 3, view_text(v, 3, 0, "SCALE   "), scale_name(s->scale));
     view_text(v, 4, view_text(v, 4, 0, "MODE    "), s->mode == SCALE_FOLD ? "FOLD" : "SNAP");
@@ -195,7 +211,7 @@ static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int
             view_text(v, 5, 14, "EXT");
     }
     view_text(v, 6, view_text(v, 6, 0, "SAVE WAITS "), wait_echoes ? "ECHOES" : "NOTES");
-    view_text(v, 7, 0, "GLOBAL");
+    view_text(v, 7, 0, "SEL UNDO   ENV REDO");
 }
 
 // knob: the four values of the lane's layer on show

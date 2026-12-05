@@ -6,7 +6,7 @@
 #include "../firmware/audio_logic.h"
 #include "../firmware/panel.h"
 
-static panel_t home(void) { panel_t p = {PG_HOME, 0, 0}; return p; }
+static panel_t home(void) { panel_t p = {PG_HOME, 0, 0, 0}; return p; }
 static int is(route_t r, int kind, int id) { return r.kind == kind && r.id == id; }
 
 static void page_buttons_open_and_close(void) {
@@ -63,7 +63,8 @@ static void routes_match_the_spec(void) {
     for (int page = PG_HOME; page < PG_SAVE; page++) { p.page = (uint8_t)page; assert(panel_route(&p, 6, 0, 0).kind == R_SOUND); }
     p.page = PG_SAVE;
     assert(panel_route(&p, 6, 0, 0).kind == R_PLACE && panel_route(&p, 0, 0, 0).kind == R_KIND);
-    for (int e = 1; e < 6; e++) assert(panel_route(&p, e, 0, 0).kind == R_NONE);
+    assert(panel_route(&p, 1, 0, 0).kind == R_ACTION);
+    for (int e = 2; e < 6; e++) assert(panel_route(&p, e, 0, 0).kind == R_NONE);
     assert(panel_route(&p, 6, 1, 0).kind == R_PLACE && panel_route(&p, 0, 1, 0).kind == R_KIND);   /* on the drums too */
     assert(panel_route(&p, 7, 0, 0).kind == R_NONE && panel_route(&p, -1, 0, 0).kind == R_NONE);
 
@@ -85,7 +86,7 @@ static void save_needs_two_presses(void) {
     panel_t p = home();
     assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.page == PG_SAVE);
     p.place = 9;
-    assert(panel_press(&p, BT_SAVE, 0) == PA_SAVE && p.page == PG_HOME && p.place == 9);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.page == PG_HOME && p.place == 9);
     panel_press(&p, BT_SAVE, 0); panel_turn_place(&p, -100, 32); assert(p.place == 0);
     panel_turn_place(&p, 100, 32); assert(p.place == 31);
     panel_turn_place(&p, 100, 16); assert(p.place == 15);                 /* save places stop at the list's size */
@@ -161,7 +162,7 @@ static void glo_opens_and_routes_key_scale_mode(void) {
 static void algorithm_picks_the_shape_on_every_synth_page(void) {
     panel_t p = home();
     for (int page = PG_HOME; page <= PG_CHORUS; page++) { p.page = (uint8_t)page; assert(panel_route(&p, 1, 0, 0).kind == R_SHAPE); }
-    p.page = PG_SAVE; assert(panel_route(&p, 1, 0, 0).kind == R_NONE);
+    p.page = PG_SAVE; assert(panel_route(&p, 1, 0, 0).kind == R_ACTION);
 }
 static void save_chooses_sound_or_set(void) {
     panel_t p = home();
@@ -170,15 +171,41 @@ static void save_chooses_sound_or_set(void) {
     assert(!panel_turn_kind(&p, 1, 0));
     assert(panel_turn_kind(&p, -1, 0) && p.set == 0);
     panel_turn_kind(&p, 1, 0); p.place = 5;
-    assert(panel_press(&p, BT_SAVE, 0) == PA_SAVE && p.set == 1 && p.place == 5 && p.page == PG_HOME);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.set == 1 && p.place == 5 && p.page == PG_HOME);
 }
-static void drums_save_offers_only_set(void) {
+static void drums_sound_offers_only_init(void) {
     panel_t p = home();
-    assert(panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.set == 1);
-    assert(!panel_turn_kind(&p, -1, 1) && p.set == 1);
+    assert(panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.set == 1 && p.action == AC_SAVE);
+    assert(panel_turn_kind(&p, -1, 1) && !p.set && p.action == AC_INIT);
+    assert(!panel_turn_action(&p, -1, 1) && !panel_turn_action(&p, 1, 1) && p.action == AC_INIT);
+    assert(panel_turn_kind(&p, 1, 1) && p.set && p.action == AC_SAVE);
+    assert(panel_turn_action(&p, 1, 1) && p.action == AC_LOAD);
     panel_home(&p);
-    assert(p.page == PG_HOME && panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE);   /* cancelled, nothing written */
+    assert(p.page == PG_HOME && panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.action == AC_SAVE);   /* cancelled */
 }
+static void algorithm_walks_the_actions(void) {
+    panel_t p = home();
+    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.action == AC_SAVE);
+    assert(!panel_turn_action(&p, -1, 0));
+    const int want[3] = {AC_LOAD, AC_CLEAR, AC_INIT};
+    for (int i = 0; i < 3; i++) assert(panel_turn_action(&p, 1, 0) && p.action == want[i]);
+    assert(!panel_turn_action(&p, 1, 0) && p.action == AC_INIT);
+    assert(panel_turn_kind(&p, 1, 0) && p.action == AC_INIT);                  /* kept across SOUND / SET */
+    assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.action == AC_INIT && p.page == PG_HOME);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.action == AC_SAVE);   /* always opens on SAVE */
+}
+static void glo_sel_and_env_undo_and_redo(void) {
+    for (int drums = 0; drums < 2; drums++) {
+        panel_t p = home();
+        panel_press(&p, BT_GLO, drums);
+        assert(panel_press(&p, BT_SEL, drums) == PA_UNDO && p.page == PG_GLO);
+        assert(panel_press(&p, BT_ENV, drums) == PA_REDO && p.page == PG_GLO);
+        assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_HOME);
+    }
+    panel_t p = home();
+    assert(panel_press(&p, BT_ENV, 0) == PA_DRAW && p.page == PG_ENV_AMP);
+}
+
 // however long HOME is held, and whatever it loads, an open SAVE is gone: the next SAVE press asks again
 static void holding_home_closes_save(void) {
     panel_t p = home();
@@ -188,7 +215,7 @@ static void holding_home_closes_save(void) {
     assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE);       /* asks, does not write */
     for (int page = PG_HOME; page <= PG_GLO; page++) {
         if (page == PG_SAVE) continue;
-        panel_t q = {(uint8_t)page, 0, 0};
+        panel_t q = {(uint8_t)page, 0, 0, 0};
         assert(!panel_home_held(&q) && q.page == page);        /* other pages stay: HOME held is the set view */
     }
 }
@@ -249,7 +276,9 @@ int main(void) {
     glo_opens_and_routes_key_scale_mode();
     algorithm_picks_the_shape_on_every_synth_page();
     save_chooses_sound_or_set();
-    drums_save_offers_only_set();
+    drums_sound_offers_only_init();
+    algorithm_walks_the_actions();
+    glo_sel_and_env_undo_and_redo();
     page_buttons_open_and_close();
     env_has_two_pages_on_select();
     home_leaves_any_page();

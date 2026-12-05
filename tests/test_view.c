@@ -67,12 +67,31 @@ static void pages_show_their_names(void) {
     assert(has(&v, "FILTER") && has(&v, "LOW") && has(&v, "LEVEL") && v.row[3].bar == 64);
     v = synth(PG_PITCH); assert(has(&v, "OCTAVE") && has(&v, "SEMI") && has(&v, "GLIDE") && has(&v, "BEND") && has(&v, "VOICE"));
 }
-static void save_view_asks_for_the_place(void) {
+static void menu_rows(void) {
     view_t v; defaults();
-    view_save(&v, 1, 0, 4, "");
-    assert(has(&v, "TO     U05") && has(&v, "EMPTY"));
-    view_save(&v, 1, 0, 31, "SOFT PAD");
-    assert(has(&v, "TO     U32") && has(&v, "REPLACES SOFT PAD"));
+    view_menu(&v, 3, 0, AC_CLEAR, 4, "SOFT PAD", 0);
+    assert(has(&v, "WHAT   SOUND P4") && has(&v, "ACTION CLEAR") && has(&v, "PLACE  U05") && has(&v, "CLEARS SOFT PAD")
+           && has(&v, "SAVE: DO IT") && has(&v, "HOME: CANCEL") && v.row[0].mark_from == 9);
+    view_menu(&v, 1, 0, AC_SAVE, 31, "SOFT PAD", 0);
+    assert(has(&v, "ACTION SAVE") && has(&v, "PLACE  U32") && has(&v, "REPLACES SOFT PAD"));
+    view_menu(&v, 1, 0, AC_SAVE, 4, "", 0);
+    assert(has(&v, "EMPTY"));
+    view_menu(&v, 1, 0, AC_LOAD, 4, "SOFT PAD", 0);
+    assert(has(&v, "LOADS SOFT PAD"));
+    view_menu(&v, 1, 0, AC_INIT, 4, "SOFT PAD", 0);
+    assert(has(&v, "PLACE  -") && has(&v, "TO DEFAULTS") && !has(&v, "SOFT PAD"));
+    view_menu(&v, 1, 1, AC_LOAD, 2, "SET IN USE", 0);
+    assert(has(&v, "WHAT   SET") && has(&v, "PLACE  SET 3") && has(&v, "LOADS SET IN USE"));
+    view_menu(&v, 0, 0, AC_INIT, 0, "", 0);
+    assert(has(&v, "WHAT   DRUMS") && has(&v, "TO DEFAULTS"));
+    view_menu(&v, 1, 1, AC_CLEAR, 2, "SET IN USE", 1);
+    assert(has(&v, "WAIT: STILL SAVING"));
+    for (int action = AC_SAVE; action <= AC_INIT; action++)
+        for (int set = 0; set < 2; set++)
+            for (int part = 0; part < 6; part++) {
+                view_menu(&v, part, set, action, 7, "ELEVENCHARS", 0);
+                for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+            }
 }
 static void drum_view_names_lane_and_kit(void) {
     const uint8_t knob[4] = {100, 64, 127, 0};
@@ -200,14 +219,6 @@ static void new_parts_name_their_knobs_and_shape(void) {
         assert(has(&v, "VOICE") == (part == 2));
     }
 }
-static void save_view_names_what_will_be_written(void) {
-    view_t v;
-    view_save(&v, 3, 0, 6, "");
-    assert(has(&v, "SOUND") && has(&v, "P4") && has(&v, "U07") && has(&v, "EMPTY") && v.row[0].mark_from == 9);
-    view_save(&v, 0, 1, 2, "IN USE");
-    assert(has(&v, "SET 3") && has(&v, "IN USE") && !has(&v, "SOUND") && has(&v, "SAVE: WRITE") && has(&v, "HOME: CANCEL"));
-    clean(); view_t shown; view_draw(&shown, &v, 1, rect, blit); assert(!repaints);
-}
 static void shape_names_the_knobs(void) {
     const char *a[6] = {"MORPH", "INDEX", "GAIN", "AMOUNT", "RESO", "VOWEL"}, *b[6] = {"WIDTH", "RATIO", "OFFSET", "BEND", "WINDOW", "SHIFT"};
     const char *name[6] = {"ANALOG", "PM", "FOLD", "WARP", "RESO", "FORMANT"};
@@ -222,7 +233,7 @@ static void shape_names_the_knobs(void) {
 static void glo_view_shows_key_scale_mode(void) {
     view_t v;
     const scaling_t s = {10, 11, SCALE_FOLD};
-    view_glo(&v, 2, &s, 120, 0, 0);
+    view_glo(&v, 2, &s, 120, 0, 0, "", "");
     assert(has(&v, "KEY") && has(&v, "A#") && has(&v, "SCALE") && has(&v, "MIXOLYDIAN") && has(&v, "MODE") && has(&v, "FOLD"));
     for (int sc = 0; sc < SCALE_COUNT; sc++) for (const char *c = scale_name(sc); *c; c++) assert(font_has(*c));
     for (int k = 0; k < 12; k++) for (const char *c = key_name(k); *c; c++) assert(font_has(*c));
@@ -262,15 +273,16 @@ static void effect_pages(void) {
 static void glo_shows_the_tempo(void) {
     scaling_t s = {0, 0, 0};
     view_t v;
-    view_glo(&v, 2, &s, 133, 0, 0);
+    view_glo(&v, 2, &s, 133, 0, 0, "LOAD", "");
     assert(has(&v, "BPM     133") && !has(&v, "EXT") && has(&v, "SAVE WAITS NOTES"));
-    view_glo(&v, 2, &s, 98, 1, 1);
+    assert(has(&v, "SEL:LOAD   ENV:-") && has(&v, "SEL UNDO   ENV REDO"));
+    view_glo(&v, 2, &s, 98, 1, 1, "KNOBS", "SOUND");
     assert(has(&v, "BPM     98") && has(&v, "EXT") && has(&v, "SAVE WAITS ECHOES"));
+    assert(has(&v, "SEL:KNOBS  ENV:SOUND"));
 }
 int main(void) {
     effect_pages();
     glo_shows_the_tempo();
-    save_view_names_what_will_be_written();
     shape_names_the_knobs();
     glo_view_shows_key_scale_mode();
     part_list_fits_and_marks_each_part();
@@ -282,7 +294,7 @@ int main(void) {
     every_printable_name_has_glyphs();
     home_view_lists_the_spec_rows();
     pages_show_their_names();
-    save_view_asks_for_the_place();
+    menu_rows();
     drum_view_names_lane_and_kit();
     draws_everything_once();
     unchanged_view_draws_nothing();
