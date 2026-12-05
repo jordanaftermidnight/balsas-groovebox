@@ -275,9 +275,9 @@ static int pending_take(pending_t *p, int voices, state_t *out) {
     return slot;
 }
 
-// shown while HOME is held, in the slot view, while a save waits and while a result is flashing
-static int slots_visible(int home_down, int view, int waiting_slot, int flashing_slot) {
-    return home_down || view || waiting_slot || flashing_slot;
+// the slot view: while HOME is held, while a save waits and while a result is flashing
+static int slots_visible(int home_down, int waiting_slot, int flashing_slot) {
+    return home_down || waiting_slot || flashing_slot;
 }
 
 // Call often. changed: something to keep has just changed. 1 = write now: quiet for AUTOSAVE_MS and nothing sounding.

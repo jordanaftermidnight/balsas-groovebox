@@ -167,9 +167,9 @@ static void a_waiting_save_keeps_the_sound_it_was_asked_to_save(void) {
 }
 // The slot view stays up for as long as there is something to say, not only while HOME is held.
 static void slot_view_stays_while_saving_or_reporting(void) {
-    assert(!slots_visible(0, 0, 0, 0));
-    assert(slots_visible(1, 0, 0, 0) && slots_visible(0, 1, 0, 0));
-    assert(slots_visible(0, 0, 3, 0) && slots_visible(0, 0, 0, 2));
+    assert(!slots_visible(0, 0, 0));
+    assert(slots_visible(1, 0, 0));
+    assert(slots_visible(0, 3, 0) && slots_visible(0, 0, 2));
 }
 // a save made before drums existed (40 bytes) loads with the drums at their defaults
 static void version_1_save_loads_with_default_drums(void) {

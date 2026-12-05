@@ -44,39 +44,11 @@ static int knob_apply(int value, int detents) {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
-// The sound's knob settings, in the order of the bars on screen.
-enum { P_NONE = -1, P_CUTOFF, P_RESONANCE, P_ATTACK, P_RELEASE, P_TIMBRE, P_COLOR, P_FENV, P_COUNT };
-
-// Encoder -> setting. Encoders as found on the unit: 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS (kept free).
-static int knob_route(uint32_t encoder, int shift) {
-    static const int8_t map[6] = {P_FENV, P_TIMBRE, P_CUTOFF, P_RESONANCE, P_ATTACK, P_RELEASE};
-    if (encoder >= 6u)
-        return P_NONE;
-    return encoder == 1u && shift ? P_COLOR : map[encoder];
-}
-
-typedef struct { uint8_t held, used; } shift_t;          // the FX button: tap, or hold with a knob
-
-// 1 = it was tapped: released without any knob turned while it was down.
-static int shift_step(shift_t *s, int down, int knob_turned) {
-    int tap = 0;
-    if (down) {
-        if (!s->held)
-            s->used = 0;
-        s->held = 1;
-        s->used |= (uint8_t)(knob_turned != 0);
-    } else {
-        tap = s->held && !s->used;
-        s->held = 0;
-    }
-    return tap;
-}
-
-// HOME: tap = change view; held with one of the first 8 white keys = a slot. Released before SLOT_SAVE_MS the key
+// HOME: tap = the home page; held with one of the first 8 white keys = a slot. Released before SLOT_SAVE_MS the key
 // loads it; held that long it saves. Loading waits for the release, so that saving never loads over the sound first.
 #define SLOT_SAVE_MS 1500u
 #define HOME_TAP_MS 400u
-enum { HOME_NONE, HOME_VIEW, HOME_LOAD, HOME_SAVE };
+enum { HOME_NONE, HOME_TAP, HOME_LOAD, HOME_SAVE };
 typedef struct { uint8_t held, used, fired; int8_t key; uint32_t t_home, t_key, before; } home_t;
 
 static int slot_of_key(int key) {
@@ -102,7 +74,7 @@ static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slo
     if (!down) {
         int tap = h->held && !h->used && now - h->t_home < HOME_TAP_MS;
         h->held = 0;
-        return tap ? HOME_VIEW : HOME_NONE;
+        return tap ? HOME_TAP : HOME_NONE;
     }
     if (!h->held) {
         h->held = 1;
@@ -141,12 +113,12 @@ static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slo
 }
 
 // A drum lane's settings. 0..2 are stored in lane[], 3..7 in shape[], in this order.
-enum { D_LEVEL, D_TUNE, D_DECAY, D_SWEEP, D_FILTER, D_DRIVE, D_CRUNCH, D_SEND };
+enum { D_NONE = -1, D_LEVEL, D_TUNE, D_DECAY, D_SWEEP, D_FILTER, D_DRIVE, D_CRUNCH, D_SEND };
 
 // Drum screen: encoder -> setting. K1..K4 are encoders 2..5; sel = SEL held.
 static int drum_route(uint32_t encoder, int sel) {
     static const int8_t map[2][4] = {{D_LEVEL, D_TUNE, D_DECAY, D_FILTER}, {D_DRIVE, D_SWEEP, D_CRUNCH, D_SEND}};
-    return encoder >= 2u && encoder <= 5u ? map[sel != 0][encoder - 2u] : P_NONE;
+    return encoder >= 2u && encoder <= 5u ? map[sel != 0][encoder - 2u] : D_NONE;
 }
 
 // The keys pressed since the last call (returned) and released since then.

@@ -115,28 +115,6 @@ static void knob_covers_its_range_in_about_32_clicks(void) {
     assert(knob_apply(2, -1) == 0 && knob_apply(10, 100) == 127 && knob_apply(40, 3) == 52);
 }
 /* encoder numbers as found on the unit: 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS */
-static void encoders_follow_the_panel(void) {
-    assert(knob_route(2, 0) == P_CUTOFF && knob_route(3, 0) == P_RESONANCE);
-    assert(knob_route(4, 0) == P_ATTACK && knob_route(5, 0) == P_RELEASE);
-    assert(knob_route(1, 0) == P_TIMBRE && knob_route(1, 1) == P_COLOR);     /* FX held */
-    assert(knob_route(0, 0) == P_FENV);
-    assert(knob_route(6, 0) == P_NONE && knob_route(6, 1) == P_NONE);        /* PRESETS: kept for presets */
-    assert(knob_route(2, 1) == P_CUTOFF);                                    /* FX changes only ALGORITHM */
-    assert(knob_route(7, 0) == P_NONE);
-}
-static void fx_tap_changes_mode_but_holding_it_for_a_knob_does_not(void) {
-    shift_t s = {0, 0};
-    assert(!shift_step(&s, 0, 0));
-    assert(!shift_step(&s, 1, 0) && !shift_step(&s, 1, 0));
-    assert(shift_step(&s, 0, 0));                       /* released without a knob: a tap */
-    assert(!shift_step(&s, 0, 0));
-    shift_step(&s, 1, 0); shift_step(&s, 1, 1);         /* a knob turned while held */
-    shift_step(&s, 1, 0);
-    assert(!shift_step(&s, 0, 0));
-    assert(!shift_step(&s, 0, 1));                      /* knobs without FX change nothing here */
-    shift_step(&s, 1, 0);
-    assert(shift_step(&s, 0, 0));
-}
 static int feed(midi_parser_t *p, const uint8_t *b, int n, midi_msg_t *out) {
     int got = 0;
     for (int i = 0; i < n; i++) got += midi_byte(p, b[i], &out[got]);
@@ -176,10 +154,10 @@ static void channels_route(void) {
     for (int c = 12; c < 16; c++) assert(midi_part((uint8_t)c) == -1);
 }
 static void cc_map(void) {
-    assert(midi_cc_param(70) == P_CUTOFF && midi_cc_param(71) == P_RESONANCE && midi_cc_param(72) == P_RELEASE);
-    assert(midi_cc_param(73) == P_ATTACK && midi_cc_param(75) == P_TIMBRE && midi_cc_param(76) == P_COLOR);
-    assert(midi_cc_param(77) == P_FENV && midi_cc_param(78) == P_MODE);
-    assert(midi_cc_param(74) == P_NONE && midi_cc_param(1) == P_NONE && midi_cc_param(64) == P_NONE);
+    assert(midi_cc_param(70) == SP_CUTOFF && midi_cc_param(71) == SP_RESONANCE && midi_cc_param(72) == SP_RELEASE);
+    assert(midi_cc_param(73) == SP_ATTACK && midi_cc_param(75) == SP_TIMBRE && midi_cc_param(76) == SP_COLOR);
+    assert(midi_cc_param(77) == SP_FENV && midi_cc_param(78) == SP_MODE);
+    assert(midi_cc_param(74) == SP_NONE && midi_cc_param(1) == SP_NONE && midi_cc_param(64) == SP_NONE);
     assert(midi_mode_of(0) == 0 && midi_mode_of(42) == 0 && midi_mode_of(43) == 1 && midi_mode_of(86) == 2 && midi_mode_of(127) == 2);
 }
 /* what the instrument does with a message */
@@ -195,7 +173,7 @@ static void actions(void) {
     assert(midi_action(&all, &a) && a.kind == ACT_ALL_OFF && a.part == 1);
     assert(midi_action(&bend, &a) && a.kind == ACT_BEND && a.a > 8000);
     assert(midi_action(&mid, &a) && a.a == 0);
-    assert(midi_action(&cut, &a) && a.kind == ACT_PARAM && a.part == 0 && a.a == P_CUTOFF && a.b == 33);
+    assert(midi_action(&cut, &a) && a.kind == ACT_PARAM && a.part == 0 && a.a == SP_CUTOFF && a.b == 33);
     assert(midi_action(&drums, &a) && a.kind == ACT_ON && a.part == MIDI_DRUMS && a.a == 0 && a.b == 100);
 }
 /* more bytes than the ring holds arrived unread: only the newest ring-full exists, and the stream has a gap */
@@ -226,7 +204,7 @@ static void home_tap_changes_view(void) {
     home_t h = {0};
     assert(step(&h, 0, 0, 0) == HOME_NONE * 100 - 1);
     assert(step(&h, 1, 0, 1000) == -1);
-    assert(step(&h, 0, 0, 1399) == HOME_VIEW * 100 - 1);
+    assert(step(&h, 0, 0, 1399) == HOME_TAP * 100 - 1);
 }
 static void long_home_without_key_does_nothing(void) {
     home_t h = {0};
@@ -256,7 +234,7 @@ static void releasing_home_first_cancels(void) {
     step(&h, 1, 1u << 2, 1100);
     assert(step(&h, 0, 1u << 2, 1200) == -1);
     assert(step(&h, 0, 0, 1300) == -1);
-    assert(step(&h, 1, 0, 2000) == -1 && step(&h, 0, 0, 2100) == HOME_VIEW * 100 - 1);   /* and it recovers */
+    assert(step(&h, 1, 0, 2000) == -1 && step(&h, 0, 0, 2100) == HOME_TAP * 100 - 1);   /* and it recovers */
 }
 static void two_slot_keys_use_the_first(void) {
     home_t h = {0};
@@ -291,7 +269,7 @@ static void drum_knobs_and_their_sel_layer(void) {
     assert(drum_route(2, 0) == D_LEVEL && drum_route(3, 0) == D_TUNE && drum_route(4, 0) == D_DECAY && drum_route(5, 0) == D_FILTER);
     assert(drum_route(2, 1) == D_DRIVE && drum_route(3, 1) == D_SWEEP && drum_route(4, 1) == D_CRUNCH && drum_route(5, 1) == D_SEND);
     for (uint32_t e = 0; e < 8; e++)
-        if (e < 2 || e > 5) assert(drum_route(e, 0) == P_NONE && drum_route(e, 1) == P_NONE);
+        if (e < 2 || e > 5) assert(drum_route(e, 0) == D_NONE && drum_route(e, 1) == D_NONE);
 }
 int main(void) {
     drum_knobs_and_their_sel_layer();
@@ -313,8 +291,6 @@ int main(void) {
     channels_route();
     cc_map();
     actions();
-    encoders_follow_the_panel();
-    fx_tap_changes_mode_but_holding_it_for_a_knob_does_not();
     knob_covers_its_range_in_about_32_clicks();
     key_events_report_each_press_and_release();
     one_long_block_does_not_shed();

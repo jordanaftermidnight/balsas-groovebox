@@ -36,8 +36,12 @@ MASTER is an analogue volume pot.
 
 ## Keys
 
-27 keys, MIDI note 53 + key at octave 0. OP1-6, PIT, GLO, MONO and POLY are labels printed by some of the keys, not
-separate buttons (stock manual). Which keys carry them is not recorded here yet.
+27 keys, MIDI note 53 + key at octave 0; key 0 is the lowest F. OP1-6, PIT, GLO, MONO and POLY are labels beside the
+ten black keys, in order (read on the unit 2026-12-05); they are not separate buttons.
+
+| Label | OP1 | OP2 | OP3 | OP4 | OP5 | OP6 | PIT | GLO | MONO | POLY |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Key | 1 | 3 | 5 | 8 | 10 | 13 | 15 | 17 | 20 | 22 |
 
 ## Not yet mapped
 

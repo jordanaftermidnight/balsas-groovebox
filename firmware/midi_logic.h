@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MIDI parsing and what each message does. No hardware access. Include after audio_logic.h (the setting numbers).
+// MIDI parsing and what each message does. No hardware access.
 #ifndef MIDI_LOGIC_H
 #define MIDI_LOGIC_H
 #include <stdint.h>
-
-#define P_MODE P_COUNT                           // the filter mode: a setting without a knob bar
+#include "params.h"
 
 typedef struct { uint8_t status, d1, d2; } midi_msg_t;
 typedef struct { uint8_t status, d1, have; } midi_parser_t;
@@ -69,16 +68,16 @@ static int midi_part(uint8_t channel0) {
 // CC 74 is not used: it is the MPE "slide".
 static int midi_cc_param(uint8_t cc) {
     switch (cc) {
-    case 70: return P_CUTOFF;
-    case 71: return P_RESONANCE;
-    case 72: return P_RELEASE;
-    case 73: return P_ATTACK;
-    case 75: return P_TIMBRE;
-    case 76: return P_COLOR;
-    case 77: return P_FENV;
-    case 78: return P_MODE;
+    case 70: return SP_CUTOFF;
+    case 71: return SP_RESONANCE;
+    case 72: return SP_RELEASE;
+    case 73: return SP_ATTACK;
+    case 75: return SP_TIMBRE;
+    case 76: return SP_COLOR;
+    case 77: return SP_FENV;
+    case 78: return SP_MODE;
     }
-    return P_NONE;
+    return SP_NONE;
 }
 
 static int midi_mode_of(int value) { return value < 43 ? 0 : value < 86 ? 1 : 2; }
@@ -110,7 +109,7 @@ static int midi_action(const midi_msg_t *m, midi_action_t *out) {
         out->a = m->d2 >= 64;
     } else if (type == 0xB0 && (m->d1 == 120 || m->d1 == 123)) {
         out->kind = ACT_ALL_OFF;
-    } else if (type == 0xB0 && midi_cc_param(m->d1) != P_NONE) {
+    } else if (type == 0xB0 && midi_cc_param(m->d1) != SP_NONE) {
         out->kind = ACT_PARAM;
         out->a = midi_cc_param(m->d1);
     } else {

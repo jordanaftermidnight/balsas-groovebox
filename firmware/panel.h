@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the buttons, knobs and keys mean: pages, knob routing, the EDIT keys, the octave buttons and which note each
+// held key started. Include after audio_logic.h. No hardware access.
+#ifndef PANEL_H
+#define PANEL_H
+#include <stdint.h>
+#include "sounds.h"
+
+enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_PITCH, PG_SAVE };
+// button bits and encoder numbers: docs/panel.md
+enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
+       BT_HOME = 8, BT_SAVE = 9 };
+enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
+
+typedef struct { uint8_t page; int8_t place; } panel_t;          // place: where SAVE will put the sound
+enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_SAVE };
+
+static void panel_home(panel_t *p) { p->page = PG_HOME; }
+
+// a button was pressed. PA_OPEN_SAVE: set place; PA_SAVE: write the sound there.
+static int panel_press(panel_t *p, int button, int drums) {
+    int page;
+    if (drums)
+        return PA_NONE;
+    switch (button) {
+    case BT_ENV:
+        p->page = p->page == PG_ENV_AMP || p->page == PG_ENV_FILTER ? PG_HOME : PG_ENV_AMP;
+        return PA_DRAW;
+    case BT_LFO:
+    case BT_FX:
+        page = button == BT_LFO ? PG_LFO : PG_FX;
+        p->page = (uint8_t)(p->page == page ? PG_HOME : page);
+        return PA_DRAW;
+    case BT_SAVE:
+        if (p->page == PG_SAVE) {
+            p->page = PG_HOME;
+            return PA_SAVE;
+        }
+        p->page = PG_SAVE;
+        return PA_OPEN_SAVE;
+    }
+    return PA_NONE;
+}
+
+static void panel_pitch(panel_t *p, int drums) {          // EDIT + PIT
+    if (!drums)
+        p->page = p->page == PG_PITCH ? PG_HOME : PG_PITCH;
+}
+static void panel_turn_page(panel_t *p, int dir) {
+    if (p->page == PG_ENV_AMP && dir > 0)
+        p->page = PG_ENV_FILTER;
+    else if (p->page == PG_ENV_FILTER && dir < 0)
+        p->page = PG_ENV_AMP;
+}
+static void panel_turn_place(panel_t *p, int by) {
+    int v = p->place + by;
+    p->place = (int8_t)(v < 0 ? 0 : v >= SOUND_USER ? SOUND_USER - 1 : v);
+}
+// the own place SAVE offers: the one the sound came from, else the first empty one
+static int save_place(const browse_t *b, const soundbank_t *bank) {
+    int i;
+    if (b->at > SOUND_FACTORY)
+        return b->at - SOUND_FACTORY - 1;
+    for (i = 0; i < SOUND_USER; i++)
+        if (!bank->user[i].used)
+            return i;
+    return 0;
+}
+
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE };
+typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM
+
+static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
+    static const int8_t knobs[PG_SAVE + 1][4] = {
+        {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR},
+        {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE},
+        {SP_FENV, SP_FDECAY, SP_NONE, SP_NONE},
+        {SP_LFO_WAVE, SP_LFO_SPEED, SP_LFO_DEPTH, SP_LFO_TARGET},
+        {SP_MODE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND},
+        {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
+    };
+    route_t r = {R_NONE, 0};
+    int k = encoder - EN_K1;
+    if (encoder < 0 || encoder > EN_PRESETS)
+        return r;
+    if (drums) {
+        if (encoder == EN_PRESETS)
+            r.kind = R_KIT;
+        else if (k >= 0 && k < 4) {
+            r.kind = R_DRUM;
+            r.id = (int8_t)drum_route((uint32_t)encoder, sel);
+        }
+        return r;
+    }
+    if (encoder == EN_PRESETS) {
+        r.kind = p->page == PG_SAVE ? R_PLACE : R_SOUND;
+    } else if (k >= 0 && k < 4) {
+        if (knobs[p->page][k] != SP_NONE) {
+            r.kind = R_PARAM;
+            r.id = knobs[p->page][k];
+        }
+    } else if (encoder == EN_SELECT) {
+        if (p->page == PG_HOME) {
+            r.kind = R_PARAM;
+            r.id = SP_FENV;
+        } else if (p->page == PG_ENV_AMP || p->page == PG_ENV_FILTER) {
+            r.kind = R_PAGE;
+        }
+    } else if (p->page == PG_HOME) {
+        r.kind = R_SHAPE;
+    }
+    return r;
+}
+
+// With EDIT held the black keys are functions, as labelled on the unit: OP1 (key 1) .. POLY (key 22).
+// OP5 (10), OP6 (13) and GLO (17) have none yet.
+enum { EK_NONE, EK_DRUMS, EK_PART2, EK_PART3, EK_PART4, EK_PITCH, EK_MONO, EK_POLY };
+static int edit_key(int key) {
+    switch (key) {
+    case 1: return EK_DRUMS;
+    case 3: return EK_PART2;
+    case 5: return EK_PART3;
+    case 8: return EK_PART4;
+    case 15: return EK_PITCH;
+    case 20: return EK_MONO;
+    case 22: return EK_POLY;
+    }
+    return EK_NONE;
+}
+
+// OCT- and OCT+: the octave moves when the buttons are let go; both together put it back to 0 (and held 5 s enter
+// update mode, main.c, so nothing may move while they are down).
+typedef struct { uint8_t was; uint8_t both; int8_t octave; } oct_t;
+static int oct_step(oct_t *o, int down_held, int up_held) {
+    int held = (down_held ? 1 : 0) | (up_held ? 2 : 0), to = o->octave;
+    if (held) {
+        o->was |= (uint8_t)held;
+        o->both |= held == 3;
+        return 0;
+    }
+    if (!o->was)
+        return 0;
+    if (o->both)
+        to = 0;
+    else if (o->was == 1 && to > -3)
+        to--;
+    else if (o->was == 2 && to < 3)
+        to++;
+    o->was = o->both = 0;
+    if (to == o->octave)
+        return 0;
+    o->octave = (int8_t)to;
+    return 1;
+}
+
+// A held key releases the note it started, whatever the octave is by then.
+typedef struct { int8_t note[27]; } keynotes_t;
+static void keynotes_reset(keynotes_t *k) {
+    int i;
+    for (i = 0; i < 27; i++)
+        k->note[i] = -1;
+}
+static int key_on(keynotes_t *k, int key, int octave) {
+    int n = KEY_BASE_NOTE + key + 12 * octave;
+    k->note[key] = (int8_t)n;
+    return n;
+}
+static int key_off(keynotes_t *k, int key) {
+    int n;
+    if (key < 0 || key >= 27)
+        return -1;
+    n = k->note[key];
+    k->note[key] = -1;
+    return n;
+}
+
+#endif
