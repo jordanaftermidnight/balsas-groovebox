@@ -61,6 +61,7 @@ static void status(void)
         putd("changed=", browse[selected].changed);
     }
     putd("ringing=", (uint32_t)gb_fx_ringing());
+    putd("muted_ms=", muted_ms);
     putd("bpm=", (uint32_t)(tempo_bpm(&tempo) + 0.5f));
     putd("ext=", (uint32_t)tempo_external(&tempo, audio_us));
     putd("cores=", fm1_cpu1_on ? 2u : 1u);

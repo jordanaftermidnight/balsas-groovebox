@@ -60,8 +60,6 @@ static void kit_name(char out[12])
     out[i] = 0;
 }
 
-static uint8_t save_stuck;                          // the autosave has waited long for the effects
-
 static void view_build(view_t *v)
 {
     if (panel.page == PG_SAVE) {
@@ -84,7 +82,7 @@ static void view_build(view_t *v)
         view_save(v, (int)part_place_of(selected), panel.set, panel.place, held);
     } else if (panel.page == PG_GLO) {
         view_glo(v, (int)part_place_of(selected), &scaling, (int)(tempo_bpm(&tempo) + 0.5f),
-                 tempo_external(&tempo, audio_us));
+                 tempo_external(&tempo, audio_us), save_wait);
     } else if (panel_fx_page(panel.page)) {
         uint8_t value[SP_COUNT] = {0};
         if (selected != MIDI_DRUMS)
@@ -117,8 +115,8 @@ static void view_build(view_t *v)
     }
     if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
-    else if (bank_dirty || (pending.slot && !view_shown) || save_stuck)
-        view_text(v, 7, 0, "SAVING WHEN QUIET   ");
+    else if (bank_dirty || (pending.slot && !view_shown))
+        view_text(v, 7, 0, save_wait ? "SAVING WHEN QUIET   " : "SAVING AFTER NOTES  ");
     else if (panel.page != PG_REVERB && cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up))
         view_text(v, 7, 0, cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up));
 }
@@ -231,7 +229,7 @@ static int home_poll(uint32_t now)
     }
     {
         state_t s;
-        int o = pending_take(&pending, sound_busy(), &s);
+        int o = pending_take(&pending, save_held(gb_active(), gb_fx_ringing(), save_wait), &s);
         if (o) {
             if (state_write(o, &s)) {
                 slot_flash(o, RED, ms);
@@ -362,7 +360,11 @@ static int knob_turned(int encoder, int steps, int sel)
         state_changed = 1;
         break;
     case R_GLOBAL:
-        if (r.id == GL_BPM) {
+        if (r.id == GL_WAIT) {
+            if (save_wait == (dir > 0))
+                return 0;
+            save_wait = dir > 0;
+        } else if (r.id == GL_BPM) {
             uint32_t f = irq_save();
             int before = tempo.manual;
             tempo_knob(&tempo, steps, audio_us);
@@ -514,13 +516,6 @@ static void controls_poll(uint32_t now)
             was = is;
             if (panel.page == PG_GLO || panel.page == PG_DELAY)
                 changed = 1;
-        }
-    }
-    {
-        int stuck = autosave_stuck(&autos, gb_fx_ringing(), now);
-        if (stuck != save_stuck) {
-            save_stuck = (uint8_t)stuck;
-            changed = 1;
         }
     }
     if (changed || screen_dirty) {                   // screen_dirty: MIDI changed the sound on show

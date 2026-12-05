@@ -222,7 +222,7 @@ static void shape_names_the_knobs(void) {
 static void glo_view_shows_key_scale_mode(void) {
     view_t v;
     const scaling_t s = {10, 11, SCALE_FOLD};
-    view_glo(&v, 2, &s, 120, 0);
+    view_glo(&v, 2, &s, 120, 0, 0);
     assert(has(&v, "KEY") && has(&v, "A#") && has(&v, "SCALE") && has(&v, "MIXOLYDIAN") && has(&v, "MODE") && has(&v, "FOLD"));
     for (int sc = 0; sc < SCALE_COUNT; sc++) for (const char *c = scale_name(sc); *c; c++) assert(font_has(*c));
     for (int k = 0; k < 12; k++) for (const char *c = key_name(k); *c; c++) assert(font_has(*c));
@@ -262,10 +262,10 @@ static void effect_pages(void) {
 static void glo_shows_the_tempo(void) {
     scaling_t s = {0, 0, 0};
     view_t v;
-    view_glo(&v, 2, &s, 133, 0);
-    assert(has(&v, "BPM     133") && !has(&v, "EXT"));
-    view_glo(&v, 2, &s, 98, 1);
-    assert(has(&v, "BPM     98") && has(&v, "EXT"));
+    view_glo(&v, 2, &s, 133, 0, 0);
+    assert(has(&v, "BPM     133") && !has(&v, "EXT") && has(&v, "SAVE WAITS NOTES"));
+    view_glo(&v, 2, &s, 98, 1, 1);
+    assert(has(&v, "BPM     98") && has(&v, "EXT") && has(&v, "SAVE WAITS ECHOES"));
 }
 int main(void) {
     effect_pages();

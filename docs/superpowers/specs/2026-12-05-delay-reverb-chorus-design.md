@@ -28,7 +28,7 @@ effects, MIDI delay (with the other MIDI effects), richer algorithms, clock outp
 
 - Dropped notes or late audio blocks in normal playing.
 - A runaway that gets louder than the instrument gets today (half of full scale).
-- A save that cuts the echoes off.
+- A save that clicks, or that is held for good by a delay feeding itself.
 - Weakening update over USB, update mode by OCT- + OCT+, or the boot guard.
 
 ## Approaches
@@ -94,9 +94,12 @@ from delay 0; chorus speed slow, depth middle; return levels full. [call]
   Changing a sound never changes them. [you for the effect settings; call for the rest]
 - Built-in sounds start with their sends at 0. [call]
 - Loading a set changes the effect settings at once; echoes already sounding carry on into them. [call]
-- A flash write mutes the audio, so **saves and the autosave wait until the effects have died away**, as they wait for
-  notes today, and the screen shows a save waiting. While the delay feeds itself, a save waits until the feedback is
-  turned down. [call]
+- A flash write mutes the audio. Changed 2026-12-06 after trying it on the unit [you]:
+  - A **SAVE press** waits for notes. It waits for the echoes to die only if **SAVE WAITS** on GLO (SELECT) is set to
+    ECHOES; the default is NOTES. Writing under echoes pauses them briefly, with a fade out and in. [call: the fade]
+  - The **autosave** waits for the echoes, but after 15 s with no notes and no changes it writes anyway. [you]
+  - The setting belongs to the instrument: loading a set does not change it. [call]
+  - The kit upload still waits for notes and echoes. [call]
 
 ## Limits and faults
 
@@ -120,7 +123,7 @@ start, so the build sees their size.
 3. Feedback at maximum builds up, stays within the level limit, and dies away when turned down.
 4. Today's sounds and sets load unchanged and dry; sends and effect settings survive power off.
 5. The busy jam with all effects: no late blocks on two cores; on one core, measured and handled.
-6. No save or autosave cuts a tail.
+6. Saving follows SAVE WAITS; nothing clicks; the autosave is never held for good.
 7. Update over USB, update mode by keys and the crash tests still work.
 
 ## Left to the builder

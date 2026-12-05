@@ -153,7 +153,7 @@ static void glo_opens_and_routes_key_scale_mode(void) {
         panel_t p = home();
         assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_GLO);
         for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, drums, 0), R_GLOBAL, k));
-        assert(panel_route(&p, 0, drums, 0).kind == R_NONE);
+        assert(is(panel_route(&p, 0, drums, 0), R_GLOBAL, GL_WAIT) && panel_route(&p, 1, drums, 0).kind == R_NONE);
         assert(panel_route(&p, 6, drums, 0).kind == (drums ? R_KIT : R_SOUND));
         assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_HOME);
     }

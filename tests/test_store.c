@@ -143,14 +143,14 @@ static void clamp_fixes_out_of_range(void) {
     }
 }
 static void autosave_waits_for_quiet(void) {
-    autosave_t a = {0, 0};
-    assert(!autosave_due(&a, 0, 0, 100000));      // nothing changed
-    assert(!autosave_due(&a, 1, 0, 1000));
-    assert(!autosave_due(&a, 0, 0, 3999));
-    assert(!autosave_due(&a, 1, 0, 3999));        // another change: wait again
-    assert(!autosave_due(&a, 0, 2, 9000));        // notes sounding
-    assert(autosave_due(&a, 0, 0, 9001));
-    assert(!autosave_due(&a, 0, 0, 20000));       // once
+    autosave_t a = {0, 0, 0};
+    assert(!autosave_due(&a, 0, 0, 0, 100000));      // nothing changed
+    assert(!autosave_due(&a, 1, 0, 0, 1000));
+    assert(!autosave_due(&a, 0, 0, 0, 3999));
+    assert(!autosave_due(&a, 1, 0, 0, 3999));        // another change: wait again
+    assert(!autosave_due(&a, 0, 2, 0, 9000));        // notes sounding
+    assert(autosave_due(&a, 0, 0, 0, 9001));
+    assert(!autosave_due(&a, 0, 0, 0, 20000));       // once
 }
 // A save waits for silence: it must hold the sound as it was when asked, whatever happens meanwhile.
 static void a_waiting_save_keeps_the_sound_it_was_asked_to_save(void) {
@@ -526,21 +526,49 @@ static void effects_are_clamped(void) {
     assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && out.user[1].send[2] == 127);
 }
 
-// an autosave that the effects have held up for a while is worth saying so
-static void a_held_autosave_is_noticed(void) {
-    autosave_t a = {0, 0};
-    assert(!autosave_stuck(&a, 1, 100000));                     /* nothing to save */
-    assert(!autosave_due(&a, 1, 1, 100000));
-    assert(!autosave_stuck(&a, 1, 100000 + 4999));
-    assert(autosave_stuck(&a, 1, 100000 + 5001));
-    assert(!autosave_stuck(&a, 0, 100000 + 60000));             /* no tail: notes hold it up as they always have */
-    assert(!autosave_due(&a, 1, 1, 130000));                    /* another change: the wait is counted from it */
-    assert(!autosave_stuck(&a, 1, 131000));
-    assert(autosave_due(&a, 0, 0, 140000) && !autosave_stuck(&a, 1, 150000));
+// echoes hold the autosave back, but only for 15 s without notes: a delay that feeds itself must not hold it for good
+static void autosave_gives_the_echoes_fifteen_seconds(void) {
+    autosave_t a = {0, 0, 0};
+    assert(!autosave_due(&a, 1, 0, 1, 100000));
+    assert(!autosave_due(&a, 0, 0, 1, 114999));
+    assert(autosave_due(&a, 0, 0, 1, 115000));                      // still echoing: written anyway
+    assert(!autosave_due(&a, 1, 0, 1, 200000));
+    assert(autosave_due(&a, 0, 0, 0, 204000));                      // they died: written as usual
+    assert(!autosave_due(&a, 1, 0, 1, 300000));
+    assert(!autosave_due(&a, 0, 1, 1, 310000));                     // a note: the 15 s start again
+    assert(!autosave_due(&a, 0, 0, 1, 324999));
+    assert(autosave_due(&a, 0, 0, 1, 325000));
+    assert(!autosave_due(&a, 1, 3, 1, 400000));                     // notes held for a minute: never meanwhile
+    assert(!autosave_due(&a, 0, 3, 1, 460000));
+}
+// a SAVE press waits for notes always, for echoes only if asked to
+static void a_save_waits_as_set(void) {
+    assert(!save_held(0, 0, 0) && !save_held(0, 0, 1));
+    assert(save_held(2, 0, 0) && save_held(2, 1, 1));
+    assert(!save_held(0, 1, 0) && save_held(0, 1, 1));
+}
+static void the_wait_setting_is_stored_and_stays_over_a_set_load(void) {
+    state_t a = sample(2), out, d;
+    state_defaults(&d);
+    assert(d.save_wait == 0);
+    blank();
+    a.save_wait = 1;
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.save_wait == 1);
+    assert(store_write_record(&io, STORE_BASE + 4 * 2 * 4096, 0, 7, 7, (const uint8_t *)&a, offsetof(state_t, save_wait)) == 0);
+    assert(store_load(&io, 4, &out) && out.save_wait == 0 && out.bpm == a.bpm);     // saved before the setting
+    a.save_wait = 9;
+    state_clamp(&a);
+    assert(a.save_wait == 1);
+    state_t now = sample(1), slot = sample(2);
+    now.save_wait = 1;
+    state_from_slot(&slot, &now);
+    assert(slot.save_wait == 1);                                    // the instrument's habit, not the set's
 }
 
 int main(void) {
-    a_held_autosave_is_noticed();
+    autosave_gives_the_echoes_fifteen_seconds();
+    a_save_waits_as_set();
+    the_wait_setting_is_stored_and_stays_over_a_set_load();
     version_7_layout();
     version_7_defaults();
     version_6_record_loads_dry();

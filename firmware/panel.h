@@ -12,7 +12,7 @@ enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9 };
-enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM };                              // the GLO page's knobs
+enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM, GL_WAIT };            // GL_WAIT: on SELECT                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 typedef struct { uint8_t page; int8_t place; uint8_t set; } panel_t;   // SAVE: set = the whole instrument; place: where
@@ -136,6 +136,9 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         if (k >= 0 && k <= GL_BPM) {
             r.kind = R_GLOBAL;
             r.id = (int8_t)k;
+        } else if (encoder == EN_SELECT) {
+            r.kind = R_GLOBAL;
+            r.id = GL_WAIT;
         }
         return r;
     }

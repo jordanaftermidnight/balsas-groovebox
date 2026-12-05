@@ -87,15 +87,32 @@ static void audio_resume(void)                       // an update that came back
 
 // For a flash write while nothing sounds: the DMA keeps running on a silent buffer and the interrupt writes
 // nothing, so nothing has to be restarted afterwards.
+static float gain_held;                              // the volume, while faded out for a write under echoes
+static uint32_t muted_at, muted_ms;                  // for the console: how long the last write silenced
 static void audio_mute(void)
 {
-    uint32_t i, f = irq_save();
+    uint32_t i, f;
+    if (gb_fx_ringing()) {                           // echoes sounding: fade, or the cut is heard as a click
+        gain_held = audio_gain;
+        audio_gain = 0.f;
+        fm1_delay_ms(25);
+    }
+    muted_at = fm1_ticks();
+    f = irq_save();
     audio_on = 0;
     for (i = 0; i < 2u * HALF_WORDS; i++)
         abuf[i] = 0;
     irq_restore(f);
 }
-static void audio_unmute(void) { audio_on = 1; }
+static void audio_unmute(void)
+{
+    muted_ms = (fm1_ticks() - muted_at) / (1000u * FM1_TICKS_PER_US);
+    audio_on = 1;
+    if (gain_held > 0.f) {                           // the echoes carry on where they stopped, fading back in
+        audio_gain = gain_held;
+        gain_held = 0.f;
+    }
+}
 
 // the engine is also touched by the audio interrupt: hold it off while changing notes and sounds
 static void part_on(int part, int note, int velocity)

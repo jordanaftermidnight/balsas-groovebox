@@ -177,8 +177,8 @@ static void view_save(view_t *v, int list_place, int set, int place, const char 
     view_text(v, 7, 0, "HOME: CANCEL");
 }
 
-// GLO: key, scale and tempo, for the whole instrument. external: the tempo comes from MIDI clock
-static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int external) {
+// GLO: key, scale, tempo and what a save waits for, for the whole instrument. external: the tempo comes from MIDI clock
+static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int external, int wait_echoes) {
     view_clear(v);
     view_parts(v, list_place);
     view_text(v, 2, view_text(v, 2, 0, "KEY     "), key_name(s->key));
@@ -194,6 +194,7 @@ static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int
         if (external)
             view_text(v, 5, 14, "EXT");
     }
+    view_text(v, 6, view_text(v, 6, 0, "SAVE WAITS "), wait_echoes ? "ECHOES" : "NOTES");
     view_text(v, 7, 0, "GLOBAL");
 }
 

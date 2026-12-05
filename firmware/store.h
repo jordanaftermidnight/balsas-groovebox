@@ -43,6 +43,7 @@ typedef struct {
     uint8_t key, scale, mode;                     // scaling_t (scale.h); all zero: chromatic
     uint8_t send[5][SENDS], edit_send[5][SENDS];  // each synth part's sends, and its EDITED sound's
     uint8_t fx[FX_COUNT], bpm;                    // the shared effects and the knob's tempo
+    uint8_t save_wait;                            // a SAVE press waits for: 0 notes, 1 the effects' echoes too
 } state_t;
 
 typedef struct {
@@ -51,7 +52,7 @@ typedef struct {
     int (*prog)(uint32_t off, const void *src, uint32_t n);
 } flash_io_t;
 
-typedef struct { uint32_t pending, since; } autosave_t;
+typedef struct { uint32_t pending, since, busy; } autosave_t;     // busy: when notes last sounded
 
 // no C library on the device
 static inline void st_copy(void *d, const void *s, uint32_t n) {
@@ -115,6 +116,7 @@ static void state_clamp(state_t *s) {
         if (s->fx[i] > FX_MAX[i])
             s->fx[i] = FX_MAX[i];
     s->bpm = (uint8_t)(s->bpm < BPM_MIN ? BPM_MIN : s->bpm > BPM_MAX ? BPM_MAX : s->bpm);
+    s->save_wait = s->save_wait != 0;
     if (s->selected > STORE_DRUMS)                // 0..4 the synth parts, 5 the drums
         s->selected = 2;
     for (p = 0; p < 2; p++) {
@@ -342,6 +344,7 @@ static void state_get_part(const state_t *s, int p, uint8_t v[SP_COUNT], browse_
 static void state_from_slot(state_t *loaded, const state_t *current) {
     int p;
     st_copy(loaded->edit_send, current->edit_send, sizeof loaded->edit_send);
+    loaded->save_wait = current->save_wait;     // how the instrument saves, not part of a set
     for (p = 0; p < 3; p++) {
         loaded->changed[p] = 0;
         loaded->has_edit[p] = current->has_edit[p];
@@ -423,22 +426,26 @@ static int slots_visible(int home_down, int waiting_slot, int flashing_slot) {
     return home_down || waiting_slot || flashing_slot;
 }
 
-// Call often. changed: something to keep has just changed. 1 = write now: quiet for AUTOSAVE_MS and nothing sounding.
-static int autosave_due(autosave_t *a, int changed, int voices, uint32_t now_ms) {
+// A SAVE press (a set or a sound) waits for notes; for the effects' echoes only if set to.
+static int save_held(int voices, int ringing, int wait_echoes) { return voices || (wait_echoes && ringing); }
+
+// Call often. changed: something to keep has just changed. 1 = write now: no change for AUTOSAVE_MS and no note
+// sounding. Echoes (ringing) hold it back too, but after AUTOSAVE_ECHO_MS without notes or changes it is written
+// anyway: a delay feeding itself must not hold it for good.
+#define AUTOSAVE_ECHO_MS 15000u
+static int autosave_due(autosave_t *a, int changed, int voices, int ringing, uint32_t now_ms) {
     if (changed) {
         a->pending = 1;
         a->since = now_ms;
     }
+    if (voices)
+        a->busy = now_ms;
     if (!a->pending || voices || now_ms - a->since < AUTOSAVE_MS)
+        return 0;
+    if (ringing && (now_ms - a->since < AUTOSAVE_ECHO_MS || now_ms - a->busy < AUTOSAVE_ECHO_MS))
         return 0;
     a->pending = 0;
     return 1;
-}
-
-// An autosave the effect tails (ringing) have held up for a while: the screen should say it is waiting.
-#define AUTOSAVE_STUCK_MS 5000u
-static int autosave_stuck(const autosave_t *a, int ringing, uint32_t now_ms) {
-    return a->pending && ringing && now_ms - a->since > AUTOSAVE_STUCK_MS;
 }
 
 #endif
