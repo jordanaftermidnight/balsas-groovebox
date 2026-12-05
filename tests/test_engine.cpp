@@ -5,6 +5,8 @@
 #include <initializer_list>
 #include "svf.h"
 #include "env.h"
+#include "lfo.h"
+#include <string.h>
 #include "gb.h"
 #include "parts.h"
 #include "shim/floor.h"
@@ -260,6 +262,105 @@ static void note_on_and_off_in_one_block_is_heard() {
     assert(peak > 0.02f);
     render(buf, 44100); assert(gb_active() == 0);
 }
+
+// ---- LFO, pitch settings, voice mode ----
+static float other[44100];
+static int ups(const float *b, int n) { int u = 0; for (int i = 1; i < n; i++) u += b[i - 1] < 0.f && b[i] >= 0.f; return u; }
+static gb_patch_t open_patch() { gb_patch_t p; fresh(&p); p.cutoff = 127; p.resonance = 0; p.fenv_amount = 0; p.sustain = 127; gb_set_patch(&p); return p; }
+static void take(const gb_patch_t &p, float *into) {      // one second of a held A3 from a fresh engine
+    gb_init(); gb_set_patch(&p); on(0, 57); render(into, 44100);
+}
+static void depth_zero_renders_as_before() {
+    gb_patch_t p; fresh(&p); take(p, buf);
+    p.lfo_wave = 2; p.lfo_speed = 127; p.lfo_target = 0; p.lfo_depth = 0; take(p, other);
+    assert(!memcmp(buf, other, sizeof buf));
+}
+static void lfo_waves_stay_in_range_and_run_at_speed() {
+    const float steps = SR / GB_BLOCK;
+    for (int wave = 0; wave < 4; wave++) {
+        gb::Lfo l = gb::Lfo();
+        int up = 0, changes = 0; float last = 0.f;
+        for (int i = 0; i < (int)(10.f * steps); i++) {
+            const float v = l.step(wave, 2.f, steps);
+            assert(v >= -1.f && v <= 1.f);
+            if (i) { up += last <= 0.f && v > 0.f; changes += v != last; }
+            last = v;
+        }
+        if (wave < 3) assert(up >= 19 && up <= 21);
+        else assert(changes >= 19 && changes <= 21);
+    }
+}
+static void lfo_pitch_moves_frequency() {
+    gb_patch_t p = open_patch(); take(p, buf);
+    p.lfo_wave = 2; p.lfo_speed = 0; p.lfo_target = 0; p.lfo_depth = 127; take(p, other);   // square: +12 for 10 s
+    const int flat = ups(buf, 44100), up = ups(other, 44100);
+    assert(up > flat * 195 / 100 && up < flat * 205 / 100);
+}
+static void lfo_volume_reaches_silence() {
+    gb_patch_t p = open_patch(); p.lfo_wave = 2; p.lfo_speed = 64; p.lfo_target = 3; p.lfo_depth = 127; take(p, buf);
+    float lo = 1.f, hi = 0.f;
+    for (int w = 4410; w + 882 <= 44100; w += 882) {
+        float peak = 0.f;
+        for (int i = 0; i < 882; i++) peak = std::fabs(buf[w + i]) > peak ? std::fabs(buf[w + i]) : peak;
+        lo = peak < lo ? peak : lo; hi = peak > hi ? peak : hi;
+    }
+    assert(lo < 0.001f && hi > 0.05f);
+}
+static void lfo_cutoff_and_timbre_change_the_sound() {
+    for (int target = 1; target <= 2; target++) {
+        gb_patch_t p; fresh(&p); p.cutoff = 60; p.fenv_amount = 0; take(p, buf);
+        p.lfo_speed = 90; p.lfo_target = target; p.lfo_depth = 127; take(p, other);
+        assert(memcmp(buf, other, sizeof buf));
+    }
+}
+static void octave_and_tune_transpose() {
+    gb_patch_t p = open_patch(); take(p, buf); const int flat = ups(buf, 44100);
+    p.octave = 4; take(p, other);
+    assert(ups(other, 44100) > flat * 196 / 100 && ups(other, 44100) < flat * 204 / 100);
+    p.octave = 3; p.tune = 0; take(p, other);
+    assert(ups(other, 44100) > flat * 49 / 100 && ups(other, 44100) < flat * 51 / 100);
+}
+static void glide_slows_legato() {
+    for (int glide : {127, 0}) {
+        gb_patch_t p = open_patch(); p.glide = glide; gb_set_patch(&p);
+        gb_part_note_on(0, 57, 100); run(0.2f); gb_part_note_on(0, 69, 100); run(0.1f);
+        const float left = 69.f - gb_test_pitch(0);
+        if (glide) assert(left > 6.f); else assert(std::fabs(left) < 0.1f);
+    }
+}
+static void poly_part_in_mono_plays_one_voice() {
+    gb_patch_t p = open_patch(); p.mono = 1; gb_set_patch(&p);
+    gb_part_note_on(2, 60, 100); run(0.05f); gb_part_note_on(2, 67, 100); run(0.05f);
+    assert(gb_active() == 1 && gb_voice_note(2) == 67);
+    gb_part_note_off(2, 67); run(0.05f); assert(gb_voice_note(2) == 60);
+    gb_panic();                                             // the mode survives a panic
+    gb_part_note_on(2, 60, 100); gb_part_note_on(2, 67, 100); run(0.05f); assert(gb_active() == 1);
+}
+static void switching_voice_mode_releases_held_notes() {
+    for (int to : {1, 0}) {
+        gb_patch_t p = open_patch(); p.mono = !to; gb_set_patch(&p);
+        for (int n : {60, 64, 67}) gb_part_note_on(2, n, 100);
+        run(0.05f);
+        p.mono = to; gb_part_patch(2, &p); run(5.f);
+        assert(gb_active() == 0);
+    }
+}
+static void extremes_with_lfo_stay_bounded() {
+    for (int top = 0; top < 2; top++)
+        for (int target = 0; target < 4; target++)
+            for (int wave = 0; wave < 4; wave++) {
+                gb_patch_t p;
+                gb_init();
+                int *f = &p.timbre;
+                for (int i = 0; i < (int)(sizeof p / sizeof(int)); i++) f[i] = top ? 1000 : -1000;
+                p.lfo_target = target; p.lfo_wave = wave;
+                if (!top) { p.attack = 0; p.sustain = 127; p.cutoff = 127; p.lfo_depth = 127; p.lfo_speed = 127; }
+                gb_set_patch(&p);
+                for (int v = 0; v < GB_VOICES; v++) on(v, top ? 127 : 0);
+                render(buf, 8820);
+                for (int i = 0; i < 8820; i++) assert(buf[i] - buf[i] == 0.f && std::fabs(buf[i]) <= 1.f);
+            }
+}
 int main() {
     note_on_and_off_in_one_block_is_heard();
     kill_silences_at_once_whatever_the_release();
@@ -290,6 +391,16 @@ int main() {
     panic_is_silent_at_once();
     bend_changes_pitch();
     velocity_changes_level();
+    depth_zero_renders_as_before();
+    lfo_waves_stay_in_range_and_run_at_speed();
+    lfo_pitch_moves_frequency();
+    lfo_volume_reaches_silence();
+    lfo_cutoff_and_timbre_change_the_sound();
+    octave_and_tune_transpose();
+    glide_slows_legato();
+    poly_part_in_mono_plays_one_voice();
+    switching_voice_mode_releases_held_notes();
+    extremes_with_lfo_stay_bounded();
     std::puts("engine: ok");
     return 0;
 }

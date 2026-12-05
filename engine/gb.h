@@ -10,9 +10,16 @@ extern "C" {
 #define GB_VOICES 12
 #define GB_BLOCK 32
 
-// all 0..127, mode 0..2 (low, band, high pass)
+// the first eleven 0..127 (mode 0..2: low, band, high pass)
 typedef struct {
     int timbre, color, cutoff, resonance, mode, attack, decay, sustain, release, fenv_amount, fenv_decay;
+    int lfo_wave;                             // 0 triangle, 1 saw, 2 square, 3 sample and hold
+    int lfo_speed, lfo_depth;                 // 0..127
+    int lfo_target;                           // 0 pitch, 1 cutoff, 2 timbre, 3 volume
+    int octave, tune;                         // 0..6 and 0..24; 3 and 12 are unshifted
+    int glide;                                // 0..127: 15 ms .. 1.5 s
+    int bend;                                 // the bend range in semitones, 1..24 (used where MIDI is read)
+    int mono;                                 // part 2 (poly) played as one voice
 } gb_patch_t;
 
 void gb_init(void);                          // 44100 Hz; everything silent, default patches, parts reset
@@ -33,6 +40,7 @@ int gb_voice_active(int voice);
 int gb_voice_note(int voice);                // the sounding (or about to start) note, -1 if silent
 #ifdef GB_TEST
 void gb_test_poison(int voice);              // put a NaN in the voice's filter
+float gb_test_pitch(int voice);              // the note it is at, mid-glide
 #endif
 
 #ifdef __cplusplus

@@ -22,10 +22,14 @@ struct Slot {
     bool key, pedal;                         // key still down; released but the pedal holds it
 };
 
-Mono mono[2];
+Mono mono[3];                                // 0, 1, and part 2 while it plays as one voice
+
 Slot slot[kPoly];
 bool polyPedal;
 uint32_t clock_;
+bool polyMono;                               // a setting: a reset or panic keeps it
+
+bool isMono(int part) { return part < 2 || polyMono; }   // a mono part's voice is its own number
 
 void monoRemove(Mono &m, int note) {
     int w = 0;
@@ -121,7 +125,7 @@ extern "C" void gb_part_note_on(int part, int note, int velocity) {
         gb_part_note_off(part, note);
         return;
     }
-    if (part < 2)
+    if (isMono(part))
         monoOn(part, note, velocity);
     else
         polyOn(note, velocity);
@@ -129,7 +133,7 @@ extern "C" void gb_part_note_on(int part, int note, int velocity) {
 
 extern "C" void gb_part_note_off(int part, int note) {
     if (part < 0 || part >= GB_PARTS) return;
-    if (part < 2)
+    if (isMono(part))
         monoOff(part, note);
     else
         polyOff(note);
@@ -137,7 +141,7 @@ extern "C" void gb_part_note_off(int part, int note) {
 
 extern "C" void gb_part_sustain(int part, int down) {
     if (part < 0 || part >= GB_PARTS) return;
-    if (part < 2) {
+    if (isMono(part)) {
         Mono &m = mono[part];
         m.pedal = down != 0;
         if (!down && m.held_by_pedal && !m.n) {
@@ -160,7 +164,7 @@ extern "C" void gb_part_bend(int part, float semitones) { gb_bend(part, semitone
 
 extern "C" void gb_part_all_off(int part) {
     if (part < 0 || part >= GB_PARTS) return;
-    if (part < 2) {
+    if (isMono(part)) {
         mono[part] = Mono();
         gb_voice_off(part);
         return;
@@ -177,4 +181,13 @@ extern "C" void gb_panic(void) {
     gb_drum_stop_all();
     gb_parts_reset();
     for (int p = 0; p < GB_PARTS; p++) gb_bend(p, 0.f);
+}
+
+extern "C" void gb_parts_mode(int part, int on) {
+    if (part != 2 || polyMono == (on != 0)) return;
+    gb_part_all_off(part);
+    mono[2] = Mono();
+    for (Slot &s : slot) s = Slot{-1, 0, false, false};
+    polyPedal = false;
+    polyMono = on != 0;
 }

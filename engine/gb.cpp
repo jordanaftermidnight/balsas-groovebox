@@ -7,6 +7,7 @@
 #include "parts.h"
 #include "drums.h"
 #include "env.h"
+#include "lfo.h"
 #include "svf.h"
 #include "vf/shapes.h"
 
@@ -42,12 +43,15 @@ struct Part {
     gb_patch_t patch;
     gb::Adsr amp, fenv;
     float bend;
+    gb::Lfo lfo;
+    float lfoHz, glideCoef;
+    float lfoNow;                            // this block's LFO value
 };
 
 alignas(vf::Shapes) unsigned char store[GB_VOICES][sizeof(vf::Shapes)];
 Voice voices[GB_VOICES];
 Part parts[GB_PARTS];
-float glideCoef, smoothCoef;
+float smoothCoef;
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline float unit(int v) { return static_cast<float>(v) * (1.f / 127.f); }
@@ -113,6 +117,15 @@ extern "C" void gb_default_patch(gb_patch_t *p) {
     p->release = 40;
     p->fenv_amount = 40;
     p->fenv_decay = 60;
+    p->lfo_wave = 0;
+    p->lfo_speed = 64;
+    p->lfo_depth = 0;
+    p->lfo_target = 1;
+    p->octave = 3;
+    p->tune = 12;
+    p->glide = 0;
+    p->bend = 2;
+    p->mono = 0;
 }
 
 extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
@@ -130,6 +143,20 @@ extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
     d.release = clampi(p->release, 0, 127);
     d.fenv_amount = clampi(p->fenv_amount, 0, 127);
     d.fenv_decay = clampi(p->fenv_decay, 0, 127);
+    d.lfo_wave = clampi(p->lfo_wave, 0, 3);
+    d.lfo_speed = clampi(p->lfo_speed, 0, 127);
+    d.lfo_depth = clampi(p->lfo_depth, 0, 127);
+    d.lfo_target = clampi(p->lfo_target, 0, 3);
+    d.octave = clampi(p->octave, 0, 6);
+    d.tune = clampi(p->tune, 0, 24);
+    d.glide = clampi(p->glide, 0, 127);
+    d.bend = clampi(p->bend, 1, 24);
+    d.mono = clampi(p->mono, 0, 1);
+    // 0.05 .. 20 Hz and 15 ms .. 1.5 s, equal ratios per step
+    q.lfoHz = 0.05f * std::exp(static_cast<float>(d.lfo_speed) * (5.99146455f / 127.f));
+    const float tau = 0.015f * std::exp(static_cast<float>(d.glide) * (4.60517019f / 127.f));
+    q.glideCoef = 1.f - std::exp(-(float)GB_BLOCK / (tau * kSr));
+    gb_parts_mode(part, d.mono);
     q.amp.set(seconds(d.attack), seconds(d.decay), unit(d.sustain), seconds(d.release), kSteps);
     q.fenv.set(0.001f, seconds(d.fenv_decay), 0.f, seconds(d.release), kSteps);
     for (Voice &v : voices)
@@ -141,7 +168,6 @@ extern "C" void gb_set_patch(const gb_patch_t *p) {
 }
 
 extern "C" void gb_init(void) {
-    glideCoef = 1.f - std::exp(-(float)GB_BLOCK / (0.015f * kSr));
     smoothCoef = 1.f - std::exp(-(float)GB_BLOCK / (0.010f * kSr));
     for (int i = 0; i < GB_VOICES; i++) {
         Voice &v = voices[i];
@@ -226,22 +252,35 @@ extern "C" void gb_render(float *out, int n) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     for (int i = 0; i < n; i++) out[i] = 0.f;
     if (n <= 0) return;
+    for (Part &q : parts) q.lfoNow = q.lfo.step(q.patch.lfo_wave, q.lfoHz, kSteps);
     for (Voice &v : voices) {
         const bool fading = v.next_note >= 0;
         if (!fading && !v.amp.active() && v.level == 0.f) continue;
         const Part &q = parts[v.part];
         const gb_patch_t &patch = q.patch;
-        v.note += (v.target - v.note) * glideCoef;
+        v.note += (v.target - v.note) * q.glideCoef;
         v.timbre += (unit(patch.timbre) - v.timbre) * smoothCoef;
         v.color += (unit(patch.color) - v.color) * smoothCoef;
-        const float amp = fading ? 0.f : v.amp.step() * v.gain;
+        // the LFO: how far, and to what (depth 0 changes nothing at all)
+        const float depth = unit(patch.lfo_depth), swing = q.lfoNow * depth;
+        const int target = patch.lfo_target;
+        const float tremolo = target == 3 ? 1.f - depth * (1.f - q.lfoNow) * 0.5f : 1.f;
+        const float amp = fading ? 0.f : v.amp.step() * v.gain * tremolo;
         const float fe = v.fenv.step();
-        const int open = clampi(patch.cutoff + static_cast<int>(fe * static_cast<float>(patch.fenv_amount)), 0, 127);
+        const int moved = static_cast<int>(fe * static_cast<float>(patch.fenv_amount))
+                          + (target == 1 ? static_cast<int>(swing * 64.f) : 0);
+        const int open = clampi(patch.cutoff + moved, 0, 127);
         v.filter.set(gb::cutoffHz(open), unit(patch.resonance), kSr);
 
         float osc[GB_BLOCK];
-        const float semis = v.note + q.bend - 69.f;
-        vf::RenderIn in{440.f * std::exp2(semis * (1.f / 12.f)), v.timbre, v.color, nullptr, nullptr, false};
+        float semis = v.note + q.bend - 69.f + static_cast<float>(12 * (patch.octave - 3) + (patch.tune - 12));
+        if (target == 0) semis += q.lfoNow * depth * depth * 12.f;
+        float timbre = v.timbre;
+        if (target == 2) {
+            timbre += swing * 0.5f;
+            timbre = timbre < 0.f ? 0.f : timbre > 1.f ? 1.f : timbre;
+        }
+        vf::RenderIn in{440.f * std::exp2(semis * (1.f / 12.f)), timbre, v.color, nullptr, nullptr, false};
         v.shapes->render(vf::ShapeId::Analog, in, osc, n);
 
         const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
@@ -294,6 +333,7 @@ extern "C" int gb_active(void) {
 }
 
 #ifdef GB_TEST
+extern "C" float gb_test_pitch(int i) { return valid(i) ? voices[i].note : 0.f; }
 extern "C" void gb_test_poison(int i) {
     if (valid(i)) voices[i].filter.ic1 = voices[i].filter.ic2 = __builtin_nanf("");
 }

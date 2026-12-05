@@ -17,6 +17,7 @@ void gb_part_sustain(int part, int down);
 void gb_part_bend(int part, float semitones);
 void gb_part_all_off(int part);                         // release everything
 void gb_panic(void);                                    // every voice stops at once
+void gb_parts_mode(int part, int mono);                 // part 2 only; a change releases its notes
 
 #ifdef __cplusplus
 }
