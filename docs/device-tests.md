@@ -69,3 +69,5 @@
 | 2026-12-05 | 6: upload abandoned half-way (from the Mac) | 3 kits listed (partial one ignored), installer still answers; kit 4 re-uploaded, 4 kits, no errors, no crash |
 | 2026-12-05 | 7: install while sounding; update mode by OCT keys | owner: no pop entering update, none with OCT keys into update mode; slight double pop when the unit restarts after install; install done; slots and kit 4 still there. Install time not reported. Crash test not yet run |
 | 2026-12-05 | 7: crash test (X), build with kits | update mode 5.5 s after the command; after power off/on the unit ran with slot 1, 4 kits, no storage errors |
+| 2026-12-05 | measurement build (spike): test voices alone | per voice: Analog about 6.8 %, Wavetable about 6.5 % (tables read from flash), Bytebeat about 2.5 % (3.5 % three octaves up); no late blocks |
+| 2026-12-05 | measurement build (spike): 6 synth notes + busy drums | 63 % (worst 1.94 ms); + 2 Analog 69 % (2.34 ms); + 1 Wavetable + 1 Bytebeat 61 % (2.21 ms), both high 71 % (2.23 ms); load varies with the drum pattern; no late blocks. Half is 2.90 ms, shedding starts at 2.47 ms |
