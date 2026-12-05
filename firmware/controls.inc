@@ -202,7 +202,7 @@ static void slot_load(int slot, uint32_t now)
     slot_flash(slot, GRN, now);
 }
 
-// HOME: tap = the home page, held = slots. Returns 1 if the screen needs drawing again.
+// HOME: a quick press = the home page (or cancel SAVE); kept down = the sets. Returns 1 if the screen needs drawing.
 static int home_poll(uint32_t now)
 {
     static uint32_t blink;
@@ -240,7 +240,7 @@ static int home_poll(uint32_t now)
         blink = now >> 7;
         redraw = 1;
     }
-    shown = slots_visible(down, pending.slot, flash_slot);
+    shown = slots_visible(home_showing(&home, now), pending.slot, flash_slot);
     if (shown != view_shown) {
         view_shown = shown;
         redraw = 1;
@@ -371,7 +371,7 @@ static void leds_poll(void)
     in.page = panel.page;
     in.octave = oct.octave;
     in.mono = patches[2].mono;
-    in.home = (int)((fm1_in.buttons >> BT_HOME) & 1u);
+    in.home = home_showing(&home, ms);
     in.current = current_slot;
     in.blink = (int)((ms >> 8) & 1u);
     in.sets = 0;

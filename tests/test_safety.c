@@ -211,6 +211,21 @@ static void long_home_without_key_does_nothing(void) {
     step(&h, 1, 0, 1000);
     assert(step(&h, 0, 0, 1401) == -1);
 }
+// a quick press only goes home or cancels: the set view waits until HOME is kept down, or a set key is used
+static void home_press_shows_the_sets_only_when_kept_down(void) {
+    home_t h = {0};
+    assert(!home_showing(&h, 0));
+    step(&h, 1, 0, 1000);
+    assert(!home_showing(&h, 1000) && !home_showing(&h, 1399));
+    assert(home_showing(&h, 1400) && home_showing(&h, 9000));
+    step(&h, 0, 0, 9100);
+    assert(!home_showing(&h, 9100));
+    step(&h, 1, 0, 10000);
+    step(&h, 1, 1u << 1, 10050);                          /* a set key straight away */
+    assert(home_showing(&h, 10050));
+    step(&h, 0, 0, 10100);
+    assert(!home_showing(&h, 10100));
+}
 static void home_key_loads_on_press_and_never_saves(void) {
     home_t h = {0};
     step(&h, 1, 0, 1000);
@@ -265,6 +280,7 @@ int main(void) {
     a_key_already_held_is_not_a_slot_key();
     slot_keys_are_the_first_eight_white_keys();
     home_tap_changes_view();
+    home_press_shows_the_sets_only_when_kept_down();
     home_key_loads_on_press_and_never_saves();
     releasing_home_ends_it();
     long_home_without_key_does_nothing();

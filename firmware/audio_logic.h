@@ -95,6 +95,11 @@ static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slo
     return HOME_NONE;
 }
 
+// Whether to show the sets: HOME kept down past a tap, or a set key already used with it. A quick press shows nothing.
+static int home_showing(const home_t *h, uint32_t now) {
+    return h->held && (h->used || now - h->t_home >= HOME_TAP_MS);
+}
+
 // A drum lane's settings. 0..2 are stored in lane[], 3..7 in shape[], in this order.
 enum { D_NONE = -1, D_LEVEL, D_TUNE, D_DECAY, D_SWEEP, D_FILTER, D_DRIVE, D_CRUNCH, D_SEND };
 

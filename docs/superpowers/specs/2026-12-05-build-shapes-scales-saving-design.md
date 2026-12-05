@@ -56,7 +56,9 @@ Press SAVE: write      HOME: cancel
 - A set save waits for silence, as today, and the screen says so. [call]
 - **Loading a sound:** PRESETS, as today. **Loading a set:** hold HOME, press a white key (1 to 8). HOME never saves
   any more. [you]
-- While HOME is held: the eight keys are lit for sets that hold something and dark for empty ones, the current one
+- A quick press of HOME only goes home or cancels; the sets appear when it is kept down (0.4 s) or a set key is
+  pressed with it. [you]
+- While the sets show: the eight keys are lit for sets that hold something and dark for empty ones, the current one
   blinks, and the screen lists them the same way. After a load or save, success or failure shows there. [you: indicate
   it; call: how]
 - Existing slots are sets 1 to 8; own sounds keep their places.
