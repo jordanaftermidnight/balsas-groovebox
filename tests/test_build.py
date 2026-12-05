@@ -55,6 +55,25 @@ def test_engine_is_linked_for_the_fpu():
     assert ".init_array" not in sections and ".ctors" not in sections
 
 
+def test_second_core_is_linked():
+    text = (ROOT / "build" / "main" / "app.sym").read_text()
+    syms = {line.split()[-1]: int(line.split()[0], 16) for line in text.splitlines()
+            if line.split() and re.fullmatch(r"[0-9a-f]{8}", line.split()[0])}
+    assert "fm1_cpu1_entry" in syms and "fm1_cpu1_ustack" in syms
+    assert syms["_c1_start"] < syms["_c1_end"]              # its idle loop runs from RAM
+
+
+def test_ram_calls_are_still_refused_outside_core_1():
+    dis = "\n".join(["Disassembly of section .ram_text:",
+                     " 1c00000:\t00 00 \tr0 = r1",
+                     " 1c00bb8:\t01 02 \tcall r0",          # the second core's loop hands over to its job
+                     " 1c00c34:\t03 04 \tr2 = r3"])
+    assert not build.ram_calls(dis, 0x1c00bb8, 0x1c00c34)
+    assert build.ram_calls(dis, 0, 0)                      # no exempt range: refused
+    assert build.ram_calls(dis + "\n 1c00c36:\t05 06 \tcall 12 ", 0x1c00bb8, 0x1c00c34)
+    assert build.ram_calls(" 1c00bb6:\t05 06 \tcall r4", 0x1c00bb8, 0x1c00c34)
+
+
 def test_kits_sit_at_a_fixed_place_near_the_end_of_the_slot():
     end = build.APP_XIP + build.APP_SLOT
     kits = bytes(range(256)) * 900                          # 230 400 bytes

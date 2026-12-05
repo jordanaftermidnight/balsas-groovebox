@@ -171,15 +171,32 @@ def build_loader():
     return out / "ota.bin"
 
 
+def ram_calls(disassembly: str, lo: int, hi: int) -> bool:
+    """Does code that runs from RAM call anywhere? It runs while the flash is off. The second core's idle loop
+    [lo, hi) is exempt: it calls its job, which is in the flash, and the flash is never off under a job."""
+    for line in disassembly.splitlines():
+        at = re.match(r"\s*([0-9a-f]+):", line)
+        if at and lo <= int(at[1], 16) < hi:
+            continue
+        if re.search(r"\bcall\b", line):
+            return True
+    return False
+
+
 def build_app(source: Path, defines, engine=False, kits=b""):
     out = OUT / source.stem
     out.mkdir(parents=True, exist_ok=True)
     ld = source.parent / "app.ld"
     objs = []
     inc = includes() + (["-Iengine"] if engine else [])
-    for asm in ("crt0.S", "fm1_vec.S", "fm1_isr.S"):
+    asms, cores = ["crt0.S", "fm1_vec.S", "fm1_isr.S"], []
+    if engine:                                        # the instrument: the second core renders half the voices
+        asms.append("fm1_cpu1.S")
+        cores = ["-DFM1_CPU1=1", "-DFM1_CPU1_FALLBACK=1"]
+        defines = [*defines, *cores]
+    for asm in asms:
         obj = out / (asm[:-2] + ".o")
-        cc("-c", BSP / "chip" / asm, "-o", obj)
+        cc(*cores, "-c", BSP / "chip" / asm, "-o", obj)
         objs.append(obj)
     obj = out / "app.o"
     cc(*CFLAGS, *FPU, *inc, *defines, "-c", source, "-o", obj)
@@ -198,7 +215,7 @@ def build_app(source: Path, defines, engine=False, kits=b""):
     if soft:
         raise SystemExit(f"build: software float or double routines linked: {soft[:4]}")
     ram_code = tc("common/bin/objdump", "-d", "-mcpu=r3", "-j", ".ram_text", elf)
-    if re.search(r"\bcall\b", ram_code):          # it runs while the flash is off
+    if ram_calls(ram_code, syms.get("_c1_start", 0), syms.get("_c1_end", 0)):
         raise SystemExit("build: a call in .ram_text")
 
     img = bytearray(section(elf, ".text", out / "text.bin"))
