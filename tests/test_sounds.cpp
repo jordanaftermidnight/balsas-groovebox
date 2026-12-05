@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string.h>
 #include "gb.h"
 #include "../firmware/params.h"
@@ -127,7 +128,28 @@ static void name_shows_place_base_and_star() {
     assert(!strcmp(name(), "00 EDITED"));
 }
 
+// the loudest 50 ms of each built-in sound: no more than 12 dB between the quietest and the loudest
+static void factory_sounds_are_balanced() {
+    static float out[GB_BLOCK];
+    float lo = 1e9f, hi = 0.f;
+    for (int n = 0; n < SOUND_FACTORY; n++) {
+        gb_patch_t p; int *f = &p.level - SP_LEVEL;
+        for (int i = 0; i < SP_COUNT; i++) f[i] = FACTORY[n][i];
+        gb_init(); gb_set_patch(&p); gb_voice_on(2, 55, 100);
+        float best = 0.f, sum = 0.f;
+        for (int blk = 0, in = 0; blk < 1378; blk++) {
+            gb_render(out, GB_BLOCK);
+            for (int i = 0; i < GB_BLOCK; i++) sum += out[i] * out[i];
+            if (++in == 69) { best = sum > best ? sum : best; sum = 0.f; in = 0; }
+        }
+        const float rms = std::sqrt(best / (69 * GB_BLOCK));
+        if (std::getenv("LEVELS")) std::printf("%d %.5f\n", n, rms);
+        lo = rms < lo ? rms : lo; hi = rms > hi ? rms : hi;
+    }
+    assert(hi < lo * 4.f);
+}
 int main() {
+    factory_sounds_are_balanced();
     sound_record_is_48_bytes();
     table_matches_the_engine();
     param_apply_steps_and_clamps();

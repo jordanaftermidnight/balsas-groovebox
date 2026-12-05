@@ -74,10 +74,10 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
         {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE, SP_NONE, SP_NONE},
         {SP_FENV, SP_FDECAY, SP_NONE, SP_NONE, SP_NONE, SP_NONE},
         {SP_LFO_WAVE, SP_LFO_SPEED, SP_LFO_DEPTH, SP_LFO_TARGET, SP_NONE, SP_NONE},
-        {SP_MODE, SP_NONE, SP_NONE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_MODE, SP_LEVEL, SP_NONE, SP_NONE, SP_NONE, SP_NONE},
         {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND, SP_MONO, SP_NONE},
     };
-    static const char *const title[PG_SAVE] = {0, "VOLUME ENV 1/2", "FILTER ENV 2/2", "LFO", "FILTER TYPE", "PITCH"};
+    static const char *const title[PG_SAVE] = {0, "VOLUME ENV 1/2", "FILTER ENV 2/2", "LFO", "FILTER AND LEVEL", "PITCH"};
     int i;
     view_clear(v);
     view_parts(v, part + 1);

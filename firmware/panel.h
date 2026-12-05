@@ -76,7 +76,7 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE},
         {SP_FENV, SP_FDECAY, SP_NONE, SP_NONE},
         {SP_LFO_WAVE, SP_LFO_SPEED, SP_LFO_DEPTH, SP_LFO_TARGET},
-        {SP_MODE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_MODE, SP_LEVEL, SP_NONE, SP_NONE},
         {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND},
         {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
     };

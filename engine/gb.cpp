@@ -47,6 +47,7 @@ struct Part {
     gb::Lfo lfo;
     float lfoHz, glideCoef;
     float lfoNow;                            // this block's LFO value
+    float volume;                            // from the patch's level
 };
 
 alignas(vf::Shapes) unsigned char store[GB_VOICES][sizeof(vf::Shapes)];
@@ -127,6 +128,7 @@ extern "C" void gb_default_patch(gb_patch_t *p) {
     p->glide = 0;
     p->bend = 2;
     p->mono = 0;
+    p->level = 64;
 }
 
 extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
@@ -153,6 +155,9 @@ extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
     d.glide = clampi(p->glide, 0, 127);
     d.bend = clampi(p->bend, 1, 24);
     d.mono = clampi(p->mono, 0, 1);
+    d.level = clampi(p->level, 0, 127);
+    q.volume = static_cast<float>(d.level) * (1.f / 64.f);
+    q.volume *= q.volume;
     // 0.05 .. 20 Hz and 15 ms .. 1.5 s, equal ratios per step
     q.lfoHz = 0.05f * std::exp(static_cast<float>(d.lfo_speed) * (5.99146455f / 127.f));
     const float tau = 0.015f * std::exp(static_cast<float>(d.glide) * (4.60517019f / 127.f));
@@ -270,7 +275,7 @@ extern "C" void gb_render(float *out, int n) {
         const float depth = unit(patch.lfo_depth), swing = q.lfoNow * depth;
         const int target = patch.lfo_target;
         const float tremolo = target == 3 ? 1.f - depth * (1.f - q.lfoNow) * 0.5f : 1.f;
-        const float amp = fading ? 0.f : v.amp.step() * v.gain * tremolo;
+        const float amp = fading ? 0.f : v.amp.step() * v.gain * tremolo * q.volume;
         const float fe = v.fenv.step();
         const int moved = static_cast<int>(fe * static_cast<float>(patch.fenv_amount))
                           + (target == 1 ? static_cast<int>(swing * 64.f) : 0);

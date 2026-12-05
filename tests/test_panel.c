@@ -56,7 +56,8 @@ static void routes_match_the_spec(void) {
     for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_PARAM, k_lfo[k]));
     assert(panel_route(&p, 0, 0, 0).kind == R_NONE);
     p.page = PG_FX;
-    assert(is(panel_route(&p, 2, 0, 0), R_PARAM, SP_MODE) && panel_route(&p, 3, 0, 0).kind == R_NONE);
+    assert(is(panel_route(&p, 2, 0, 0), R_PARAM, SP_MODE) && is(panel_route(&p, 3, 0, 0), R_PARAM, SP_LEVEL));
+    assert(panel_route(&p, 4, 0, 0).kind == R_NONE);
     p.page = PG_PITCH;
     for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_PARAM, k_pitch[k]));
     for (int page = PG_HOME; page < PG_SAVE; page++) { p.page = (uint8_t)page; assert(panel_route(&p, 6, 0, 0).kind == R_SOUND); }

@@ -10,7 +10,7 @@
 #define SOUND_FACTORY 32
 #define SOUND_USER 32
 
-typedef struct { uint8_t v[SP_COUNT]; uint8_t base, used, rsv[26]; } sound_t;   // 48 bytes; later settings use rsv
+typedef struct { uint8_t v[SP_COUNT]; uint8_t base, used, rsv[46 - SP_COUNT]; } sound_t;  // 48 bytes; later settings use rsv
 typedef struct { sound_t user[SOUND_USER]; } soundbank_t;
 // at: 0 EDITED, 1..32 built in, 33..64 own. base: the built-in sound (0..31) the name comes from.
 typedef struct { uint8_t at, changed, has_edit, base; sound_t edit; } browse_t;

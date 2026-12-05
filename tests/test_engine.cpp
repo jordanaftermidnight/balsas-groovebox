@@ -372,7 +372,22 @@ static void wheel_follows_the_bend_range() {
     gb_panic(); gb_part_note_on(2, 57, 127); run(0.2f); const int after = crossings();
     assert(after > flat * 98 / 100 && after < flat * 102 / 100);
 }
+// level: 64 is the loudness as before, 127 about four times (12 dB up), 0 silent
+static float loudness_at(int level) {
+    gb_patch_t p = open_patch(); p.level = level; take(p, other);
+    float peak = 0.f;
+    for (int i = 22050; i < 44100; i++) peak = std::fabs(other[i]) > peak ? std::fabs(other[i]) : peak;
+    return peak;
+}
+static void level_scales_loudness() {
+    gb_patch_t d; gb_default_patch(&d); assert(d.level == 64);
+    const float quiet = loudness_at(32), same = loudness_at(64), loud = loudness_at(127);
+    assert(loudness_at(0) == 0.f);
+    assert(quiet > same * 0.23f && quiet < same * 0.27f);
+    assert(loud > same * 3.0f && loud < same * 4.1f);
+}
 int main() {
+    level_scales_loudness();
     wheel_follows_the_bend_range();
     note_on_and_off_in_one_block_is_heard();
     kill_silences_at_once_whatever_the_release();

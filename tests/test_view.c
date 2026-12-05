@@ -62,7 +62,7 @@ static void pages_show_their_names(void) {
     v = synth(PG_LFO);
     assert(has(&v, "WAVE") && has(&v, "TRI") && has(&v, "TARGET") && has(&v, "CUTOFF"));
     assert(v.row[2].bar < 0 && v.row[3].bar == 64);                   /* a choice has no bar */
-    v = synth(PG_FX); assert(has(&v, "FILTER") && has(&v, "LOW"));
+    v = synth(PG_FX); assert(has(&v, "FILTER") && has(&v, "LOW") && has(&v, "LEVEL") && v.row[3].bar == 64);
     v = synth(PG_PITCH); assert(has(&v, "OCTAVE") && has(&v, "SEMI") && has(&v, "GLIDE") && has(&v, "BEND") && has(&v, "VOICE"));
 }
 static void save_view_asks_for_the_place(void) {

@@ -79,7 +79,7 @@ Press the button to open, press it again or tap HOME to leave. Keys keep playing
 | ENV, page 1 (volume) | attack | decay | sustain | release | page |
 | ENV, page 2 (filter) | amount | decay | | | page |
 | LFO | wave | speed | depth | target | |
-| FX | filter type | | | | |
+| FX | filter type | level [you: per-sound level] | | | |
 
 - **LFO** is new: one per part; waves triangle, saw, square, sample and hold; targets pitch, cutoff, timbre, volume. [call]
 - FX holds only the filter type until build 4. [call]
