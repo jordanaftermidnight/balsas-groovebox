@@ -114,3 +114,4 @@
 | 2026-12-06 | effects: set saved while the delay fed itself, then power off/on | owner: SAVING WHEN QUIET showed, sends and effect settings came back. Owner wants the waiting to be optional |
 | 2026-12-06 | saving under echoes with SAVE WAITS NOTES | owner: very short gap, no click, key lights dim during it, about 0.3 s by ear. Unit timed the last write at 24 ms muted (plus 25 ms fade each side) |
 | 2026-12-06 | MIDI clock from the Mac over USB: 100, 140, 87, 110, 150, 70, 130 BPM | tempo shown matched each (one reading 101 at 100), held after the clock stopped; save count unchanged over a whole run with the unit untouched; no late blocks |
+| 2026-12-06 | effects build: update mode by OCT- + OCT+; crash tests X and Y | owner: update mode passed. X: update mode after 5.4 s. Y: two boots crashed after 3 s, update mode after 11.1 s |
