@@ -95,6 +95,24 @@ static int state_write(int obj, const state_t *s)
     return rc;
 }
 
+// A set emptied, under the same conditions as state_write. 0 = it is empty now.
+static int state_erase(int obj)
+{
+    int rc = -1;
+    if (flash_ok) {
+        audio_mute();
+        rc = store_clear(&st_io, obj);
+        audio_unmute();
+    }
+    if (rc)
+        store_err++;
+    else {
+        saves++;
+        slot_used[obj] = 0;
+    }
+    return rc;
+}
+
 // The owner's sounds, once nothing sounds. 0 = nothing to do or still waiting, 1 = written, -1 = failed.
 static int bank_write(void)
 {

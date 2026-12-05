@@ -45,6 +45,7 @@
 #include "leds.h"
 #include "font.h"
 #include "view.h"
+#include "undo.h"
 #include "tempo.h"
 #include "cores.h"
 

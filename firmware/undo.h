@@ -65,9 +65,13 @@ static int undo_take(undo_t *u, int redo, const step_t *now, step_t *out) {
     return 1;
 }
 
+static int undo_turn_would_start(const undo_t *u, int kind, uint32_t now_ms) {
+    return !u->turning || u->turn_kind != kind || now_ms - u->last_turn >= UNDO_RUN_MS;
+}
+
 // For each knob or PRESETS turn: 1 when it begins a run (so a step is to be taken).
 static int undo_turn_starts(undo_t *u, int kind, uint32_t now_ms) {
-    const int starts = !u->turning || u->turn_kind != kind || now_ms - u->last_turn >= UNDO_RUN_MS;
+    const int starts = undo_turn_would_start(u, kind, now_ms);
     u->turning = 1;
     u->turn_kind = (uint8_t)kind;
     u->last_turn = now_ms;

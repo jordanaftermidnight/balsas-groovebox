@@ -80,6 +80,14 @@ static void turns_group(void) {
     assert(undo_turn_starts(&u, ST_KNOBS, 0xFFFFFF00u));
     assert(!undo_turn_starts(&u, ST_KNOBS, 100u));                  // the milliseconds came round
 }
+// asking whether a turn would begin a run does not begin it
+static void asking_does_not_start_a_run(void) {
+    fresh();
+    assert(undo_turn_would_start(&u, ST_KNOBS, 100) && undo_turn_would_start(&u, ST_KNOBS, 100));
+    assert(undo_turn_starts(&u, ST_KNOBS, 100));
+    assert(!undo_turn_would_start(&u, ST_KNOBS, 200) && undo_turn_would_start(&u, ST_SOUND, 200));
+    assert(undo_turn_would_start(&u, ST_KNOBS, 3100));
+}
 static void a_run_ends_with_a_push_or_a_take(void) {
     static step_t a;
     a = step(7, ST_LOAD, 0);
@@ -96,6 +104,7 @@ int main(void) {
     a_third_push_drops_the_oldest();
     a_push_forgets_the_redo_and_empty_gives_nothing();
     turns_group();
+    asking_does_not_start_a_run();
     a_run_ends_with_a_push_or_a_take();
     puts("undo: ok");
     return 0;

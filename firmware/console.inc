@@ -60,6 +60,8 @@ static void status(void)
         putd("sound=", browse[selected].at);
         putd("changed=", browse[selected].changed);
     }
+    putd("undo=", history.count[0]);
+    putd("redo=", history.count[1]);
     putd("ringing=", (uint32_t)gb_fx_ringing());
     putd("muted_ms=", muted_ms);
     putd("bpm=", (uint32_t)(tempo_bpm(&tempo) + 0.5f));

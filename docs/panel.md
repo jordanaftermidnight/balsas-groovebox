@@ -9,8 +9,8 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 | 0 | OCT- | only with OCT+ held 5 s: update mode (no octave shift yet) |
 | 1 | OCT+ | only with OCT- held 5 s: update mode |
 | 2 | FX | the effect pages: sends, delay, reverb, chorus (SELECT turns them) |
-| 3 | SEL | synth: filter type and level page; drums: second knob layer while held |
-| 4 | ENV | no |
+| 3 | SEL | synth: filter type and level page; drums: second knob layer while held; on GLO: undo |
+| 4 | ENV | envelope pages; on GLO: redo |
 | 5 | LFO | no |
 | 6 | EDIT | no |
 | 7 | GLO | no |
