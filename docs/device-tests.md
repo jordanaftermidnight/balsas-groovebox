@@ -75,3 +75,4 @@
 | 2026-12-05 | build 1: jam over MIDI (6 synth notes + busy drums) for 40 s while the owner worked the knobs | load 51 to 63 %, slowest block 2.00 ms of 2.90, no late blocks, longest redraw step about 2 ms, all notes ended; the samples all showed the home page of part 2; owner's listening result not yet given |
 | 2026-12-05 | build 1: the same jam for 60 s with ENV, LFO and FX pages and a part switch | load 52 to 63 %, slowest block 1.93 ms, no late blocks, no storage errors, all notes ended; longest redraw step mostly 9 to 16 ms, once 30 ms |
 | 2026-12-05 | build 1: listening during the 60 s jam | owner: no dropouts, all good |
+| 2026-12-05 | build 1: 00 EDITED after turning away; own sound and slot saved, then power off/on; update mode by OCT- + OCT+ | owner: all three passed |
