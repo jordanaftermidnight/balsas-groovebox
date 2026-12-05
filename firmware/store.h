@@ -21,7 +21,7 @@
 #define AUTOSAVE_MS 3000u
 
 // Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping, version 4 the newer sound settings and
-// each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6. Later versions only append: older firmware reads the part
+// each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6, version 6 shapes and the scale. Later versions only append: older firmware reads the part
 // it knows.
 typedef struct {
     uint8_t selected, slot;
@@ -39,6 +39,7 @@ typedef struct {
     uint8_t edit2[2][SP_STORED];
     uint8_t edit_base2[2];
     uint8_t shape3[3], edit_shape[3];             // parts 2..4: the shape playing, and of the EDITED sound
+    uint8_t key, scale, mode;                     // scaling_t (scale.h); all zero: chromatic
 } state_t;
 
 typedef struct {
@@ -94,6 +95,12 @@ static void state_defaults(state_t *s) {
 
 static void state_clamp(state_t *s) {
     int p, i;
+    if (s->key >= 12)
+        s->key = 0;
+    if (s->scale >= 12)
+        s->scale = 0;
+    if (s->mode > 1)
+        s->mode = 0;
     if (s->selected > STORE_DRUMS)                // 0..4 the synth parts, 5 the drums
         s->selected = 2;
     for (p = 0; p < 2; p++) {

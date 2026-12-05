@@ -441,7 +441,23 @@ static void own_sounds_keep_their_shape(void) {
     a.user[1].shape = 200;
     assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && out.user[1].shape == 5);
 }
+static void key_and_scale_are_stored(void) {
+    state_t a = sample(2), out;
+    blank();
+    assert(store_write_record(&io, STORE_BASE + 4 * 2 * 4096, 0, 5, 7, (const uint8_t *)&a, 307) == 0);
+    assert(store_load(&io, 4, &out) && !out.key && !out.scale && !out.mode);         /* before there were scales */
+    a.key = 7; a.scale = 11; a.mode = 1;
+    assert(store_save(&io, 3, &a) == 0 && store_load(&io, 3, &out) && same(&a, &out));
+    a.key = 12; a.scale = 12; a.mode = 2;
+    state_clamp(&a);
+    assert(a.key == 0 && a.scale == 0 && a.mode == 0);
+    state_t now = sample(1), slot = sample(2);
+    slot.key = 4; slot.scale = 2; now.key = 9;
+    state_from_slot(&slot, &now);
+    assert(slot.key == 4 && slot.scale == 2);                                        /* a set brings its own */
+}
 int main(void) {
+    key_and_scale_are_stored();
     version_5_record_loads_as_analog();
     shapes_round_trip_and_are_clamped();
     own_sounds_keep_their_shape();
