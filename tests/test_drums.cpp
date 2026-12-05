@@ -11,6 +11,7 @@
 #include "gb.h"
 #include "parts.h"
 #include "drums.h"
+#include "fx.h"
 
 // Worked by hand from the published IMA step and index tables.
 static void adpcm_matches_reference_vectors() {
@@ -230,8 +231,57 @@ static void decay_is_audible_over_the_whole_knob() {
     assert(len[0] > 600 && len[0] < 2200);                       // 14 to 50 ms
     assert(len[1] > len[0] * 3 / 2 && len[2] > len[1] * 3 / 2 && len[3] > len[2] * 5 / 4);
 }
+static unsigned char fx_mem[FX_MEM_BYTES] __attribute__((aligned(4)));
+static void drums_with_effects() {
+    fresh_drums();
+    std::memset(fx_mem, 0, sizeof fx_mem);
+    gb_fx_memory(fx_mem);
+    uint8_t v[FX_COUNT];
+    std::memcpy(v, FX_DEFAULT, FX_COUNT);
+    v[FX_FEEDBACK] = 0;
+    gb_fx_set(v);
+    gb_fx_delay_seconds(0.5f);
+}
+static void lane_send_echoes_only_that_lane() {
+    static float both[44100];
+    for (int which = 3; which >= 1; which--) {                    // 1 lane 0, 2 lane 1
+        drums_with_effects();
+        gb_drum_send(0, 127);
+        if (which & 1) gb_drum_hit(0, 127);
+        if (which & 2) gb_drum_hit(1, 127);
+        render(44100);
+        if (which == 3) std::memcpy(both, out, sizeof out);
+        float heard = 0.f;
+        for (int i = 22100; i < 26000; i++) {
+            heard = std::fabs(out[i]) > heard ? std::fabs(out[i]) : heard;
+            if (which == 1) assert(std::fabs(out[i] - both[i]) < 1e-3f);
+        }
+        assert(which == 2 ? heard < 1e-3f : heard > 0.02f);
+    }
+}
+static void drum_reverb_and_chorus_sends_work() {
+    drums_with_effects();
+    gb_drum_hit(0, 127); render(44100);
+    static float dry[44100];
+    std::memcpy(dry, out, sizeof out);
+    drums_with_effects();
+    gb_drum_fx(127, 0);
+    gb_drum_hit(0, 127); render(44100);
+    float tail = 0.f;
+    for (int i = 8000; i < 12000; i++) tail = std::fabs(out[i]) > tail ? std::fabs(out[i]) : tail;
+    assert(tail > 0.005f);
+    drums_with_effects();
+    gb_drum_fx(0, 127);
+    gb_drum_hit(0, 127); render(44100);
+    float differs = 0.f;
+    for (int i = 1000; i < 4000; i++) differs += std::fabs(out[i] - dry[i]);
+    assert(differs > 5.f);
+}
+
 int main() {
     make_kit();
+    lane_send_echoes_only_that_lane();
+    drum_reverb_and_chorus_sends_work();
     decay_is_audible_over_the_whole_knob();
     neutral_settings_change_nothing();
     sweep_starts_away_from_the_tune_and_comes_back();

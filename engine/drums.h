@@ -13,13 +13,16 @@ void gb_drum_lane(int lane, int level, int tune, int decay);   // 0..127: level 
 void gb_drum_shape(int lane, int sweep, int filter, int drive, int crunch);   // 0..127
         // sweep, filter: 64 off. Sweep above 64 starts high and falls, below starts low and rises (more: further and
         // longer). Filter below 64 darkens (low pass), above thins (high pass). drive, crunch: 0 off.
+void gb_drum_send(int lane, int send);                        // 0..127: how much of the lane goes to the delay
+void gb_drum_fx(int reverb, int chorus);                      // 0..127: how much of the whole drum mix
 void gb_drum_stop_oldest(void);                  // overload
 void gb_drum_stop_all(void);                     // at once
 int gb_drum_active(void);
 
 // for gb.cpp
 void gb_drums_reset(void);                       // default lane settings, no kit
-void gb_drums_render(float *out, int n);         // adds
+void gb_drums_render(float *out, float *to_delay, int n);     // adds; to_delay (may be 0): the lanes' sends
+int gb_drums_sending(void);                      // a lane has a send above 0
 
 #ifdef __cplusplus
 }

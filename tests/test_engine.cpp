@@ -9,6 +9,8 @@
 #include <string.h>
 #include "gb.h"
 #include "parts.h"
+#include "drums.h"
+#include "fx.h"
 #include "shim/floor.h"
 
 static const float SR = 44100.f, TAU = 6.28318530718f;
@@ -569,7 +571,136 @@ static void a_missing_share_stays_bounded() {
         for (int i = 0; i < GB_BLOCK; i++) assert(out[i] - out[i] == 0.f && std::fabs(out[i]) <= 1.f);
     }
 }
+// ---- sends into the shared effects ----
+static unsigned char fx_mem[FX_MEM_BYTES] __attribute__((aligned(4)));
+static void with_effects(float seconds) {                 // after gb_init, which forgets them
+    memset(fx_mem, 0, sizeof fx_mem);
+    gb_fx_memory(fx_mem);
+    uint8_t v[FX_COUNT];
+    memcpy(v, FX_DEFAULT, FX_COUNT);
+    v[FX_FEEDBACK] = 0;
+    gb_fx_set(v);
+    gb_fx_delay_seconds(seconds);
+}
+static void part_sends(int part, int d, int r, int c) {
+    gb_patch_t p;
+    gb_default_patch(&p);
+    p.send_delay = d; p.send_reverb = r; p.send_chorus = c;
+    gb_part_patch(part, &p);
+}
+static float run_[44100];
+static void slices(float *to, int from, int count) {
+    for (int k = from; k < from + count; k++) gb_render(to + k * GB_BLOCK, GB_BLOCK);
+}
+static void dry_is_identical() {
+    static float a[8832], b[8832];
+    for (int pass = 0; pass < 2; pass++) {
+        gb_init();
+        if (pass) with_effects(0.05f);
+        for (int n : {60, 64, 67}) gb_part_note_on(2, n, 100);
+        gb_part_note_on(0, 40, 100);
+        slices(pass ? b : a, 0, 276);
+    }
+    assert(!memcmp(a, b, sizeof a));
+}
+// both parts play, part 0 sends: what comes back is exactly what part 0 alone would send back
+static void echo_of(float *to, int which) {                       // 1 part 0, 2 part 1, 3 both
+    gb_init();
+    with_effects(0.5f);
+    part_sends(0, 127, 0, 0);
+    part_sends(1, 0, 0, 0);
+    if (which & 1) gb_part_note_on(0, 57, 100);
+    if (which & 2) gb_part_note_on(1, 64, 100);
+    slices(to, 0, 138);
+    gb_part_note_off(0, 57);
+    gb_part_note_off(1, 64);
+    slices(to, 138, 1240);                                        // 0.9 s in all
+}
+static void part_send_echoes_only_that_part() {
+    static float both_[44100], one[44100], other[44100];
+    echo_of(both_, 3); echo_of(one, 1); echo_of(other, 2);
+    float heard = 0.f;
+    for (int i = 23000; i < 26000; i++) {
+        assert(std::fabs(both_[i] - one[i]) < 1e-3f && std::fabs(other[i]) < 1e-3f);
+        heard = std::fabs(one[i]) > heard ? std::fabs(one[i]) : heard;
+    }
+    assert(heard > 0.05f);
+}
+static void sends_on_split_render_matches_whole() {
+    for (int pass = 0; pass < 2; pass++) {
+        load_up();
+        with_effects(0.03f);
+        for (int p = 0; p < GB_PARTS; p++) part_sends(p, 100, 90, 80);
+        for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
+        for (int k = 0; k < 276; k++) {
+            float *to = (pass ? split_ : whole_) + k * GB_BLOCK;
+            if (pass) split_slice(to); else gb_render(to, GB_BLOCK);
+        }
+    }
+    for (int i = 0; i < 8832; i++) assert(std::fabs(whole_[i] - split_[i]) < 1e-4f);
+}
+static void everything_up_stays_within_the_limit() {
+    gb_init();
+    with_effects(0.1f);
+    uint8_t v[FX_COUNT];
+    for (int i = 0; i < FX_COUNT; i++) v[i] = FX_MAX[i];
+    gb_fx_set(v);
+    gb_patch_t p;
+    gb_default_patch(&p);
+    p.send_delay = p.send_reverb = p.send_chorus = 127;
+    p.level = 127; p.resonance = 127;
+    gb_set_patch(&p);
+    for (int i = 0; i < GB_VOICES; i++) gb_voice_on(i, 36 + i * 3, 127);
+    for (int k = 0; k < 13781; k++) {
+        float out[GB_BLOCK];
+        gb_render(out, GB_BLOCK);
+        for (int i = 0; i < GB_BLOCK; i++) assert(out[i] - out[i] == 0.f && std::fabs(out[i]) <= 1.f);
+    }
+}
+static void a_send_moves_without_steps() {
+    float step[2];
+    for (int pass = 0; pass < 2; pass++) {
+        gb_init();
+        with_effects(0.5f);
+        gb_part_note_on(0, 45, 100);
+        slices(run_, 0, 300);
+        if (pass) part_sends(0, 0, 127, 127);
+        slices(run_, 300, 600);
+        step[pass] = 0.f;
+        for (int i = 300 * GB_BLOCK; i < 900 * GB_BLOCK; i++) {
+            const float d = std::fabs(run_[i] - run_[i - 1]);
+            step[pass] = d > step[pass] ? d : step[pass];
+        }
+    }
+    assert(step[1] <= step[0] + 0.05f);
+}
+// with no send left and the tails gone, the effects stop; turning a send up again brings nothing old back
+static void a_send_turned_down_and_up_brings_nothing_old() {
+    gb_init();
+    with_effects(0.1f);
+    part_sends(0, 127, 0, 0);
+    gb_part_note_on(0, 57, 100);
+    slices(run_, 0, 100);
+    gb_part_note_off(0, 57);
+    part_sends(0, 0, 0, 0);
+    for (int k = 0; k < 20; k++) slices(run_, 0, 1000);
+    assert(!gb_fx_ringing());
+    part_sends(0, 127, 0, 0);
+    uint8_t v[FX_COUNT];
+    memcpy(v, FX_DEFAULT, FX_COUNT);
+    gb_fx_set(v);
+    gb_fx_delay_seconds(2.f);
+    slices(run_, 0, 1378);
+    for (int i = 0; i < 44096; i++) assert(run_[i] == 0.f);
+}
+
 int main() {
+    dry_is_identical();
+    part_send_echoes_only_that_part();
+    sends_on_split_render_matches_whole();
+    everything_up_stays_within_the_limit();
+    a_send_moves_without_steps();
+    a_send_turned_down_and_up_brings_nothing_old();
     split_render_matches_whole();
     split_with_steals_and_endings_matches_whole();
     sounding_voices_are_dealt_evenly();

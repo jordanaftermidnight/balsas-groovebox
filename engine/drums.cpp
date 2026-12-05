@@ -29,6 +29,7 @@ struct Lane {
     float a, lp;                                 // one-pole filter
     float driveGain, crunchStep, held;
     int hold, holdLeft;
+    float sendNow, sendTo;                       // into the delay: smoothed
 };
 
 const kit_head_t *kit_;
@@ -176,6 +177,18 @@ extern "C" void gb_drum_hit(int i, int velocity) {
     l.active = 1;
 }
 
+extern "C" void gb_drum_send(int i, int send) {
+    if (i < 0 || i >= KIT_LANES) return;
+    const float u = static_cast<float>(clampi(send, 0, 127)) * (1.f / 127.f);
+    lane_[i].sendTo = u * u;
+}
+
+extern "C" int gb_drums_sending(void) {
+    for (const Lane &l : lane_)
+        if (l.sendTo > 0.f || l.sendNow > 0.f) return 1;
+    return 0;
+}
+
 extern "C" void gb_drum_stop_oldest(void) {
     Lane *oldest = nullptr;
     for (Lane &l : lane_)
@@ -189,9 +202,12 @@ extern "C" int gb_drum_active(void) {
     return n;
 }
 
-extern "C" void gb_drums_render(float *out, int n) {
+extern "C" void gb_drums_render(float *out, float *to_delay, int n) {
     for (Lane &l : lane_) {
-        if (!l.active && l.tail == 0.f) continue;
+        if (!l.active && l.tail == 0.f) {
+            l.sendNow = l.sendTo;                // silent: nothing to smooth
+            continue;
+        }
         float rate = l.rate;
         for (int i = 0; i < n; i++) {
             float y = 0.f;
@@ -214,6 +230,10 @@ extern "C" void gb_drums_render(float *out, int n) {
                 if (!l.active) l.tail += y;
             }
             out[i] += y + l.tail;
+            if (to_delay) {
+                l.sendNow += (l.sendTo - l.sendNow) * 0.005f;
+                to_delay[i] += (y + l.tail) * l.sendNow;
+            }
             l.tail *= kDeclick;
         }
         if (std::fabs(l.tail) < 1e-5f) l.tail = 0.f;

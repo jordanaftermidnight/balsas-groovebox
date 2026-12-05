@@ -6,6 +6,7 @@
 #include "gb.h"
 #include "parts.h"
 #include "drums.h"
+#include "fx.h"
 #include "env.h"
 #include "lfo.h"
 #include "sine.h"
@@ -53,6 +54,7 @@ struct Part {
     float lfoHz, glideCoef;
     float lfoNow;                            // this block's LFO value
     float volume;                            // from the patch's level
+    float sendFrom[3], sendNow[3];           // delay, reverb, chorus: this slice from, to
 };
 
 alignas(vf::Shapes) unsigned char store[GB_VOICES][sizeof(vf::Shapes)];
@@ -68,6 +70,17 @@ constexpr float kByteTopHz = 4000.f;         // above this Bytebeat costs far mo
 Voice voices[GB_VOICES];
 Part parts[GB_PARTS];
 float smoothCoef;
+
+// The shared effects' three buses (delay, reverb, chorus), one set for each core that renders voices
+float bus[2][3][GB_BLOCK] __attribute__((aligned(32)));
+bool sending;                                // decided once a slice: anything to send, or still ringing
+float drumReverb, drumChorus, drumReverbNow, drumChorusNow;
+inline float sendGain(int v) { const float u = static_cast<float>(v) * (1.f / 127.f); return u * u; }
+// towards the target, arriving: a send at 0 is exactly 0
+inline float approach(float now, float to, float k) {
+    now += (to - now) * k;
+    return now - to < 1e-4f && to - now < 1e-4f ? to : now;
+}
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline float unit(int v) { return static_cast<float>(v) * (1.f / 127.f); }
@@ -215,6 +228,9 @@ extern "C" void gb_init(void) {
         v.fresh = v.off_pending = false;
     }
     for (Part &q : parts) q = Part();
+    sending = false;
+    drumReverb = drumChorus = drumReverbNow = drumChorusNow = 0.f;
+    gb_fx_reset();
     gb_patch_t p;
     gb_default_patch(&p);
     gb_set_patch(&p);
@@ -281,10 +297,27 @@ extern "C" void gb_bend(int part, float semitones) {
     if (part >= 0 && part < GB_PARTS && finite(semitones)) parts[part].bend = semitones;
 }
 
+extern "C" void gb_drum_fx(int reverb, int chorus) {
+    drumReverb = sendGain(clampi(reverb, 0, 127));
+    drumChorus = sendGain(clampi(chorus, 0, 127));
+}
+
 static bool sounding(const Voice &v) { return v.next_note >= 0 || v.amp.active() || v.level != 0.f; }
 
 extern "C" void gb_render_lfo(void) {
     for (Part &q : parts) q.lfoNow = q.lfo.step(q.patch.lfo_wave, q.lfoHz, kSteps);
+    bool any = gb_drums_sending() || drumReverb > 0.f || drumChorus > 0.f || drumReverbNow > 0.f || drumChorusNow > 0.f;
+    for (Part &q : parts) {
+        const int want[3] = {q.patch.send_delay, q.patch.send_reverb, q.patch.send_chorus};
+        for (int b = 0; b < 3; b++) {
+            q.sendFrom[b] = q.sendNow[b];
+            q.sendNow[b] = approach(q.sendNow[b], sendGain(want[b]), smoothCoef);
+            any = any || q.sendFrom[b] > 0.f || q.sendNow[b] > 0.f;
+        }
+    }
+    any = any || gb_fx_ringing();
+    if (sending && !any) gb_fx_silence();    // stopping: nothing old may come back later
+    sending = any;
     int next = 0;                            // decided here, once, so that each voice is rendered by one core only
     for (Voice &v : voices) {
         v.share = sounding(v) ? next : -1;
@@ -296,6 +329,10 @@ extern "C" void gb_render_voices(float *out, int n, int share) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     for (int i = 0; i < n; i++) out[i] = 0.f;
     if (n <= 0) return;
+    float (*const to)[GB_BLOCK] = bus[share == 1 ? 1 : 0];
+    if (sending)
+        for (int b = 0; b < 3; b++)
+            for (int i = 0; i < GB_BLOCK; i++) to[b][i] = 0.f;
     for (Voice &v : voices) {
         const bool fading = v.next_note >= 0;
         if (share >= 0 ? v.share != share : !sounding(v)) continue;
@@ -331,6 +368,7 @@ extern "C" void gb_render_voices(float *out, int n, int share) {
 
         const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
         float g = v.level;
+        float dry[GB_BLOCK];
         const float step = (amp - v.level) / static_cast<float>(n);
         for (int i = 0; i < n; i++) {
             float y = v.filter.tick(osc[i], mode);
@@ -339,7 +377,17 @@ extern "C" void gb_render_voices(float *out, int n, int share) {
                 y = 0.f;
             }
             g += step;
-            out[i] += y * g * kVoiceGain;
+            dry[i] = y * g * kVoiceGain;
+            out[i] += dry[i];
+        }
+        for (int b = 0; b < 3 && sending; b++) {
+            if (q.sendFrom[b] == 0.f && q.sendNow[b] == 0.f) continue;
+            float s = q.sendFrom[b];
+            const float ds = (q.sendNow[b] - s) / static_cast<float>(n);
+            for (int i = 0; i < n; i++) {
+                s += ds;
+                to[b][i] += dry[i] * s;
+            }
         }
         v.level = amp;
         if (!fading) {
@@ -368,7 +416,26 @@ extern "C" void gb_render_finish(float *out, const float *other, int n) {
     if (n <= 0) return;
     if (other)
         for (int i = 0; i < n; i++) out[i] += other[i];
-    gb_drums_render(out, n);
+    if (!sending) {
+        gb_drums_render(out, nullptr, n);
+    } else {
+        float drums[GB_BLOCK];
+        for (int i = 0; i < n; i++) drums[i] = 0.f;
+        if (other)                           // the second core's half of the buses
+            for (int b = 0; b < 3; b++)
+                for (int i = 0; i < n; i++) bus[0][b][i] += bus[1][b][i];
+        gb_drums_render(drums, bus[0][0], n);
+        const float reverb = drumReverbNow, chorus = drumChorusNow;
+        drumReverbNow = approach(reverb, drumReverb, smoothCoef);
+        drumChorusNow = approach(chorus, drumChorus, smoothCoef);
+        const float dr = (drumReverbNow - reverb) / static_cast<float>(n), dc = (drumChorusNow - chorus) / static_cast<float>(n);
+        for (int i = 0; i < n; i++) {
+            out[i] += drums[i];
+            bus[0][1][i] += drums[i] * (reverb + dr * static_cast<float>(i + 1));
+            bus[0][2][i] += drums[i] * (chorus + dc * static_cast<float>(i + 1));
+        }
+        gb_fx_process(bus[0][0], bus[0][1], bus[0][2], out, n);
+    }
     for (int i = 0; i < n; i++) out[i] = softClip(out[i]);
 }
 
