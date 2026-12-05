@@ -94,3 +94,4 @@
 | 2026-12-05 | listening during the shapes load test | owner: no dropouts |
 | 2026-12-05 | shapes build: crash test (X) | update mode 5.3 s after the command; after power off/on the unit ran with set 2, 4 kits, no storage errors |
 | 2026-12-05 | shapes build: power cycle with shapes, key and scale; update mode by OCT- + OCT+ | owner: both fine, update mode worked |
+| 2026-12-05 | HOME shows the sets only when kept down | owner: installed; asked for the merge |
