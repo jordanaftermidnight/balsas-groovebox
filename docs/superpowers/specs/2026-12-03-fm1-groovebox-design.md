@@ -232,3 +232,8 @@ File layout, flash and memory maps, font, test harness, console commands.
 Stutter, arpeggiator, sequencer, sequence morph, probability, MIDI delay. To be designed with build 3. They decide
 which notes play, so they cost little processor time.
 The owner also wants to see how the second processor core can be used, before anything is trimmed for audio effects.
+
+## Next after parts 5 and 6 are tested (owner, 2026-12-05)
+
+ALGORITHM picks the shape on parts 2 to 4 (yes [you]): Analog, Wavetable, Bytebeat first, which already run and are
+measured. PM, Fold, Warp, Reso and Formant as their own build, after a faster sine and a measurement.
