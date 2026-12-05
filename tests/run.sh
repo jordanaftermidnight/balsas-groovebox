@@ -33,5 +33,7 @@ c++ -std=c++17 -Wall -Werror -Iengine -Ibuild -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_tempo tests/test_tempo.c -lm
 build/test_tempo
+cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_undo tests/test_undo.c
+build/test_undo
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
