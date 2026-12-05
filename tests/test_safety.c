@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "../firmware/safety.h"
 #include "../firmware/audio_logic.h"
 #include "../firmware/midi_logic.h"
@@ -292,7 +293,20 @@ static void one_wrong_word_is_found_within_16_steps(void) {
         assert(wrong >= 1);
     }
 }
+// a new build must get both cores again even if the last one gave one up
+static void a_new_build_has_a_new_id(void) {
+    uint32_t a = cores_build_id("Dec  5 2026 22:10:01"), b = cores_build_id("Dec  5 2026 22:10:02");
+    assert(a != b && a == cores_build_id("Dec  5 2026 22:10:01") && a != 0);
+}
+// the screen says what actually brings the second core back
+static void the_notice_says_how_to_get_both_cores_back(void) {
+    assert(cores_notice(1, 0) == NULL && cores_notice(1, 4) == NULL);
+    assert(!strcmp(cores_notice(0, 0), "ONE CORE: RESTART   "));      /* only held (an update given up) */
+    for (int why = 1; why <= 5; why++) assert(!strcmp(cores_notice(0, why), "ONE CORE: POWER OFF "));
+}
 int main(void) {
+    a_new_build_has_a_new_id();
+    the_notice_says_how_to_get_both_cores_back();
     check_passes_a_whole_pattern_and_covers_it_in_16_steps();
     one_wrong_word_is_found_within_16_steps();
     channels_13_and_14_reach_the_new_parts();

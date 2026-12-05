@@ -2,8 +2,6 @@
 // The second core renders half the sounding voices of each slice (bsp/chip/fm1_cpu1.h runs it). A job refused or
 // late, a fault of its own or a wrong word in its memory check turns it off until the unit is switched off, and the
 // first core carries on alone. It is held before an update, a restart or a fault report.
-#define CORES_BUILD 0x32434F31u                    // a bar left by a different build is lifted
-
 static float core1_out[GB_BLOCK] __attribute__((aligned(32)));
 static uint32_t core_pattern[CHECK_WORDS] __attribute__((aligned(32)));
 static volatile uint32_t core_mem_errors;
@@ -19,7 +17,7 @@ static void core1_job(uint32_t arg)                // on the second core
 static void cores_boot(void)                       // before the audio and the timers, interrupts off
 {
     check_fill(core_pattern);
-    fm1_cpu1_bar_build(CORES_BUILD);
+    fm1_cpu1_bar_build(cores_build_id(__DATE__ " " __TIME__));   // another build's bar is lifted
     fm1_cpu1_start();
 }
 

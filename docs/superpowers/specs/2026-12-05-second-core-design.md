@@ -37,7 +37,8 @@ works a block ahead: more room, but 3 ms more delay on the keys.
   adds both, mixes the drums and clips. [call]
 - Sounding voices are dealt out alternately, so the load stays even whichever parts are playing. [call]
 - **Fallback:** a job refused, late, a fault, or a wrong word in a memory check the second core makes on every job
-  turns the second core off until the unit is switched off. The screen then shows `1 CORE`. Overload is handled as
+  turns the second core off until the unit is switched off. The screen then shows `ONE CORE: POWER OFF` (switching off brings both back; a new
+  build does too). Overload is handled as
   now (drum tails go first). [call]
 - It is held before an update, a restart or a fault report, and at every start before anything else. Flash writes
   already happen only with the audio muted, when it has no job. [call]
