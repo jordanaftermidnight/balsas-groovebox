@@ -220,8 +220,9 @@ File layout, flash and memory maps, font, test harness, console commands.
 
 ## Parts 5 and 6, and the lights (owner, 2026-12-05)
 
-- Part 5 (OP5) is a wavetable voice, part 6 (OP6) a Bytebeat voice, mainly for textures. Each has its own sound list
-  and its own sequencer lane. To be designed.
+- Part 5 (OP5) is a wavetable voice, part 6 (OP6) a Bytebeat voice. Full members of the voice matrix, like the other
+  parts (not texture extras outside it), though textures are a main use. Each has its own sound list and its own
+  sequencer lane. To be designed.
 - Lights: white keys and menu buttons lit, black keys dark or only momentarily. Built as: those glow dimly; anything
   held, the open page, a shifted octave and, with EDIT, the current part and voice mode are fully lit; with EDIT the
   black keys that do something glow.
