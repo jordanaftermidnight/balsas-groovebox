@@ -211,3 +211,9 @@ File layout, flash and memory maps, font, test harness, console commands.
 - Per sample, PM calls sine twice, Warp twice, Reso twice (sine and cosine), Fold once; sine is a software routine on
   this chip. A shared sine table is the likely first measure. Formant uses sine and cosine only when its settings
   change.
+
+## Ideas from the owner after build 1 was installed (2026-12-05, to be designed)
+
+- OP5 and OP6 (free under EDIT) should hold something: a grain or wavetable synth and a Bytebeat engine as two more
+  parts; or an FM-style modulation effect that uses OP1 to OP6.
+- LEDs: the white keys and the menu buttons lit; the black keys dark, or lit only momentarily.
