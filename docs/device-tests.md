@@ -74,3 +74,4 @@
 | 2026-12-05 | build 1 installed (with the row-at-a-time redraw) | owner: all looks good, draws cleanly, UI works well so far, minor tweaks later; longest redraw step 15 ms (was 130 ms); 4 kits, 7 saves, no storage errors, no late blocks |
 | 2026-12-05 | build 1: jam over MIDI (6 synth notes + busy drums) for 40 s while the owner worked the knobs | load 51 to 63 %, slowest block 2.00 ms of 2.90, no late blocks, longest redraw step about 2 ms, all notes ended; the samples all showed the home page of part 2; owner's listening result not yet given |
 | 2026-12-05 | build 1: the same jam for 60 s with ENV, LFO and FX pages and a part switch | load 52 to 63 %, slowest block 1.93 ms, no late blocks, no storage errors, all notes ended; longest redraw step mostly 9 to 16 ms, once 30 ms |
+| 2026-12-05 | build 1: listening during the 60 s jam | owner: no dropouts, all good |
