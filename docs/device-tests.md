@@ -77,3 +77,4 @@
 | 2026-12-05 | build 1: listening during the 60 s jam | owner: no dropouts, all good |
 | 2026-12-05 | build 1: 00 EDITED after turning away; own sound and slot saved, then power off/on; update mode by OCT- + OCT+ | owner: all three passed |
 | 2026-12-05 | build 1: crash test (X) | update mode 5.2 s after the command; after power off/on the unit ran as before (slot 1, part 2, 4 kits, no storage errors) |
+| 2026-12-05 | key and button lights installed | owner: lights work; PLAY/STOP lights red (wanted green), REC red (fine) |
