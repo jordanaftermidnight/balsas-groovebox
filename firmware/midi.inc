@@ -46,7 +46,7 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
     case ACT_ALL_OFF:
         if (a.a == 120)                                  // all sound off: the echoes and the room too
-            gb_fx_silence();
+            gb_effects_silence();
         if (a.part < GB_PARTS)
             notemap_reset(&midi_map[a.part]);
         gb_part_all_off(a.part);

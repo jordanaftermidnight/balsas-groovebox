@@ -87,6 +87,23 @@ static void command(char c)
         bench_set(c - '0');
         return;
     }
+    if (c == 'w') {                                  // test: how many voices' work the effects count as, 0..8
+        static uint8_t weight = 3;
+        uint32_t f;
+        weight = (uint8_t)((weight + 1u) % 9u);
+        f = irq_save();
+        gb_fx_weight(weight);
+        worst_us = 0;                                // measure this setting
+        irq_restore(f);
+        putd("weight=", weight);
+        puts_("\r\n");
+        return;
+    }
+    if (c == 'W') {                                  // test: start the slowest-block figure again
+        worst_us = 0;
+        puts_("worst reset\r\n");
+        return;
+    }
     if (c == 'K') {                                   // test: spoil a word the second core checks; it should retire
         core_pattern[7] ^= 0x00200000u;
         puts_("second core: memory check spoiled\r\n");
@@ -94,7 +111,7 @@ static void command(char c)
     }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, 0-4 test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, 0-4 test voices\r\n");
         break;
     case 'p':
         status();

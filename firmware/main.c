@@ -176,7 +176,7 @@ static void app_main(void)
                 ota_session();                        // returns only if nothing was committed
                 midi_discard();                       // what arrived meanwhile is stale
                 gb_panic();
-                gb_fx_silence();
+                gb_effects_silence();
                 midi_maps_reset();
                 audio_resume();
             }
