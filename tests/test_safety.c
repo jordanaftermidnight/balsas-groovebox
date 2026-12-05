@@ -5,6 +5,7 @@
 #include "../firmware/safety.h"
 #include "../firmware/audio_logic.h"
 #include "../firmware/midi_logic.h"
+#include "../firmware/cores.h"
 
 static void test_garbage_ram_never_enters_update(void) {
     guard_t g = {0xDEADBEEF, 0xFFFFFFFF, 7, 0xAAAA, 5};
@@ -273,7 +274,27 @@ static void channels_13_and_14_reach_the_new_parts(void) {
     assert(MIDI_DRUMS == 5 && midi_part(12) == 3 && midi_part(13) == 4 && midi_part(14) == -1);
     assert(midi_part(0) == 2 && midi_part(7) == 2 && midi_part(9) == MIDI_DRUMS && midi_part(10) == 0 && midi_part(11) == 1);
 }
+// the second core reads a known pattern on every job: 64 words a time, all of it in 16 jobs
+static uint32_t pattern_[CHECK_WORDS];
+static void check_passes_a_whole_pattern_and_covers_it_in_16_steps(void) {
+    uint32_t at = 0, wrong = 0;
+    check_fill(pattern_);
+    for (int i = 0; i < 16; i++) wrong += check_step(pattern_, &at);
+    assert(wrong == 0 && at == CHECK_WORDS);
+    for (int i = 0; i < 40; i++) assert(check_step(pattern_, &at) == 0);
+}
+static void one_wrong_word_is_found_within_16_steps(void) {
+    for (uint32_t spot = 0; spot < CHECK_WORDS; spot += 97) {
+        uint32_t at = 321, wrong = 0;
+        check_fill(pattern_);
+        pattern_[spot] ^= 0x00200000u;                    /* the reported misread */
+        for (int i = 0; i < 16; i++) wrong += check_step(pattern_, &at);
+        assert(wrong >= 1);
+    }
+}
 int main(void) {
+    check_passes_a_whole_pattern_and_covers_it_in_16_steps();
+    one_wrong_word_is_found_within_16_steps();
     channels_13_and_14_reach_the_new_parts();
     drum_knobs_and_their_sel_layer();
     midi_channel_10_plays_drum_lanes();

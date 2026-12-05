@@ -110,6 +110,8 @@ static void view_build(view_t *v)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
     else if (bank_dirty)
         view_text(v, 7, 0, "SAVING AFTER NOTES  ");
+    else if (!fm1_cpu1_on)
+        view_text(v, 7, 0, "ONE CORE: RESTART   ");     // the second core is off
 }
 
 static int drawn_kind = -1;                         // what the screen holds: 0 a part, 1 slots, -1 anything

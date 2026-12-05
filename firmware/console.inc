@@ -60,6 +60,11 @@ static void status(void)
         putd("sound=", browse[selected].at);
         putd("changed=", browse[selected].changed);
     }
+    putd("cores=", fm1_cpu1_on ? 2u : 1u);
+    putd("gave=", fm1_cpu1_gave_up);
+    putd("jobs=", fm1_cpu1_mb.jobs);
+    putd("memerr=", core_mem_errors);
+    putd("stack=", fm1_cpu1_stack_used());
     putd("page=", panel.page);
     putd("key=", scaling.key);
     putd("scale=", scaling.scale);
@@ -76,9 +81,14 @@ static void command(char c)
         bench_set(c - '0');
         return;
     }
+    if (c == 'K') {                                   // test: spoil a word the second core checks; it should retire
+        core_pattern[7] ^= 0x00200000u;
+        puts_("second core: memory check spoiled\r\n");
+        return;
+    }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-4 test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, 0-4 test voices\r\n");
         break;
     case 'p':
         status();

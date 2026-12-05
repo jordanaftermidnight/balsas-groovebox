@@ -25,6 +25,7 @@
 #include "fm1_lcd_hw.h"
 #include "fm1_flash.h"
 #include "fm1_audio.h"
+#include "fm1_cpu1.h"
 #include "fm1_uart.h"
 #include "libc.c"
 #include "usb.c"
@@ -43,6 +44,7 @@
 #include "leds.h"
 #include "font.h"
 #include "view.h"
+#include "cores.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -71,6 +73,7 @@ static volatile uint8_t state_changed;                // something worth saving 
 static volatile uint8_t screen_dirty;                 // what is on screen changed elsewhere (MIDI, an upload)
 static uint8_t dot_stale;                             // the screen was cleared: draw the USB dot again
 static uint8_t countdown_on;                          // the update countdown covers the screen: draw nothing else
+#include "cores.inc"
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
@@ -80,6 +83,7 @@ static void go_reboot(void)
 {
     guard_ok(&guard);
     audio_stop();
+    cores_off();
     fm1_delay_ms(30);
     usb_detach();
     fm1_reboot();
@@ -88,6 +92,7 @@ static void go_update_mode(void)
 {
     guard_ok(&guard);
     audio_stop();
+    cores_off();
     fm1_delay_ms(30);
     usb_detach();
     fm1_delay_ms(30);
@@ -106,6 +111,7 @@ static void fm1_fault(const fm1_crash_t *c)
 {
     (void)c;
     audio_on = 0;                                     // at once: no fade from a fault
+    cores_off();
     fm1_audio_stop();
     lcd_rect(0, 0, 240, 240, RED);
     fm1_delay_ms(1500);
@@ -137,6 +143,7 @@ static void app_main(void)
     usb_start();
     clock_start(&msclock, fm1_ticks());
     fm1_timer5_start(isr_timer5, 4);
+    cores_boot();                                     // the second core, before the audio runs: interrupts still off
     audio_init();                                     // attaches its vector: before fm1_guard_lock_top
     fm1_guard_lock_top();
     fm1_irq_enable_all();
@@ -159,6 +166,7 @@ static void app_main(void)
             usb.ota_req = 0;
             if (flash_ok) {
                 audio_stop();                         // the flash is about to be written
+                cores_off();
                 ota_session();                        // returns only if nothing was committed
                 midi_discard();                       // what arrived meanwhile is stale
                 gb_panic();

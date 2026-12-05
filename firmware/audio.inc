@@ -33,7 +33,7 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
     o = &abuf[fm1_audio_free_half() * HALF_WORDS];
     for (at = 0; at < HALF_FRAMES; at += GB_BLOCK) {
         float g = audio_gain_now, step = (audio_gain - g) * (0.25f / (float)GB_BLOCK);
-        gb_render(mono, GB_BLOCK);
+        cores_render(mono);
         for (i = 0; i < GB_BLOCK; i++) {
             g += step;
             o[2u * (at + i)] = o[2u * (at + i) + 1u] = sample_to_dac(mono[i], g);
