@@ -93,7 +93,7 @@ static void midi_poll(void)
     }
     for (n = uart_window(fm1_uart1_rx_take(), UART_RING, &uart_at, &uart_parser); n; n--) {
         uint8_t b = uart_ring[uart_at++ % UART_RING];
-        if (midi_byte(&uart_parser, b, &m))
+        if (midi_byte(&uart_parser, b, &m) == 1)
             midi_do(&m);
     }
 }

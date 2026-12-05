@@ -15,10 +15,10 @@ typedef struct { int kind, part, a, b; } midi_action_t;
 
 static int midi_data_bytes(uint8_t status) { return (status & 0xE0u) == 0xC0u ? 1 : 2; }
 
-// One byte from a serial line. 1 = a channel message is complete (running status kept; clock bytes ignored).
+// One byte from a serial line. 1 = a channel message is complete (running status kept), 2 = a clock tick.
 static int midi_byte(midi_parser_t *p, uint8_t b, midi_msg_t *out) {
     if (b >= 0xF8u)                              // real time: may come anywhere, changes nothing
-        return 0;
+        return b == 0xF8u ? 2 : 0;
     if (b >= 0x80u) {                            // system common and SysEx end running status
         p->status = b < 0xF0u ? b : 0u;
         p->have = 0;
@@ -48,6 +48,9 @@ static uint32_t uart_window(uint32_t n, uint32_t len, uint32_t *at, midi_parser_
     p->have = 0;
     return len;
 }
+
+// a clock tick as the USB driver queues it
+static int midi_usb_clock(uint32_t packet) { return (packet & 15u) == 15u && (uint8_t)(packet >> 8) == 0xF8u; }
 
 // One USB-MIDI event packet. 1 = a channel message.
 static int midi_usb(uint32_t packet, midi_msg_t *out) {

@@ -119,7 +119,7 @@ static void knob_covers_its_range_in_about_32_clicks(void) {
 /* encoder numbers as found on the unit: 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS */
 static int feed(midi_parser_t *p, const uint8_t *b, int n, midi_msg_t *out) {
     int got = 0;
-    for (int i = 0; i < n; i++) got += midi_byte(p, b[i], &out[got]);
+    for (int i = 0; i < n; i++) got += midi_byte(p, b[i], &out[got]) == 1;
     return got;
 }
 static void running_status_and_realtime_bytes(void) {
