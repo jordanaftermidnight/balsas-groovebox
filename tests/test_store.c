@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <assert.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,7 +10,7 @@
 static uint8_t flash[0x100000];
 static long budget = -1;                          // bytes that may still change; -1 = no limit
 static int fk_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, flash + off, n); return 0; }
-static void inside(uint32_t off, uint32_t n) { assert(off >= STORE_BASE && off + n <= 0xE0000u); }
+static void inside(uint32_t off, uint32_t n) { assert(off >= SOUNDS_BASE && off + n <= 0xE0000u); }
 static int fk_erase(uint32_t off) {
     inside(off, 4096);
     assert(!(off & 4095u));
@@ -43,6 +44,10 @@ static state_t sample(int k) {
     for (int p = 0; p < 3; p++)
         for (int i = 0; i < 11; i++) s.patch[p][i] = (uint8_t)((k * 7 + p * 11 + i) % 128);
     for (int p = 0; p < 3; p++) s.patch[p][4] = (uint8_t)(k % 3);    // the filter mode
+    for (int p = 0; p < 3; p++) {
+        s.ext[p][SP_BEND - 11] = 2; s.at[p] = 1;
+        for (int i = 0; i < SP_COUNT; i++) s.edit[p][i] = PARAMS[i].def;
+    }
     return s;
 }
 static int same(const state_t *a, const state_t *b) { return !memcmp(a, b, sizeof *a); }
@@ -96,10 +101,10 @@ static void shorter_or_longer_payload_of_a_newer_version_loads_known_fields(void
     blank();
     memcpy(longer, &a, sizeof a);
     memset(longer + sizeof a, 0x5A, 40);
-    assert(store_write_record(&io, 3, 0, 2, 7, longer, sizeof longer) == 0);
+    assert(store_write_record(&io, STORE_BASE + 3 * 2 * 4096, 0, 2, 7, longer, sizeof longer) == 0);
     assert(store_load(&io, 3, &out) && same(&out, &a));
     blank();
-    assert(store_write_record(&io, 3, 0, 2, 7, (const uint8_t *)&a, 13) == 0);    // selected, slot, one patch
+    assert(store_write_record(&io, STORE_BASE + 3 * 2 * 4096, 0, 2, 7, (const uint8_t *)&a, 13) == 0);    // selected, slot, one patch
     assert(store_load(&io, 3, &out));
     assert(out.selected == a.selected && !memcmp(out.patch[0], a.patch[0], 11));
     assert(out.patch[1][2] == 90);                // the rest: the default sound
@@ -170,7 +175,7 @@ static void slot_view_stays_while_saving_or_reporting(void) {
 static void version_1_save_loads_with_default_drums(void) {
     state_t a = sample(8), out;
     blank();
-    assert(store_write_record(&io, 3, 0, 1, 7, (const uint8_t *)&a, 40) == 0);
+    assert(store_write_record(&io, STORE_BASE + 3 * 2 * 4096, 0, 1, 7, (const uint8_t *)&a, 40) == 0);
     assert(store_load(&io, 3, &out));
     assert(out.selected == a.selected && !memcmp(out.patch, a.patch, sizeof a.patch) && out.kit == 0);
     for (int l = 0; l < 8; l++) assert(out.lane[l][0] == 100 && out.lane[l][1] == 64 && out.lane[l][2] == 127);
@@ -185,12 +190,133 @@ static void version_2_keeps_kit_lanes_and_the_drum_part(void) {
 static void version_2_save_loads_with_neutral_shaping(void) {
     state_t a = sample(4), out;
     blank();
-    assert(store_write_record(&io, 2, 0, 2, 7, (const uint8_t *)&a, 65) == 0);
+    assert(store_write_record(&io, STORE_BASE + 2 * 2 * 4096, 0, 2, 7, (const uint8_t *)&a, 65) == 0);
     assert(store_load(&io, 2, &out) && out.kit == a.kit && !memcmp(out.lane, a.lane, sizeof a.lane));
     for (int l = 0; l < 8; l++)
         assert(out.shape[l][0] == 64 && out.shape[l][1] == 64 && !out.shape[l][2] && !out.shape[l][3] && !out.shape[l][4]);
 }
+// ---- version 4 and the owner's sounds ----
+static void version_3_save_loads_with_new_settings_at_defaults_and_marked_changed(void) {
+    state_t a = sample(3), out;
+    blank();
+    assert(store_write_record(&io, STORE_BASE + 4 * 2 * 4096, 0, 3, 7, (const uint8_t *)&a, offsetof(state_t, ext)) == 0);
+    assert(store_load(&io, 4, &out));
+    assert(!memcmp(out.patch, a.patch, sizeof a.patch) && !memcmp(out.shape, a.shape, sizeof a.shape));
+    for (int p = 0; p < 3; p++) {
+        for (int i = 0; i < SP_COUNT - 11; i++) assert(out.ext[p][i] == PARAMS[11 + i].def);
+        assert(out.at[p] == 0 && out.changed[p] == 1 && out.has_edit[p] == 0);
+    }
+}
+static void nothing_stored_starts_at_sound_one(void) {
+    state_t s;
+    state_defaults(&s);
+    for (int p = 0; p < 3; p++) assert(s.at[p] == 1 && !s.changed[p] && !s.has_edit[p]);
+    state_t t = s;
+    state_clamp(&t);
+    assert(same(&s, &t));                          /* the defaults are in range */
+}
+static void version_4_round_trips_edited_sounds(void) {
+    state_t a = sample(6), out;
+    blank();
+    for (int p = 0; p < 3; p++) {
+        a.at[p] = (uint8_t)(40 + p); a.changed[p] = 1; a.has_edit[p] = 1; a.base[p] = (uint8_t)(5 + p); a.edit_base[p] = 9;
+        for (int i = 0; i < SP_COUNT; i++) a.edit[p][i] = PARAMS[i].max;
+        a.ext[p][SP_LFO_DEPTH - 11] = 99;
+    }
+    assert(store_save(&io, 5, &a) == 0 && store_load(&io, 5, &out) && same(&a, &out));
+}
+static void clamp_covers_new_fields(void) {
+    state_t s;
+    memset(&s, 0xFF, sizeof s);
+    state_clamp(&s);
+    for (int p = 0; p < 3; p++) {
+        for (int i = 0; i < SP_COUNT - 11; i++) assert(s.ext[p][i] >= PARAMS[11 + i].min && s.ext[p][i] <= PARAMS[11 + i].max);
+        for (int i = 0; i < SP_COUNT; i++) assert(s.edit[p][i] >= PARAMS[i].min && s.edit[p][i] <= PARAMS[i].max);
+        assert(s.at[p] <= SOUND_FACTORY + SOUND_USER && s.changed[p] <= 1 && s.has_edit[p] <= 1);
+        assert(s.base[p] < SOUND_FACTORY && s.edit_base[p] < SOUND_FACTORY);
+    }
+}
+static void slot_load_keeps_the_current_edited_sounds(void) {
+    state_t now = sample(1), slot = sample(2);
+    for (int p = 0; p < 3; p++) {
+        now.has_edit[p] = 1; now.edit[p][SP_CUTOFF] = (uint8_t)(20 + p); now.edit_base[p] = 3;
+        slot.has_edit[p] = 0; slot.changed[p] = 1; slot.at[p] = 7;
+    }
+    state_from_slot(&slot, &now);
+    for (int p = 0; p < 3; p++) {
+        assert(slot.has_edit[p] && slot.edit[p][SP_CUTOFF] == 20 + p && slot.edit_base[p] == 3);
+        assert(!slot.changed[p] && slot.at[p] == 7);
+    }
+}
+static soundbank_t some_bank(int k) {
+    soundbank_t b;
+    memset(&b, 0, sizeof b);
+    for (int n = k % 3; n < SOUND_USER; n += 3) {
+        for (int i = 0; i < SP_COUNT; i++) b.user[n].v[i] = PARAMS[i].def;
+        b.user[n].v[SP_CUTOFF] = (uint8_t)((n + k) % 128);
+        b.user[n].base = (uint8_t)(n % SOUND_FACTORY);
+        b.user[n].used = 1;
+    }
+    return b;
+}
+static int empty_bank(const soundbank_t *b) { soundbank_t z; memset(&z, 0, sizeof z); return !memcmp(b, &z, sizeof z); }
+static void bank_blank_or_foreign_is_empty(void) {
+    soundbank_t out = some_bank(1);
+    blank();
+    assert(!bank_load(&io, &out) && empty_bank(&out));
+    for (uint32_t i = SOUNDS_BASE; i < SOUNDS_BASE + 8192; i++) flash[i] = (uint8_t)(i * 37 + (i >> 7));
+    out = some_bank(1);
+    assert(!bank_load(&io, &out) && empty_bank(&out));
+}
+static void bank_round_trips(void) {
+    soundbank_t a = some_bank(1), b = some_bank(2), out;
+    blank();
+    assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && !memcmp(&a, &out, sizeof a));
+    assert(bank_save(&io, &b) == 0 && bank_load(&io, &out) && !memcmp(&b, &out, sizeof b));
+}
+static void bank_cut_at_any_byte_keeps_old_or_new(void) {
+    soundbank_t a = some_bank(1), b = some_bank(2), c = some_bank(3), out;
+    for (long cut = 0; cut < 4096 + 1600; cut += 7) {
+        blank();
+        assert(bank_save(&io, &a) == 0 && bank_save(&io, &b) == 0);
+        budget = cut;
+        const int rc = bank_save(&io, &c);
+        budget = -1;
+        assert(bank_load(&io, &out));
+        assert(!memcmp(&out, &b, sizeof b) || !memcmp(&out, &c, sizeof c));
+        assert(rc != 0 || !memcmp(&out, &c, sizeof c));
+    }
+}
+static void bank_values_are_clamped(void) {
+    soundbank_t a, out;
+    blank();
+    memset(&a, 0xFF, sizeof a);
+    assert(bank_save(&io, &a) == 0 && bank_load(&io, &out));
+    for (int n = 0; n < SOUND_USER; n++) {
+        for (int i = 0; i < SP_COUNT; i++) assert(out.user[n].v[i] >= PARAMS[i].min && out.user[n].v[i] <= PARAMS[i].max);
+        assert(out.user[n].base < SOUND_FACTORY && out.user[n].used <= 1);
+    }
+}
+static void bank_and_slots_do_not_overlap_and_stay_inside(void) {
+    soundbank_t b = some_bank(1), out;
+    state_t s = sample(1), back;
+    blank();
+    assert(SOUNDS_BASE + 2 * 4096 == STORE_BASE);
+    assert(bank_save(&io, &b) == 0 && bank_save(&io, &b) == 0);
+    for (int o = 0; o < STORE_OBJECTS; o++) assert(store_save(&io, o, &s) == 0 && store_save(&io, o, &s) == 0);
+    assert(bank_load(&io, &out) && !memcmp(&out, &b, sizeof b) && store_load(&io, 0, &back) && same(&back, &s));
+}
 int main(void) {
+    version_3_save_loads_with_new_settings_at_defaults_and_marked_changed();
+    nothing_stored_starts_at_sound_one();
+    version_4_round_trips_edited_sounds();
+    clamp_covers_new_fields();
+    slot_load_keeps_the_current_edited_sounds();
+    bank_blank_or_foreign_is_empty();
+    bank_round_trips();
+    bank_cut_at_any_byte_keeps_old_or_new();
+    bank_values_are_clamped();
+    bank_and_slots_do_not_overlap_and_stay_inside();
     version_2_save_loads_with_neutral_shaping();
     version_1_save_loads_with_default_drums();
     version_2_keeps_kit_lanes_and_the_drum_part();

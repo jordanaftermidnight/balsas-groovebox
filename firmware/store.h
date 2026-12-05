@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saving: nine objects (the autosaved state and slots 1..8), each two flash sectors. A save writes the copy that is
-// not current, payload first and header last, so a power cut leaves the old one. No hardware access.
+// not current, payload first and header last, so a power cut leaves the old one. The owner's 32 sounds are one more
+// such pair, below the slots. No hardware access.
 #ifndef STORE_H
 #define STORE_H
+#include <stddef.h>
 #include <stdint.h>
+#include "sounds.h"
 
 #define STORE_BASE 0xCE000u                       // 18 sectors up to 0xE0000: nothing outside is ever touched
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 3u
+#define STORE_VERSION 4u
+#define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
+#define STORE_EXT (SP_COUNT - 11)                 // the sound settings added after version 3
 #define STORE_HEAD 16u
 #define STORE_PAYLOAD_MAX (STORE_SECTOR - STORE_HEAD)
 #define AUTOSAVE_MS 3000u
 
-// Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping. Later versions only append: older firmware reads the part it knows.
+// Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping, version 4 the newer sound settings and
+// each part's place in the sound list with its EDITED sound. Later versions only append: older firmware reads the part
+// it knows.
 typedef struct {
     uint8_t selected, slot;
     uint8_t patch[3][11];                         // gb_patch_t's fields in order
@@ -22,6 +29,10 @@ typedef struct {
     uint8_t kit;
     uint8_t lane[8][3];                           // level, tune, decay
     uint8_t shape[8][5];                          // sweep, filter, drive, crunch, delay send
+    uint8_t ext[3][STORE_EXT];                    // settings 11.. of each part's sound
+    uint8_t at[3], changed[3], has_edit[3], base[3];      // browse_t, without the edited values
+    uint8_t edit[3][SP_COUNT];
+    uint8_t edit_base[3];
 } state_t;
 
 typedef struct {
@@ -53,8 +64,14 @@ static void state_defaults(state_t *s) {
     for (i = 0; i < sizeof *s; i++)
         ((uint8_t *)s)[i] = 0;
     s->selected = 2;
-    for (p = 0; p < 3; p++)
+    for (p = 0; p < 3; p++) {
         st_copy(s->patch[p], sound, sizeof sound);
+        for (i = 0; i < STORE_EXT; i++)
+            s->ext[p][i] = PARAMS[11 + i].def;
+        for (i = 0; i < SP_COUNT; i++)
+            s->edit[p][i] = PARAMS[i].def;
+        s->at[p] = 1;
+    }
     for (p = 0; p < 8; p++) {
         s->lane[p][0] = 100;
         s->lane[p][1] = 64;
@@ -86,6 +103,18 @@ static void state_clamp(state_t *s) {
                 s->patch[p][i] = 127;
         if (s->patch[p][4] > 2)                   // the filter mode
             s->patch[p][4] = 2;
+        for (i = 0; i < STORE_EXT; i++)
+            s->ext[p][i] = param_clamp(11 + i, s->ext[p][i]);
+        for (i = 0; i < SP_COUNT; i++)
+            s->edit[p][i] = param_clamp(i, s->edit[p][i]);
+        if (s->at[p] > SOUND_FACTORY + SOUND_USER)
+            s->at[p] = 1;
+        s->changed[p] = s->changed[p] != 0;
+        s->has_edit[p] = s->has_edit[p] != 0;
+        if (s->base[p] >= SOUND_FACTORY)
+            s->base[p] = 0;
+        if (s->edit_base[p] >= SOUND_FACTORY)
+            s->edit_base[p] = 0;
     }
 }
 
@@ -99,20 +128,21 @@ static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) {   // CRC-3
     return c;
 }
 
-static uint32_t store_off(int obj, int copy) { return STORE_BASE + (uint32_t)(obj * 2 + copy) * STORE_SECTOR; }
+// a pair: the first of two sectors that hold copies of one record
+static uint32_t store_pair(int obj) { return STORE_BASE + (uint32_t)obj * 2u * STORE_SECTOR; }
 
 typedef struct { uint32_t magic; uint16_t version, len; uint32_t seq, crc; } store_head_t;
 
 // 1 = a whole, undamaged record; *h filled in
-static int store_check(const flash_io_t *io, int obj, int copy, store_head_t *h) {
+static int store_check(const flash_io_t *io, uint32_t pair, int copy, store_head_t *h) {
     uint8_t chunk[64];
-    uint32_t at, n, c;
-    if (io->read(store_off(obj, copy), h, STORE_HEAD) || h->magic != STORE_MAGIC || h->len > STORE_PAYLOAD_MAX)
+    uint32_t at, n, c, off = pair + (uint32_t)copy * STORE_SECTOR;
+    if (io->read(off, h, STORE_HEAD) || h->magic != STORE_MAGIC || h->len > STORE_PAYLOAD_MAX)
         return 0;
     c = store_crc(0xFFFFFFFFu, (const uint8_t *)&h->version, 8);        // version, len, seq
     for (at = 0; at < h->len; at += n) {
         n = h->len - at > sizeof chunk ? (uint32_t)sizeof chunk : h->len - at;
-        if (io->read(store_off(obj, copy) + STORE_HEAD + at, chunk, n))
+        if (io->read(off + STORE_HEAD + at, chunk, n))
             return 0;
         c = store_crc(c, chunk, n);
     }
@@ -120,9 +150,9 @@ static int store_check(const flash_io_t *io, int obj, int copy, store_head_t *h)
 }
 
 // the newer good copy, -1 if neither is good
-static int store_current(const flash_io_t *io, int obj, store_head_t *h) {
+static int store_current(const flash_io_t *io, uint32_t pair, store_head_t *h) {
     store_head_t a, b;
-    int ga = store_check(io, obj, 0, &a), gb = store_check(io, obj, 1, &b);
+    int ga = store_check(io, pair, 0, &a), gb = store_check(io, pair, 1, &b);
     if (ga && (!gb || (int32_t)(a.seq - b.seq) > 0)) {
         *h = a;
         return 0;
@@ -133,42 +163,94 @@ static int store_current(const flash_io_t *io, int obj, store_head_t *h) {
     return 1;
 }
 
-static int store_write_record(const flash_io_t *io, int obj, int copy, uint16_t version, uint32_t seq,
+static int store_write_record(const flash_io_t *io, uint32_t pair, int copy, uint16_t version, uint32_t seq,
                               const uint8_t *payload, uint32_t len) {
     store_head_t h = {STORE_MAGIC, version, (uint16_t)len, seq, 0}, back;
-    if (obj < 0 || obj >= STORE_OBJECTS || len > STORE_PAYLOAD_MAX)
+    uint32_t off = pair + (uint32_t)copy * STORE_SECTOR;
+    if (len > STORE_PAYLOAD_MAX)
         return -1;
     h.crc = ~store_crc(store_crc(0xFFFFFFFFu, (const uint8_t *)&h.version, 8), payload, len);
-    if (io->erase(store_off(obj, copy)) || io->prog(store_off(obj, copy) + STORE_HEAD, payload, len)
-        || io->prog(store_off(obj, copy), &h, STORE_HEAD))
+    if (io->erase(off) || io->prog(off + STORE_HEAD, payload, len) || io->prog(off, &h, STORE_HEAD))
         return -2;
-    return store_check(io, obj, copy, &back) && back.crc == h.crc ? 0 : -3;
+    return store_check(io, pair, copy, &back) && back.crc == h.crc ? 0 : -3;
 }
 
 // 1 = found a good copy; *out is then complete and in range
 static int store_load(const flash_io_t *io, int obj, state_t *out) {
     store_head_t h;
     int copy;
-    if (obj < 0 || obj >= STORE_OBJECTS || (copy = store_current(io, obj, &h)) < 0)
+    if (obj < 0 || obj >= STORE_OBJECTS || (copy = store_current(io, store_pair(obj), &h)) < 0)
         return 0;
     state_defaults(out);
-    if (io->read(store_off(obj, copy) + STORE_HEAD, out, h.len < sizeof *out ? h.len : (uint32_t)sizeof *out))
+    if (io->read(store_pair(obj) + (uint32_t)copy * STORE_SECTOR + STORE_HEAD, out,
+                 h.len < sizeof *out ? h.len : (uint32_t)sizeof *out))
         return 0;
+    if (h.len <= offsetof(state_t, ext)) {        // from before the sound list: browsing must keep its sounds
+        int p;
+        for (p = 0; p < 3; p++) {
+            out->at[p] = 0;
+            out->changed[p] = 1;
+        }
+    }
     state_clamp(out);
     return 1;
 }
 
-// 0 = written and read back
-static int store_save(const flash_io_t *io, int obj, const state_t *in) {
+// writes the copy that is not current. 0 = written and read back
+static int store_next(const flash_io_t *io, uint32_t pair, uint16_t version, const void *data, uint32_t len) {
     store_head_t h;
-    int copy;
     uint32_t seq = 1;
-    if (obj < 0 || obj >= STORE_OBJECTS)
-        return -1;
-    copy = store_current(io, obj, &h);
+    int copy = store_current(io, pair, &h);
     if (copy >= 0)
         seq = h.seq + 1u;
-    return store_write_record(io, obj, copy == 0 ? 1 : 0, STORE_VERSION, seq, (const uint8_t *)in, sizeof *in);
+    return store_write_record(io, pair, copy == 0 ? 1 : 0, version, seq, (const uint8_t *)data, len);
+}
+
+static int store_save(const flash_io_t *io, int obj, const state_t *in) {
+    if (obj < 0 || obj >= STORE_OBJECTS)
+        return -1;
+    return store_next(io, store_pair(obj), STORE_VERSION, in, sizeof *in);
+}
+
+// A slot load keeps the EDITED sounds of now (only the autosave brings them back), and what it loads counts as
+// unchanged: the slot already holds it.
+static void state_from_slot(state_t *loaded, const state_t *current) {
+    int p;
+    for (p = 0; p < 3; p++) {
+        loaded->changed[p] = 0;
+        loaded->has_edit[p] = current->has_edit[p];
+        loaded->edit_base[p] = current->edit_base[p];
+        st_copy(loaded->edit[p], current->edit[p], sizeof loaded->edit[p]);
+    }
+}
+
+// The owner's sounds. 1 = found; else the bank is empty.
+static int bank_load(const flash_io_t *io, soundbank_t *b) {
+    store_head_t h;
+    int copy = store_current(io, SOUNDS_BASE, &h), n, i;
+    for (i = 0; i < (int)sizeof *b; i++)
+        ((uint8_t *)b)[i] = 0;
+    if (copy < 0 || h.len != sizeof *b
+        || io->read(SOUNDS_BASE + (uint32_t)copy * STORE_SECTOR + STORE_HEAD, b, sizeof *b))
+        return 0;
+    for (n = 0; n < SOUND_USER; n++) {
+        sound_t *s = &b->user[n];
+        if (!s->used) {                           // an empty place holds nothing
+            for (i = 0; i < (int)sizeof *s; i++)
+                ((uint8_t *)s)[i] = 0;
+            continue;
+        }
+        for (i = 0; i < SP_COUNT; i++)
+            s->v[i] = param_clamp(i, s->v[i]);
+        if (s->base >= SOUND_FACTORY)
+            s->base = 0;
+        s->used = s->used != 0;
+    }
+    return 1;
+}
+
+static int bank_save(const flash_io_t *io, const soundbank_t *b) {
+    return store_next(io, SOUNDS_BASE, 1, b, sizeof *b);
 }
 
 // A save asked for while notes sound. It keeps its own copy of the state, so a load or a knob turned while it waits

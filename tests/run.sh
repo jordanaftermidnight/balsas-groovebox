@@ -11,7 +11,7 @@ c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_engine 
 build/test_engine
 c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_sounds tests/test_sounds.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
 build/test_sounds
-cc -std=c99 -Wall -Werror -o build/test_store tests/test_store.c
+cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_store tests/test_store.c
 build/test_store
 c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibalsas/core/src -o build/test_drums tests/test_drums.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
 build/test_drums

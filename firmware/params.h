@@ -22,11 +22,12 @@ static const param_t PARAMS[SP_COUNT] = {
     {"BEND", 1, 24, 1, 2, 0},        {"VOICE", 0, 1, 1, 0, 0},
 };
 
-static int param_apply(int id, int value, int detents) {
+static uint8_t param_clamp(int id, int v) {
     const param_t *p = &PARAMS[id];
-    int v = value + detents * p->step;
-    return v < p->min ? p->min : v > p->max ? p->max : v;
+    return (uint8_t)(v < p->min ? p->min : v > p->max ? p->max : v);
 }
+
+static int param_apply(int id, int value, int detents) { return param_clamp(id, value + detents * PARAMS[id].step); }
 
 // the words of a setting that is a choice, else 0
 static const char *param_word(int id, int value) {
