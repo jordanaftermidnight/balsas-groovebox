@@ -116,3 +116,5 @@
 | 2026-12-06 | MIDI clock from the Mac over USB: 100, 140, 87, 110, 150, 70, 130 BPM | tempo shown matched each (one reading 101 at 100), held after the clock stopped; save count unchanged over a whole run with the unit untouched; no late blocks |
 | 2026-12-06 | effects build: update mode by OCT- + OCT+; crash tests X and Y | owner: update mode passed. X: update mode after 5.4 s. Y: two boots crashed after 3 s, update mode after 11.1 s |
 | 2026-12-06 | effects: old sounds and sets after the update; echoes against the beat | owner: loaded dry; echoes in time. Merged |
+| 2026-12-06 | menu, undo build (menu-undo 59b132b): old saves; LOAD, CLEAR, INIT; undo and redo; the guide against the unit | owner: all works as it should |
+| 2026-12-06 | menu, undo build: update mode by OCT- + OCT+; crash tests X and Y | update mode by keys done by the owner. X: update mode after 5.4 s. Y: two boots crashed after 3 s, update mode after 11.3 s |
