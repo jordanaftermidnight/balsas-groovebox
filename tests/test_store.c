@@ -565,7 +565,85 @@ static void the_wait_setting_is_stored_and_stays_over_a_set_load(void) {
     assert(slot.save_wait == 1);                                    // the instrument's habit, not the set's
 }
 
+// ---- clearing and starting over ----
+static void init_set_is_the_first_power_on(void) {
+    static soundbank_t bank;
+    state_t cur = sample(4), s;
+    cur.selected = 1; cur.save_wait = 1; cur.slot = 5; cur.key = 7; cur.scale = 3; cur.mode = 1; cur.bpm = 200;
+    cur.fx[FX_FEEDBACK] = 120; cur.kit = 2; cur.edit[1][SP_CUTOFF] = 9; cur.has_edit[1] = 1; cur.edit_send[4][1] = 55;
+    cur.has_edit2[1] = 1; cur.edit2[1][SP_CUTOFF] = 12; cur.edit_shape[1] = 3;
+    state_init(&s, &cur, &bank);
+    assert(s.selected == 1 && s.save_wait == 1 && s.slot == 0 && !s.key && !s.scale && !s.mode && s.bpm == 120 && !s.kit);
+    assert(!memcmp(s.fx, FX_DEFAULT, FX_COUNT));
+    for (int p = 0; p < 5; p++) {
+        uint8_t v[SP_COUNT];
+        browse_t b, was;
+        uint8_t w[SP_COUNT];
+        const soundlist_t list = sound_list(&bank, p);
+        state_get_part(&s, p, v, &b);
+        state_get_part(&cur, p, w, &was);
+        for (int i = 0; i < SP_COUNT; i++) assert(v[i] == list.factory[0][i] || (i == SP_SHAPE && p >= 3));
+        assert(b.at == 1 && !b.changed && b.base == 0 && b.has_edit == was.has_edit);
+        if (was.has_edit) assert(!memcmp(&b.edit, &was.edit, sizeof b.edit));
+    }
+    for (int l = 0; l < 8; l++)
+        assert(s.lane[l][0] == 100 && s.lane[l][1] == 64 && s.lane[l][2] == 127 && s.shape[l][0] == 64
+               && s.shape[l][1] == 64 && !s.shape[l][2] && !s.shape[l][3] && !s.shape[l][4]);
+    state_t t = s;
+    state_clamp(&t);
+    assert(same(&s, &t));
+}
+static void init_drums_keeps_the_kit_and_the_rest(void) {
+    state_t s = sample(3), was;
+    s.kit = 2; s.fx[FX_DRUM_REVERB] = 90; s.fx[FX_DRUM_CHORUS] = 80; s.fx[FX_FEEDBACK] = 99;
+    was = s;
+    state_init_drums(&s);
+    assert(s.kit == 2 && !s.fx[FX_DRUM_REVERB] && !s.fx[FX_DRUM_CHORUS] && s.fx[FX_FEEDBACK] == 99);
+    for (int l = 0; l < 8; l++)
+        assert(s.lane[l][0] == 100 && s.lane[l][2] == 127 && s.shape[l][0] == 64 && !s.shape[l][4]);
+    assert(!memcmp(s.patch, was.patch, sizeof s.patch) && s.selected == was.selected);
+}
+static void clear_a_set(void) {
+    state_t a = sample(2), b = sample(3), out;
+    blank();
+    assert(store_save(&io, 2, &a) == 0 && store_save(&io, 2, &b) == 0 && store_save(&io, 3, &a) == 0);
+    assert(store_clear(&io, 2) == 0 && !store_load(&io, 2, &out) && store_load(&io, 3, &out));
+    assert(store_clear(&io, 2) == 0);                       // twice is fine
+    assert(store_clear(&io, 0) != 0 && store_clear(&io, 9) != 0 && store_load(&io, 3, &out));
+}
+// the power fails during a clear: the set as it was, or nothing, never the version before
+static void clear_cut_at_any_byte(void) {
+    state_t a = sample(2), b = sample(3), out;
+    for (long cut = 0; cut <= 8300; cut += 7) {
+        blank();
+        assert(store_save(&io, 4, &a) == 0 && store_save(&io, 4, &b) == 0);
+        budget = cut;
+        store_clear(&io, 4);
+        budget = -1;
+        if (store_load(&io, 4, &out)) assert(same(&out, &b));
+    }
+}
+static void a_waiting_write_blocks_other_slots(void) {
+    static pending_t q;
+    state_t s = sample(1), out;
+    assert(!pending_blocks(&q, 3) && !pending_blocks(&q, 4));
+    pending_request(&q, 3, &s);
+    assert(!q.clear && !pending_blocks(&q, 3) && pending_blocks(&q, 4));
+    pending_clear_request(&q, 3);
+    assert(q.clear && q.slot == 3);
+    assert(pending_take(&q, 1, &out) == 0 && pending_take(&q, 0, &out) == 3 && q.clear && !pending_blocks(&q, 4));
+    pending_request(&q, 5, &s);
+    assert(!q.clear);
+    pending_clear_request(&q, 0); pending_clear_request(&q, 9);
+    assert(q.slot == 5);
+}
+
 int main(void) {
+    init_set_is_the_first_power_on();
+    init_drums_keeps_the_kit_and_the_rest();
+    clear_a_set();
+    clear_cut_at_any_byte();
+    a_waiting_write_blocks_other_slots();
     autosave_gives_the_echoes_fifteen_seconds();
     a_save_waits_as_set();
     the_wait_setting_is_stored_and_stays_over_a_set_load();

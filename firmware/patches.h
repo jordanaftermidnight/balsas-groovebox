@@ -71,6 +71,35 @@ static int part_turn_sound(int part, soundbank_t *bank, int dir) {
     irq_restore(f);
     return turned;
 }
+// to a position of the part's list (sounds_goto)
+static int part_goto_sound(int part, soundbank_t *bank, int at) {
+    uint8_t v[SP_COUNT];
+    int there;
+    const soundlist_t list = sound_list(bank, part);
+    uint32_t f = irq_save();
+    patch_values_locked(part, v);
+    there = sounds_goto(&browse[part], &list, at, v);
+    if (there) {
+        patch_apply_locked(part, v);
+        state_changed = 1;
+    }
+    irq_restore(f);
+    return there;
+}
+// the own place `place` of part's list was emptied: parts on it keep their sound, as a changed one
+static void parts_cleared(soundbank_t *bank, int part, int place) {
+    const soundlist_t cleared = sound_list(bank, part);
+    int p;
+    uint32_t f = irq_save();
+    for (p = 0; p < GB_PARTS; p++) {
+        const soundlist_t list = sound_list(bank, p);
+        if (list.user == cleared.user && browse[p].at == list.nfactory + 1 + place) {
+            sounds_changed(&browse[p]);
+            state_changed = 1;
+        }
+    }
+    irq_restore(f);
+}
 static void part_save_sound(int part, soundbank_t *bank, int place) {
     uint8_t v[SP_COUNT];
     const soundlist_t list = sound_list(bank, part);

@@ -231,7 +231,28 @@ static void a_sound_keeps_its_sends() {
     while (b.at && turn(-1)) {}
     assert(b.at == 0 && v[SP_SEND_REVERB] == 44 && v[SP_SEND_DELAY] == 90);
 }
+static void goto_loads_and_stashes() {
+    fresh(); turn(1); turn(1); tweak(21);                   // position 3, changed
+    assert(sounds_goto(&b, &list, 3, v) && b.at == 3 && v[SP_CUTOFF] == FACTORY[2][SP_CUTOFF] && !b.changed);
+    assert(sounds_goto(&b, &list, 0, v) && v[SP_CUTOFF] == 21);
+    assert(!sounds_goto(&b, &list, SOUND_FACTORY + 5, v) && v[SP_CUTOFF] == 21 && b.at == 0);   // an empty own place
+    assert(!sounds_goto(&b, &list, -1, v) && !sounds_goto(&b, &list, 99, v));
+    tweak(22);
+    assert(sounds_goto(&b, &list, 1, v) && v[SP_CUTOFF] == FACTORY[0][SP_CUTOFF]);            // INIT
+    assert(sounds_goto(&b, &list, 0, v) && v[SP_CUTOFF] == 22);
+}
+static void clear_empties_only_that_place() {
+    fresh();
+    tweak(31); sounds_save(&b, &list, 3, v); sounds_save(&b, &list, 4, v);
+    sounds_clear(&list, 3);
+    static const sound_t none = sound_t();
+    assert(!memcmp(&bank.user[3], &none, sizeof none) && bank.user[4].used);
+    sounds_clear(&list, -1); sounds_clear(&list, 99);
+    assert(bank.user[4].used);
+}
 int main() {
+    goto_loads_and_stashes();
+    clear_empties_only_that_place();
     a_sound_keeps_its_sends();
     lists_for_the_parts();
     browsing_stays_in_its_list();

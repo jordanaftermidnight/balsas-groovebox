@@ -85,7 +85,34 @@ static void sends_belong_to_the_sound(void) {
     }
 }
 
+// a cleared place: whoever plays it keeps playing, marked changed, and can still browse away and back
+static void parts_on_a_cleared_sound_are_marked(void) {
+    uint8_t v[SP_COUNT];
+    fresh();
+    patch_change(0, SP_CUTOFF, 41);
+    part_save_sound(0, &own, 4);                      /* parts 0..2 share a list */
+    restores = 0;
+    assert(part_goto_sound(2, &own, SOUND_FACTORY + 5) && patches[2].cutoff == 41);
+    one_protected_step();
+    part_save_sound(3, &own, 4);                      /* another list, same place number */
+    browse[0].changed = browse[2].changed = browse[3].changed = 0;
+    changed_flag = restores = 0;
+    sounds_clear(&(soundlist_t){FACTORY, FACTORY_NAME, SOUND_FACTORY, SOUND_USER, own.user}, 4);
+    parts_cleared(&own, 0, 4);
+    one_protected_step();
+    assert(browse[0].changed && browse[2].changed && !browse[1].changed && !browse[3].changed && changed_flag);
+    assert(patches[2].cutoff == 41);
+    const soundlist_t list = sound_list(&own, 2);
+    char name[21];
+    sounds_name(&browse[2], &list, name);
+    assert(!strncmp(name, "U05 ", 4) && name[strlen(name) - 1] == '*');
+    assert(part_turn_sound(2, &own, -1) && part_goto_sound(2, &own, 0));
+    patch_values(2, v);
+    assert(v[SP_CUTOFF] == 41);
+}
+
 int main(void) {
+    parts_on_a_cleared_sound_are_marked();
     sends_belong_to_the_sound();
     turning_save_stash_and_load_are_each_one_protected_step();
     a_midi_change_never_switches_interrupts();

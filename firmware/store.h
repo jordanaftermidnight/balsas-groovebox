@@ -68,6 +68,17 @@ static inline int st_same(const void *a, const void *b, uint32_t n) {
     return 1;
 }
 
+static void state_drum_defaults(state_t *s) {
+    int p, i;
+    for (p = 0; p < 8; p++) {
+        s->lane[p][0] = 100;
+        s->lane[p][1] = 64;
+        s->lane[p][2] = 127;
+        for (i = 0; i < 5; i++)
+            s->shape[p][i] = i < 2 ? 64 : 0;
+    }
+}
+
 static void state_defaults(state_t *s) {
     static const uint8_t sound[11] = {0, 64, 90, 30, 0, 2, 60, 100, 40, 40, 60};   // gb_default_patch
     int p;
@@ -88,13 +99,7 @@ static void state_defaults(state_t *s) {
             s->v2[p][i] = s->edit2[p][i] = PARAMS[i].def;
         s->at2[p] = 1;
     }
-    for (p = 0; p < 8; p++) {
-        s->lane[p][0] = 100;
-        s->lane[p][1] = 64;
-        s->lane[p][2] = 127;
-        s->shape[p][0] = 64;
-        s->shape[p][1] = 64;
-    }
+    state_drum_defaults(s);
     st_copy(s->fx, FX_DEFAULT, FX_COUNT);
     s->bpm = BPM_DEFAULT;
 }
@@ -399,17 +404,71 @@ static int bank_save(const flash_io_t *io, const soundbank_t *b) {
     return store_next(io, SOUNDS_BASE, 1, b, len);
 }
 
+// An emptied slot. The older copy goes first, so that a power cut leaves the newer one or nothing. 0 = empty.
+static int store_clear(const flash_io_t *io, int obj) {
+    store_head_t h;
+    uint32_t pair;
+    int copy, first;
+    if (obj < 1 || obj >= STORE_OBJECTS)
+        return -1;
+    pair = store_pair(obj);
+    copy = store_current(io, pair, &h);
+    first = copy == 0 ? 1 : 0;
+    if (io->erase(pair + (uint32_t)first * STORE_SECTOR) || io->erase(pair + (uint32_t)(1 - first) * STORE_SECTOR))
+        return -2;
+    return store_current(io, pair, &h) < 0 ? 0 : -3;
+}
+
+// The instrument as at first power on: every part on its list's first sound, drums, effects, tempo and scale at their
+// defaults. The part on screen, SAVE WAITS and the EDITED sounds stay as in current.
+static void state_init(state_t *s, const state_t *current, const soundbank_t *bank) {
+    int p, i;
+    state_defaults(s);
+    for (p = 0; p < 5; p++) {
+        const soundlist_t list = sound_list((soundbank_t *)bank, p);
+        uint8_t v[SP_COUNT], was_v[SP_COUNT];
+        browse_t b, was;
+        state_get_part(current, p, was_v, &was);
+        sounds_start(&b);
+        b.has_edit = was.has_edit;
+        st_copy(&b.edit, &was.edit, sizeof b.edit);
+        for (i = 0; i < SP_COUNT; i++)
+            v[i] = list.factory[0][i];
+        state_set_part(s, p, v, &b);
+    }
+    s->selected = current->selected;
+    s->save_wait = current->save_wait;
+    state_clamp(s);
+}
+
+static void state_init_drums(state_t *s) {
+    state_drum_defaults(s);
+    s->fx[FX_DRUM_REVERB] = FX_DEFAULT[FX_DRUM_REVERB];
+    s->fx[FX_DRUM_CHORUS] = FX_DEFAULT[FX_DRUM_CHORUS];
+}
+
 // A save asked for while notes sound. It keeps its own copy of the state, so a load or a knob turned while it waits
 // does not change what goes into the slot.
-typedef struct { int slot; state_t state; } pending_t;
+typedef struct { int slot; uint8_t clear; state_t state; } pending_t;   // clear: empty the slot instead
 
 static void pending_request(pending_t *p, int slot, const state_t *now_state) {
     if (slot < 1 || slot >= STORE_OBJECTS)
         return;
     p->slot = slot;
+    p->clear = 0;
     st_copy(&p->state, now_state, sizeof p->state);
     p->state.slot = (uint8_t)slot;
 }
+
+static void pending_clear_request(pending_t *p, int slot) {
+    if (slot < 1 || slot >= STORE_OBJECTS)
+        return;
+    p->slot = slot;
+    p->clear = 1;
+}
+
+// 1 = a write for another slot is waiting: asking for this one now would lose it
+static int pending_blocks(const pending_t *p, int slot) { return p->slot && p->slot != slot; }
 
 // the slot to write (and *out) once nothing sounds, else 0
 static int pending_take(pending_t *p, int voices, state_t *out) {

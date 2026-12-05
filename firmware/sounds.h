@@ -95,27 +95,41 @@ static int sounds_there(const browse_t *b, const soundlist_t *l, int at) {
     return at <= l->nfactory || l->user[at - l->nfactory - 1].used;
 }
 
-// One step along 00, the built-in sounds, the used own places; stops at the ends. 1 = v now holds another sound.
+// Position at: 0 EDITED, then the built-in sounds, then the own places. A changed sound is kept at 00 first, also
+// when at is where it is now. 1 = v holds that sound; 0 = nothing there.
+static int sounds_goto(browse_t *b, const soundlist_t *l, int at, uint8_t v[SP_COUNT]) {
+    if (at < 0 || at > l->nfactory + l->nuser || !sounds_there(b, l, at))
+        return 0;
+    sounds_stash(b, v);
+    b->at = (uint8_t)at;
+    if (at == 0) {
+        sound_get(&b->edit, v);
+        b->base = b->edit.base;
+    } else if (at <= l->nfactory) {
+        sound_values(v, l->factory[at - 1]);
+        b->base = (uint8_t)(at - 1);
+    } else {
+        sound_get(&l->user[at - l->nfactory - 1], v);
+        b->base = l->user[at - l->nfactory - 1].base;
+    }
+    return 1;
+}
+
+// One step along those positions, over empty ones; stops at the ends. 1 = v now holds another sound.
 static int sounds_turn(browse_t *b, const soundlist_t *l, int dir, uint8_t v[SP_COUNT]) {
     int next = b->at, step = dir > 0 ? 1 : -1, last = l->nfactory + l->nuser;
     do
         next += step;
     while (next >= 0 && next <= last && !sounds_there(b, l, next));
-    if (next < 0 || next > last)
-        return 0;
-    sounds_stash(b, v);
-    b->at = (uint8_t)next;
-    if (next == 0) {
-        sound_get(&b->edit, v);
-        b->base = b->edit.base;
-    } else if (next <= l->nfactory) {
-        sound_values(v, l->factory[next - 1]);
-        b->base = (uint8_t)(next - 1);
-    } else {
-        sound_get(&l->user[next - l->nfactory - 1], v);
-        b->base = l->user[next - l->nfactory - 1].base;
-    }
-    return 1;
+    return sounds_goto(b, l, next, v);
+}
+
+static void sounds_clear(const soundlist_t *l, int place) {
+    uint32_t i;
+    if (place < 0 || place >= l->nuser)
+        return;
+    for (i = 0; i < sizeof(sound_t); i++)
+        ((uint8_t *)&l->user[place])[i] = 0;
 }
 
 static void sounds_save(browse_t *b, const soundlist_t *l, int place, const uint8_t v[SP_COUNT]) {
