@@ -45,11 +45,14 @@ static int view_text(view_t *v, int row, int col, const char *s) {
 }
 
 // one setting: name, then a bar and the number for a 0..127 setting, else the word or number alone
-static void view_setting(view_t *v, int row, int id, int value) {
+static void view_setting(view_t *v, int row, int id, int value, int part) {
+    // timbre and colour mean something else on the wavetable and Bytebeat parts
+    static const char *const own[2][2] = {{"POSITION", "BRIGHT"}, {"FORMULA", "SHIFT"}};
+    const char *name = part >= 3 && (id == SP_TIMBRE || id == SP_COLOR) ? own[part - 3][id == SP_COLOR] : PARAMS[id].name;
     char t[8];
     int n = 0;
     param_text(id, value, t);
-    view_text(v, row, 0, PARAMS[id].name);
+    view_text(v, row, 0, name);
     if (PARAMS[id].step > 1) {
         while (t[n])
             n++;
@@ -60,13 +63,13 @@ static void view_setting(view_t *v, int row, int id, int value) {
     }
 }
 
-static void view_parts(view_t *v, int place) {          // 0 drums, 1..3 the synth parts 2..4
-    view_text(v, 0, 0, " DR  P2  P3  P4 ");
-    v->row[0].mark_from = (uint8_t)(place * 4);
-    v->row[0].mark_len = 4;
+static void view_parts(view_t *v, int place) {          // 0 drums, 1..5 the synth parts 2..6
+    view_text(v, 0, 0, "DR P2 P3 P4 P5 P6");
+    v->row[0].mark_from = (uint8_t)(place * 3);
+    v->row[0].mark_len = 2;
 }
 
-// part 0..2; sound: the name from sounds_name; place and held: for SAVE, the place offered and what is in it ("" empty)
+// part 0..4; sound: the name from sounds_name; place and held: for SAVE, the place offered and what is in it ("" empty)
 static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT], const char *sound, int place,
                        const char *held) {
     static const int8_t rows[PG_SAVE][6] = {
@@ -95,9 +98,9 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
     }
     for (i = 0; i < 6; i++)
         if (rows[page][i] != SP_NONE && (rows[page][i] != SP_MONO || part == 2))
-            view_setting(v, 2 + i, rows[page][i], val[rows[page][i]]);
+            view_setting(v, 2 + i, rows[page][i], val[rows[page][i]], part);
     if (page == PG_HOME)
-        view_text(v, 7, view_text(v, 7, 0, "SHAPE   "), "ANALOG");
+        view_text(v, 7, view_text(v, 7, 0, "SHAPE   "), part == 3 ? "WAVETABLE" : part == 4 ? "BYTEBEAT" : "ANALOG");
     else
         view_text(v, 1 + VIEW_ROWS - 2, 0, title[page]);
 }

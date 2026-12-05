@@ -151,7 +151,7 @@ static void channels_route(void) {
     for (int c = 0; c < 8; c++) assert(midi_part((uint8_t)c) == 2);
     assert(midi_part(10) == 0 && midi_part(11) == 1);
     assert(midi_part(8) == -1 && midi_part(9) == MIDI_DRUMS);
-    for (int c = 12; c < 16; c++) assert(midi_part((uint8_t)c) == -1);
+    for (int c = 14; c < 16; c++) assert(midi_part((uint8_t)c) == -1);   /* 13 and 14 are parts 5 and 6 */
 }
 static void cc_map(void) {
     assert(midi_cc_param(70) == SP_CUTOFF && midi_cc_param(71) == SP_RESONANCE && midi_cc_param(72) == SP_RELEASE);
@@ -271,7 +271,12 @@ static void drum_knobs_and_their_sel_layer(void) {
     for (uint32_t e = 0; e < 8; e++)
         if (e < 2 || e > 5) assert(drum_route(e, 0) == D_NONE && drum_route(e, 1) == D_NONE);
 }
+static void channels_13_and_14_reach_the_new_parts(void) {
+    assert(MIDI_DRUMS == 5 && midi_part(12) == 3 && midi_part(13) == 4 && midi_part(14) == -1);
+    assert(midi_part(0) == 2 && midi_part(7) == 2 && midi_part(9) == MIDI_DRUMS && midi_part(10) == 0 && midi_part(11) == 1);
+}
 int main(void) {
+    channels_13_and_14_reach_the_new_parts();
     drum_knobs_and_their_sel_layer();
     midi_channel_10_plays_drum_lanes();
     a_key_already_held_is_not_a_slot_key();

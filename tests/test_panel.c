@@ -112,8 +112,8 @@ static void save_starts_on_the_own_place_or_the_first_empty(void) {
 static void edit_keys_follow_the_unit(void) {
     for (int k = 0; k < 27; k++) {
         const int want = k == 1 ? EK_DRUMS : k == 3 ? EK_PART2 : k == 5 ? EK_PART3 : k == 8 ? EK_PART4
-                       : k == 15 ? EK_PITCH : k == 20 ? EK_MONO : k == 22 ? EK_POLY : EK_NONE;
-        assert(edit_key(k) == want);                            /* OP5 (10), OP6 (13), GLO (17): free */
+                       : k == 10 ? EK_PART5 : k == 13 ? EK_PART6 : k == 15 ? EK_PITCH : k == 20 ? EK_MONO : k == 22 ? EK_POLY : EK_NONE;
+        assert(edit_key(k) == want);                            /* GLO (17): free */
     }
     assert(edit_key(-1) == EK_NONE && edit_key(27) == EK_NONE);
 }

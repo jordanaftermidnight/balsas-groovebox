@@ -13,13 +13,13 @@
 
 typedef struct {
     uint32_t keys, buttons;                      // held
-    int part_place;                              // 0 drums, 1..3 parts 2..4
+    int part_place;                              // 0 drums, 1..5 parts 2..6
     int page, octave, mono;                      // mono: part 4's voice mode
 } led_in_t;
 typedef struct { uint64_t lit, glow; } leds_t;
 
 static void leds_work(const led_in_t *in, leds_t *out) {
-    static const uint8_t part_key[4] = {1, 3, 5, 8};          // OP1..OP4
+    static const uint8_t part_key[6] = {1, 3, 5, 8, 10, 13};  // OP1..OP6
     uint64_t lit = 0, glow = 0;
     int n, i;
     for (n = 0; n < 27; n++) {
@@ -48,7 +48,7 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_OCT_UP;
     if (in->buttons & (1u << BT_EDIT)) {
         static const uint8_t other[3] = {15, 20, 22};         // PIT, MONO, POLY
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < 6; i++) {
             glow |= (uint64_t)1 << LED_KEY(part_key[i]);
             if (i == in->part_place)
                 lit |= (uint64_t)1 << LED_KEY(part_key[i]);

@@ -114,14 +114,16 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
 }
 
 // With EDIT held the black keys are functions, as labelled on the unit: OP1 (key 1) .. POLY (key 22).
-// OP5 (10), OP6 (13) and GLO (17) have none yet.
-enum { EK_NONE, EK_DRUMS, EK_PART2, EK_PART3, EK_PART4, EK_PITCH, EK_MONO, EK_POLY };
+// GLO (17) has none yet.
+enum { EK_NONE, EK_DRUMS, EK_PART2, EK_PART3, EK_PART4, EK_PART5, EK_PART6, EK_PITCH, EK_MONO, EK_POLY };
 static int edit_key(int key) {
     switch (key) {
     case 1: return EK_DRUMS;
     case 3: return EK_PART2;
     case 5: return EK_PART3;
     case 8: return EK_PART4;
+    case 10: return EK_PART5;
+    case 13: return EK_PART6;
     case 15: return EK_PITCH;
     case 20: return EK_MONO;
     case 22: return EK_POLY;

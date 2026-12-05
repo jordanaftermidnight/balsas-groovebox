@@ -35,14 +35,14 @@ static void anything_held_is_lit(void) {
     assert(dark(KEY(3)) && !lit(KEY(2)));
 }
 static void edit_shows_the_functions_and_the_current_part(void) {
-    const int part_key[4] = {1, 3, 5, 8};
-    for (int place = 0; place < 4; place++) {
+    const int part_key[6] = {1, 3, 5, 8, 10, 13};
+    for (int place = 0; place < 6; place++) {
         fresh(); in.buttons = 1u << BT_EDIT; in.part_place = place; run();
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
             assert(i == place ? lit(KEY(part_key[i])) : glow(KEY(part_key[i])) && !lit(KEY(part_key[i])));
         assert(glow(KEY(15)) && glow(KEY(20)));                   /* PIT, MONO */
         assert(place == 3 ? lit(KEY(22)) : glow(KEY(22)));        /* POLY: lit while part 4 is poly */
-        assert(dark(KEY(10)) && dark(KEY(13)) && dark(KEY(17)));  /* OP5, OP6, GLO: nothing yet */
+        assert(dark(KEY(17)));                                    /* GLO: nothing yet */
         assert(lit(BT_EDIT));
     }
 }

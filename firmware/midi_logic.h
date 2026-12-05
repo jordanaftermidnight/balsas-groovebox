@@ -7,7 +7,7 @@
 
 typedef struct { uint8_t status, d1, d2; } midi_msg_t;
 typedef struct { uint8_t status, d1, have; } midi_parser_t;
-#define MIDI_DRUMS 3                             // the drum part's number here and on the panel
+#define MIDI_DRUMS 5                             // the drum part's number here and on the panel
 #define DRUM_NOTE_BASE 36                        // notes 36..43 are lanes 0..7
 
 enum { ACT_ON = 1, ACT_OFF, ACT_SUSTAIN, ACT_ALL_OFF, ACT_BEND, ACT_PARAM };
@@ -60,9 +60,10 @@ static int midi_usb(uint32_t packet, midi_msg_t *out) {
     return 1;
 }
 
-// Channel 0..15 -> part: channels 1..8 the poly part (2), 11 and 12 the mono parts (0, 1), 10 the drums.
+// Channel 0..15 -> part: channels 1..8 the poly part (2), 11 and 12 the mono parts (0, 1), 13 the wavetable part (3),
+// 14 the Bytebeat part (4), 10 the drums.
 static int midi_part(uint8_t channel0) {
-    return channel0 < 8u ? 2 : channel0 == 9u ? MIDI_DRUMS : channel0 == 10u ? 0 : channel0 == 11u ? 1 : -1;
+    return channel0 < 8u ? 2 : channel0 == 9u ? MIDI_DRUMS : channel0 == 10u ? 0 : channel0 == 11u ? 1 : channel0 == 12u ? 3 : channel0 == 13u ? 4 : -1;
 }
 
 // CC 74 is not used: it is the MPE "slide".

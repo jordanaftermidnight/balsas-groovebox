@@ -50,7 +50,7 @@ static void home_view_lists_the_spec_rows(void) {
     const char *want[6] = {"CUTOFF", "RESO", "TIMBRE", "COLOUR", "ENV AMT", "SHAPE"};
     for (int i = 0; i < 6; i++) assert(!strncmp(v.row[2 + i].text, want[i], strlen(want[i])));
     assert(strstr(v.row[0].text, "DR") && strstr(v.row[0].text, "P4"));
-    assert(v.row[0].mark_from == 12 && v.row[0].mark_len == 4);       /* part 4 */
+    assert(v.row[0].mark_from == 9 && v.row[0].mark_len == 2);        /* part 4 */
     assert(!strncmp(v.row[1].text, "01 INIT", 7));
     assert(v.row[2].bar == 90 && !strcmp(v.row[2].text + 17, " 90"));
     assert(v.row[7].bar < 0 && strstr(v.row[7].text, "ANALOG"));
@@ -140,7 +140,7 @@ static void screen_is_white_on_black_with_visible_empty_bars(void) {
 // parts 2 and 3 have one voice each: no choice to show
 static void voice_mode_shows_on_part_4_only(void) {
     view_t v;
-    for (int part = 0; part < 3; part++) {
+    for (int part = 0; part < 5; part++) {
         defaults();
         view_synth(&v, part, PG_PITCH, val, "01 INIT", 0, "");
         assert(has(&v, "VOICE") == (part == 2) && has(&v, "BEND"));
@@ -176,7 +176,31 @@ static void a_busy_row_does_not_starve_the_others(void) {
     view_draw_step(&shown, &want, &at, rect, blit);
     assert(shown.row[6].bar == 5);
 }
+static void part_list_fits_and_marks_each_part(void) {
+    view_t v; const uint8_t knob[4] = {0};
+    view_drums(&v, knob, 0, "kit 1", 0);
+    assert(!strncmp(v.row[0].text, "DR P2 P3 P4 P5 P6", 17) && v.row[0].mark_from == 0 && v.row[0].mark_len == 2);
+    for (int part = 0; part < 5; part++) {
+        defaults(); view_synth(&v, part, PG_HOME, val, "01 INIT", 0, "");
+        assert(v.row[0].mark_from == (part + 1) * 3 && v.row[0].mark_len == 2);
+    }
+}
+static void new_parts_name_their_knobs_and_shape(void) {
+    view_t v;
+    defaults(); view_synth(&v, 3, PG_HOME, val, "01 INIT", 0, "");
+    assert(!strncmp(v.row[4].text, "POSITION", 8) && !strncmp(v.row[5].text, "BRIGHT", 6) && strstr(v.row[7].text, "WAVETABLE"));
+    view_synth(&v, 4, PG_HOME, val, "01 INIT", 0, "");
+    assert(!strncmp(v.row[4].text, "FORMULA", 7) && !strncmp(v.row[5].text, "SHIFT", 5) && strstr(v.row[7].text, "BYTEBEAT"));
+    view_synth(&v, 1, PG_HOME, val, "01 INIT", 0, "");
+    assert(!strncmp(v.row[4].text, "TIMBRE", 6) && strstr(v.row[7].text, "ANALOG"));
+    for (int part = 0; part < 5; part++) {
+        view_synth(&v, part, PG_PITCH, val, "01 INIT", 0, "");
+        assert(has(&v, "VOICE") == (part == 2));
+    }
+}
 int main(void) {
+    part_list_fits_and_marks_each_part();
+    new_parts_name_their_knobs_and_shape();
     a_full_redraw_comes_one_row_at_a_time();
     a_busy_row_does_not_starve_the_others();
     voice_mode_shows_on_part_4_only();
