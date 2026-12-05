@@ -1,0 +1,229 @@
+# FM-1 groovebox: user guide
+
+Six parts (drums and five synths), a shared delay, reverb and chorus, played from the FM-1 or over MIDI.
+
+## The panel
+
+| Control | What it does |
+|---|---|
+| **MASTER** | Volume. |
+| **SELECT** | Depends on the page: filter envelope amount, turning pages, a menu choice. |
+| **ALGORITHM** | Shape on parts 2 to 4. In the SAVE menu: the action. |
+| **K1 to K4** | The four settings shown on screen, top to bottom. |
+| **PRESETS** | The part's sound, or the drum kit. In the SAVE menu: the place. |
+| **HOME** | Press: back to the home page, or cancel. Hold: load a set. |
+| **SAVE** | Opens the SAVE menu; press again to carry it out. |
+| **ENV** | Envelope pages. On GLO: redo. |
+| **LFO** | LFO page. |
+| **FX** | Effect pages. |
+| **SEL** | Synth parts: filter type and level. Drums: held, the second set of knobs. On GLO: undo. |
+| **GLO** | Key, scale, tempo, saving, undo. |
+| **EDIT** | Held: the black keys become functions. |
+| **OCT-, OCT+** | Octave down and up, three each way. Press both together for no shift. Hold both 5 s: update mode. |
+| **ARP, SEQ, PLAY/STOP, REC** | Nothing yet. |
+
+Press a page's button again to leave it. Lights: white keys and buttons glow; what is held or open is fully lit.
+
+## Parts
+
+| Part | Choose with | Voices | MIDI channel |
+|---|---|---|---|
+| Drums | EDIT + OP1 | 8 lanes | 10 |
+| 2 | EDIT + OP2 | 1 | 11 |
+| 3 | EDIT + OP3 | 1 | 12 |
+| 4 | EDIT + OP4 | 4, or 1 | 1 to 8 |
+| 5 (wavetable) | EDIT + OP5 | 1 | 13 |
+| 6 (Bytebeat) | EDIT + OP6 | 1 | 14 |
+
+The top line of the screen shows the parts, with yours marked. With EDIT held:
+
+- **PIT** opens the pitch page.
+- **MONO** and **POLY** set part 4 to one voice or four.
+
+## Playing
+
+The keys play the selected synth part at one strength. On the drums, the first eight white keys play kick, snare,
+closed hat, open hat, clap, tom, cymbal and rim.
+
+**Key and scale** (GLO) apply to the synth parts, from the keys and from MIDI:
+
+- **SNAP:** a note outside the scale moves to the nearest one in it.
+- **FOLD:** the white keys play the scale note by note from the root, and the black keys are silent. Over MIDI, notes
+  snap as above.
+
+Scales: chromatic (off), major, minor, dorian, pentatonic major and minor, blues, whole tone, harmonic minor,
+phrygian, lydian, mixolydian.
+
+## Pages of a synth part
+
+| Page | K1 | K2 | K3 | K4 | SELECT |
+|---|---|---|---|---|---|
+| Home | cutoff | resonance | see below | see below | filter envelope amount |
+| ENV 1/2 (volume) | attack | decay | sustain | release | to page 2 |
+| ENV 2/2 (filter) | envelope amount | envelope decay | | | back to page 1 |
+| LFO | wave | speed | depth | target | |
+| SEL (filter and level) | low, band or high pass | level | | | |
+| EDIT + PIT (pitch) | octave | semitones | glide | bend range | |
+
+LFO waves: triangle, saw, square, sample and hold. Targets: pitch, cutoff, timbre, volume.
+
+On the home page, **ALGORITHM** picks the shape of parts 2 to 4, and K3 and K4 take that shape's names:
+
+| Shape | K3 | K4 |
+|---|---|---|
+| Analog | morph | width |
+| PM | index | ratio |
+| Fold | gain | offset |
+| Warp | amount | bend |
+| Reso | reso | window |
+| Formant | vowel | shift |
+| Part 5, wavetable | position | bright |
+| Part 6, Bytebeat | formula | shift |
+
+## Drums
+
+| | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| Home | level | tune | decay | filter |
+| Home, SEL held | drive | sweep | crunch | delay send |
+
+The knobs change the lane you hit last. **PRESETS** picks the kit.
+
+## Effects
+
+One delay, one reverb and one chorus are shared. Each part chooses how much it sends to each. **FX** opens page 1;
+**SELECT** turns the pages.
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1, sends of this part | delay | reverb | chorus | |
+| 2, delay | time | feedback | filter | level |
+| 3, reverb | size | damping | from delay | level |
+| 4, chorus | speed | depth | | level |
+
+- **Time** is a note value: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/4D, 1/2. A value longer than
+  3 seconds is halved, and the screen says so.
+- **Feedback** near the top makes the echoes feed themselves. Turn it down to let them die.
+- **Filter:** in the middle it does nothing; to the left each echo gets darker, to the right thinner.
+- **From delay** sends the echoes into the reverb.
+- **Drums:** page 1 sets reverb and chorus for the whole kit (K2, K3). Delay is set lane by lane: drum home page,
+  SEL + K4.
+
+## Tempo
+
+The delay follows **MIDI clock** from USB or the TRS jack, from whichever sends first. Without clock it follows the
+**BPM** on GLO (40 to 240). When clock stops, its last tempo stays until you turn the BPM knob or load a set.
+
+## The GLO page
+
+| Control | Setting |
+|---|---|
+| K1 | key |
+| K2 | scale |
+| K3 | SNAP or FOLD |
+| K4 | BPM ("EXT" when it comes from MIDI clock) |
+| SELECT | SAVE WAITS: NOTES or ECHOES |
+| SEL | undo |
+| ENV | redo |
+
+## Sounds and sets: where things are kept
+
+**A sound** is one synth part's settings, its sends included. **A set** is the whole instrument: all parts, drums,
+effects, tempo and scale.
+
+| To | Do |
+|---|---|
+| Pick a sound | Turn **PRESETS**. First the built-in ones, then yours (**U01**...). |
+| Save a sound | **SAVE**, SELECT on SOUND, PRESETS picks the place, **SAVE**. |
+| Load your sound from the menu | **SAVE**, ALGORITHM on LOAD, PRESETS picks the place, **SAVE**. |
+| Load a set | Hold **HOME** and press one of the first eight white keys. Lit keys hold a set. |
+| Save a set | **SAVE**, SELECT on SET, PRESETS picks 1 to 8, **SAVE**. |
+
+Parts 2 to 4 share 32 built-in sounds and 32 places of your own. Part 5 and part 6 each have 16 and 16. Sound 01 in
+every list is **INIT**, a plain starting sound.
+
+**00 EDITED:** if you change a sound and turn to another without saving, the changed one waits at position 00. It is
+replaced the next time you change a different sound and turn away. A `*` after a name means it has been changed.
+
+**Autosave:** the instrument remembers where you left it. It writes about 3 seconds after your last change, once no
+notes are playing. While echoes ring it waits for them, but after 15 seconds without notes it writes anyway.
+
+## The SAVE menu
+
+| Control | In the menu |
+|---|---|
+| SELECT | what: SOUND or SET |
+| ALGORITHM | action: SAVE, LOAD, CLEAR, INIT |
+| PRESETS | place |
+| SAVE | do it |
+| HOME | cancel |
+
+The menu opens on SAVE and shows what the place holds.
+
+- **CLEAR** empties one of your sound places or a set. A part that is playing a cleared sound keeps it, marked `*`.
+- **INIT, sound:** the part takes sound 01 INIT. A changed sound waits at 00.
+- **INIT, set:** the whole instrument as when first switched on. Your saved sets and sounds are not touched, but the
+  autosave will remember the fresh state. Undo brings the old one back.
+- **INIT, drums** (SELECT on SOUND with the drums chosen): lane settings and drum effect sends back to default. The kit
+  stays.
+
+If a press would do nothing (loading or clearing an empty place), the menu stays open.
+
+**Writing and sound.** Saving and clearing write to memory, which mutes the instrument for a moment. A write waits
+until no notes are playing. With **SAVE WAITS ECHOES** it also waits for the echoes to die. Otherwise the sound fades
+out, pauses and fades back. The key lights dim while it writes. While one set is waiting to be written, another set
+cannot be saved, loaded or cleared: the menu says **WAIT: STILL SAVING**.
+
+## Undo
+
+On **GLO**, **SEL** undoes and **ENV** redoes. The top of the screen shows what each would bring back.
+
+- Two steps.
+- A step is taken before loading, INIT, CLEAR and SAVE, and when you start turning a knob after a pause of 3 seconds.
+  A run of turns is one step.
+- Undo brings back the whole setup. After undoing a SAVE or CLEAR, the place holds what it held before.
+- Changes made by MIDI controllers make no step of their own.
+- Undo steps are lost at power off. Your saved sounds and sets are not.
+
+## MIDI
+
+Notes arrive on the channels in the Parts table. Drums take notes 36 to 43 (kick to rim).
+
+| Message | Does |
+|---|---|
+| CC 70 | cutoff |
+| CC 71 | resonance |
+| CC 72 | release |
+| CC 73 | attack |
+| CC 75, 76 | the shape's K3 and K4 |
+| CC 77 | filter envelope amount |
+| CC 78 | filter type |
+| CC 64 | sustain pedal |
+| Pitch bend | within the sound's bend range |
+| CC 123 | all notes off |
+| CC 120 | all sound off, echoes and reverb too |
+| Clock | tempo |
+
+The controller messages apply to the synth parts. Effects have no MIDI controllers yet.
+
+## Drum kits
+
+Three kits are built in. One more can be sent from the computer, with the instrument silent:
+
+```
+venv/bin/python tools/upload_kit.py NAME
+```
+
+NAME is a kit listed in `tools/kits.json`.
+
+## If the screen says ONE CORE
+
+The second processor core has been switched off after a fault, and the instrument carries on with one: the reverb is
+off and some drum hits may be dropped when busy. Power off and on.
+
+## Installing and recovery
+
+- **Install** a build over USB: `tools/flash.sh build/main.fwsc`. Your sounds and sets stay.
+- **Update mode:** hold OCT- and OCT+ for 5 seconds. Power off and on to leave it.
+- If the firmware crashes during two starts in a row, the unit goes to update mode by itself.
+- `./restore-stock.sh` puts M-VAVE's own firmware back. It replaces this one, and needs update mode.
