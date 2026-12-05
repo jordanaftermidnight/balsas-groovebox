@@ -149,32 +149,79 @@ static void view_bar(uint32_t y, int value, uint16_t colour, rect_fn rect) {
     rect(x + w, y + 2u, right - (x + w), CHAR_H - 4u, COL_BG);
 }
 
-// Draws what differs between shown and want (everything if all), then shown = want.
-static void view_draw(view_t *shown, const view_t *want, int all, rect_fn rect, blit_fn blit) {
-    int r, c;
-    for (r = 0; r < VIEW_ROWS; r++) {
-        vrow_t *s = &shown->row[r];
-        const vrow_t *w = &want->row[r];
-        uint32_t y = view_row_y(r);
-        int whole = all || (s->bar < 0) != (w->bar < 0) || s->colour != w->colour;
-        for (c = 0; c < VIEW_COLS; c++) {
-            int marked = c >= w->mark_from && c < w->mark_from + w->mark_len;
-            int was = !whole && c >= s->mark_from && c < s->mark_from + s->mark_len;
-            if (w->bar >= 0 && c >= BAR_COL && c < VALUE_COL)
-                continue;                                    // the bar is there
-            if (whole || s->text[c] != w->text[c] || was != marked)
-                view_char((uint32_t)c, y, w->text[c], marked ? COL_BG : w->colour,
-                          marked ? COL_WHITE : COL_BG, blit);
-        }
-        if (w->bar >= 0 && (whole || s->bar != w->bar))
-            view_bar(y, w->bar, w->colour, rect);
-        for (c = 0; c <= VIEW_COLS; c++)
-            s->text[c] = w->text[c];
-        s->bar = w->bar;
-        s->colour = w->colour;
-        s->mark_from = w->mark_from;
-        s->mark_len = w->mark_len;
+static int view_row_same(const vrow_t *a, const vrow_t *b) {
+    int c;
+    for (c = 0; c < VIEW_COLS; c++)
+        if (a->text[c] != b->text[c])
+            return 0;
+    return a->bar == b->bar && a->colour == b->colour && a->mark_from == b->mark_from && a->mark_len == b->mark_len;
+}
+
+// draws what differs in one row (all of it if all), then that row of shown = want
+static void view_draw_row(view_t *shown, const view_t *want, int r, int all, rect_fn rect, blit_fn blit) {
+    vrow_t *s = &shown->row[r];
+    const vrow_t *w = &want->row[r];
+    uint32_t y = view_row_y(r);
+    int c, whole = all || (s->bar < 0) != (w->bar < 0) || s->colour != w->colour;
+    for (c = 0; c < VIEW_COLS; c++) {
+        int marked = c >= w->mark_from && c < w->mark_from + w->mark_len;
+        int was = !whole && c >= s->mark_from && c < s->mark_from + s->mark_len;
+        if (w->bar >= 0 && c >= BAR_COL && c < VALUE_COL)
+            continue;                                        // the bar is there
+        if (whole || s->text[c] != w->text[c] || was != marked)
+            view_char((uint32_t)c, y, w->text[c], marked ? COL_BG : w->colour, marked ? COL_WHITE : COL_BG, blit);
     }
+    if (w->bar >= 0 && (whole || s->bar != w->bar))
+        view_bar(y, w->bar, w->colour, rect);
+    for (c = 0; c <= VIEW_COLS; c++)
+        s->text[c] = w->text[c];
+    s->bar = w->bar;
+    s->colour = w->colour;
+    s->mark_from = w->mark_from;
+    s->mark_len = w->mark_len;
+}
+
+// Draws what differs between shown and want (everything if all), then shown = want. In one go: for tests.
+static void view_draw(view_t *shown, const view_t *want, int all, rect_fn rect, blit_fn blit) {
+    int r;
+    for (r = 0; r < VIEW_ROWS; r++)
+        view_draw_row(shown, want, r, all, rect, blit);
+}
+
+// What is on screen is unknown (another view was there): every row is to be painted, its surroundings too.
+static void view_forget(view_t *shown) {
+    int r;
+    for (r = 0; r < VIEW_ROWS; r++)
+        shown->row[r].text[0] = 0;
+}
+
+// Draws at most one row that differs, looking from *at on. 1 = more rows still differ.
+static int view_draw_step(view_t *shown, const view_t *want, int *at, rect_fn rect, blit_fn blit) {
+    int i, r, forgotten;
+    uint32_t top, bottom, y;
+    for (i = 0; i < VIEW_ROWS; i++) {
+        r = (*at + i) % VIEW_ROWS;
+        if (!shown->row[r].text[0] || !view_row_same(&shown->row[r], &want->row[r]))
+            break;
+    }
+    if (i == VIEW_ROWS)
+        return 0;
+    forgotten = !shown->row[r].text[0];
+    if (forgotten) {                                         // the row's band around the characters
+        top = r ? view_row_y(r) - view_row_y(0) : 0u;
+        bottom = r == VIEW_ROWS - 1 ? 240u : view_row_y(r + 1) - view_row_y(0);
+        y = view_row_y(r);
+        rect(0, top, 240, y - top, COL_BG);
+        rect(0, y + CHAR_H, 240, bottom - y - CHAR_H, COL_BG);
+    }
+    view_draw_row(shown, want, r, forgotten, rect, blit);
+    if (forgotten && want->row[r].bar < 0 && VIEW_COLS * CHAR_W < 240u)
+        rect(VIEW_COLS * CHAR_W, view_row_y(r), 240u - VIEW_COLS * CHAR_W, CHAR_H, COL_BG);
+    *at = (r + 1) % VIEW_ROWS;
+    for (i = 0; i < VIEW_ROWS; i++)
+        if (!shown->row[i].text[0] || !view_row_same(&shown->row[i], &want->row[i]))
+            return 1;
+    return 0;
 }
 
 #endif

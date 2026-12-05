@@ -146,7 +146,39 @@ static void voice_mode_shows_on_part_4_only(void) {
         assert(has(&v, "VOICE") == (part == 2) && has(&v, "BEND"));
     }
 }
+// Keys are read between redraws, so one step draws one row at most. A forgotten view repaints the whole screen.
+static void a_full_redraw_comes_one_row_at_a_time(void) {
+    view_t shown, want = synth(PG_HOME);
+    static int seen[240][240];
+    int at = 0, steps = 0, more = 1;
+    memset(seen, 0, sizeof seen);
+    view_forget(&shown);
+    while (more) {
+        clean();
+        more = view_draw_step(&shown, &want, &at, rect, blit);
+        assert(!repaints && painted > 0 && painted <= 240 * 37);
+        for (int y = 0; y < 240; y++) for (int x = 0; x < 240; x++) seen[y][x] += px[y][x] >= 0;
+        assert(++steps <= VIEW_ROWS);
+    }
+    assert(steps == VIEW_ROWS && same_view(&shown, &want));
+    for (int y = 0; y < 240; y++) for (int x = 0; x < 240; x++) assert(seen[y][x] == 1);
+    clean(); assert(!view_draw_step(&shown, &want, &at, rect, blit) && painted == 0);
+}
+// a knob turned without end must not keep the other rows waiting
+static void a_busy_row_does_not_starve_the_others(void) {
+    view_t shown, want = synth(PG_HOME);
+    int at = 0;
+    view_forget(&shown);
+    while (view_draw_step(&shown, &want, &at, rect, blit)) {}
+    want.row[2].bar = 3;
+    view_draw_step(&shown, &want, &at, rect, blit);           /* row 2 drawn */
+    want.row[2].bar = 4; want.row[6].bar = 5;
+    view_draw_step(&shown, &want, &at, rect, blit);
+    assert(shown.row[6].bar == 5);
+}
 int main(void) {
+    a_full_redraw_comes_one_row_at_a_time();
+    a_busy_row_does_not_starve_the_others();
     voice_mode_shows_on_part_4_only();
     screen_is_white_on_black_with_visible_empty_bars();
     every_printable_name_has_glyphs();

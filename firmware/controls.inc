@@ -91,23 +91,47 @@ static void view_build(view_t *v)
 }
 
 static int drawn_kind = -1;                         // what the screen holds: 0 a part, 1 slots, -1 anything
+static int draw_at;                                 // the row the next step looks at first
+static uint8_t clear_bands, slots_stale, whole_pending;
 
+// Notes what the screen should show. The drawing happens in controls_draw_step, a piece each pass of the main loop,
+// so that keys are read in between.
 static void controls_draw(void)
 {
-    int kind = view_shown ? 1 : 0, whole = kind != drawn_kind;
-    uint32_t from = fm1_ticks(), took;
-    if (countdown_on)
-        return;
-    if (whole) {                                    // another view: clear once, then paint nothing twice
-        lcd_rect(0, 0, 240, 240, BG);
-        dot_stale = 1;
+    int kind = view_shown ? 1 : 0;
+    if (kind != drawn_kind) {                       // another view
         drawn_kind = kind;
+        if (kind) {
+            clear_bands = 8;
+        } else {
+            view_forget(&shown_view);
+            whole_pending = 1;
+            draw_at = 0;
+        }
     }
-    if (kind) {
-        draw_slots(ms);
-    } else {
+    if (kind)
+        slots_stale = 1;
+    else
         view_build(&want_view);
-        view_draw(&shown_view, &want_view, whole, lcd_rect, lcd_blit);
+}
+
+static void controls_draw_step(void)
+{
+    uint32_t from = fm1_ticks(), took;
+    if (countdown_on || drawn_kind < 0)
+        return;
+    if (drawn_kind == 0) {
+        if (!view_draw_step(&shown_view, &want_view, &draw_at, lcd_rect, lcd_blit) && whole_pending) {
+            whole_pending = 0;
+            dot_stale = 1;                          // the USB dot was painted over
+        }
+    } else if (clear_bands) {
+        lcd_rect(0, (8u - clear_bands) * 30u, 240, 30, BG);
+        if (!--clear_bands)
+            dot_stale = 1;
+    } else if (slots_stale) {
+        slots_stale = 0;
+        draw_slots(ms);
     }
     took = (fm1_ticks() - from) / FM1_TICKS_PER_US;
     if (took > draw_us_max)
@@ -348,6 +372,7 @@ static void controls_poll(uint32_t now)
         screen_dirty = 0;
         controls_draw();
     }
+    controls_draw_step();
     {
         uint32_t f = irq_save();
         int c = state_changed;
