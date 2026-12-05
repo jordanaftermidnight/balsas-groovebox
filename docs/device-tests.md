@@ -89,3 +89,5 @@
 | 2026-12-05 | measurement build: each Balsas shape, per voice, library sine | Analog 6.5 %, PM 11.3 %, Fold 9 %, Warp 11.8 %, Reso 11.3 %, Formant 6.5 %; same three octaves up; no late blocks |
 | 2026-12-05 | the same with sine and cosine from a 1024-point table (build shim, Balsas unmodified) | Analog 6.5 %, PM 5 %, Fold 6 %, Warp 4.8 %, Reso 4.5 %, Formant 6.3 %; no late blocks |
 | 2026-12-05 | shapes, scales and saving installed | unit status: part 4 on its EDITED sound, set 1, 4 kits, 2 saves, no storage errors; owner's checks not yet given |
+| 2026-12-05 | shapes, scales and saving: owner's checks | owner: sounds and sets as left; scales work; save and load work |
+| 2026-12-05 | shapes build: all 8 synth voices, busy drums, part 6 on the top note for the last 20 s, owner changing shapes | load 52 to 72 %, slowest block 2.30 ms of 2.90 (the Bytebeat cap holds; was 2.475), no late blocks, no storage errors; owner's listening result not yet given |
