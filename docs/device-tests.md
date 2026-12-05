@@ -102,3 +102,4 @@
 | 2026-12-05 | second core build installed | owner: the screen kept saying ONE CORE: RESTART after the update and after a restart, until another screen was chosen; unit status showed two cores running, no errors. Cause: the first screen was built before the second core was started. Fixed |
 | 2026-12-05 | second core, after the notice fix | owner: screen looks normal |
 | 2026-12-05 | second core: all 8 synth voices and busy drums, top note for the last 20 s | load 39 to 51 % (one core: 52 to 72 %), slowest slice 1.75 ms of 2.90 (was 2.30), no late blocks, two cores throughout, no wrong memory reads, core 1 stack 560 bytes; longest redraw step 1.6 ms |
+| 2026-12-05 | second core: forced fallback (memory check spoiled while 9 voices and drums played) | found at once (1 wrong word), second core off, playing continued on one core: load 32 % to 52 %, no late blocks; owner's observation and the power cycle to follow |
