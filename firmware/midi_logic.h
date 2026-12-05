@@ -80,9 +80,6 @@ static int midi_cc_param(uint8_t cc) {
     return SP_NONE;
 }
 
-// bend: -8192..8191; range: the part's setting in semitones
-static float midi_bend_semitones(int bend, int range) { return (float)bend * (float)range * (1.f / 8192.f); }
-
 static int midi_mode_of(int value) { return value < 43 ? 0 : value < 86 ? 1 : 2; }
 
 // 1 = the message does something. a, b: ON note, velocity; OFF note; SUSTAIN 0/1; BEND -8192..8191; PARAM id, value.

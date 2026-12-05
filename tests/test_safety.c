@@ -153,10 +153,6 @@ static void channels_route(void) {
     assert(midi_part(8) == -1 && midi_part(9) == MIDI_DRUMS);
     for (int c = 12; c < 16; c++) assert(midi_part((uint8_t)c) == -1);
 }
-static void bend_uses_the_part_range(void) {
-    float up = midi_bend_semitones(8191, 12), down = midi_bend_semitones(-8192, 24);
-    assert(up > 11.99f && up < 12.01f && down == -24.f && midi_bend_semitones(0, 2) == 0.f);
-}
 static void cc_map(void) {
     assert(midi_cc_param(70) == SP_CUTOFF && midi_cc_param(71) == SP_RESONANCE && midi_cc_param(72) == SP_RELEASE);
     assert(midi_cc_param(73) == SP_ATTACK && midi_cc_param(75) == SP_TIMBRE && midi_cc_param(76) == SP_COLOR);
@@ -294,7 +290,6 @@ int main(void) {
     usb_packets();
     channels_route();
     cc_map();
-    bend_uses_the_part_range();
     actions();
     knob_covers_its_range_in_about_32_clicks();
     key_events_report_each_press_and_release();

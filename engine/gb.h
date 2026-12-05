@@ -33,6 +33,7 @@ void gb_voice_steal(int voice, int note, int velocity);     // fade over one blo
 void gb_voice_off(int voice);                               // release
 void gb_kill(int voice);                                    // stop at once, no release (overload)
 void gb_bend(int part, float semitones);
+void gb_wheel(int part, float position);
 
 void gb_render(float *out, int n);           // mono, n <= GB_BLOCK, replaces out; within -1..1
 int gb_active(void);                         // voices still sounding

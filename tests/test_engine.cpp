@@ -361,7 +361,19 @@ static void extremes_with_lfo_stay_bounded() {
                 for (int i = 0; i < 8820; i++) assert(buf[i] - buf[i] == 0.f && std::fabs(buf[i]) <= 1.f);
             }
 }
+// a held wheel follows the range, and a panic centres it
+static void wheel_follows_the_bend_range() {
+    gb_patch_t p = open_patch(); gb_set_patch(&p);
+    gb_part_note_on(2, 57, 127); run(0.2f); const int flat = crossings();
+    gb_part_wheel(2, 1.f); run(0.2f); const int two = crossings();
+    assert(two > flat * 110 / 100 && two < flat * 115 / 100);          // 2 semitones: x1.12
+    p.bend = 12; gb_part_patch(2, &p); run(0.2f); const int octave = crossings();
+    assert(octave > flat * 196 / 100 && octave < flat * 204 / 100);
+    gb_panic(); gb_part_note_on(2, 57, 127); run(0.2f); const int after = crossings();
+    assert(after > flat * 98 / 100 && after < flat * 102 / 100);
+}
 int main() {
+    wheel_follows_the_bend_range();
     note_on_and_off_in_one_block_is_heard();
     kill_silences_at_once_whatever_the_release();
     shim_floor_matches();

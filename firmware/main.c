@@ -67,6 +67,8 @@ extern void isr_timer5(void);
 
 static volatile uint8_t state_changed;                // something worth saving changed
 static volatile uint8_t screen_dirty;                 // what is on screen changed elsewhere (MIDI, an upload)
+static uint8_t dot_stale;                             // the screen was cleared: draw the USB dot again
+static uint8_t countdown_on;                          // the update countdown covers the screen: draw nothing else
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
@@ -162,6 +164,7 @@ static void app_main(void)
             }
             lcd_rect(0, 0, 240, 240, BG);
             drawn_kind = -1;
+            countdown_on = 0;
             controls_draw();
             shown_hold = 0;
             shown_dot = 0xFF;
@@ -174,6 +177,7 @@ static void app_main(void)
         }
         if (h != shown_hold) {                        // one white block a second still to hold
             shown_hold = h;
+            countdown_on = h != 0;
             draw_countdown(h);
             if (!h) {
                 drawn_kind = -1;             // the squares covered the view
@@ -188,9 +192,10 @@ static void app_main(void)
         controls_poll(now);
         console_poll();
         dot = usb.config ? 1u + ((now >> 9) & 1u) : 0u;
-        if (dot != shown_dot) {                       // red: USB not configured; green, blinking: configured
+        if (dot != shown_dot || dot_stale) {                       // red: USB not configured; green, blinking: configured
             shown_dot = dot;
-            lcd_rect(224, 224, 10, 10, dot == 0u ? RED : dot == 1u ? GRN : BG);
+            dot_stale = 0;
+            lcd_rect(224, 228, 10, 10, dot == 0u ? RED : dot == 1u ? GRN : BG);
         }
     }
 }

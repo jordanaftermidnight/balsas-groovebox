@@ -137,7 +137,17 @@ static void screen_is_white_on_black_with_visible_empty_bars(void) {
     assert(px[view_row_y(1)][239] == 0x0000);                 /* background */
     assert(px[view_row_y(4) + 8][180] == COL_GREY);           /* TIMBRE is 0: its bar is all empty */
 }
+// parts 2 and 3 have one voice each: no choice to show
+static void voice_mode_shows_on_part_4_only(void) {
+    view_t v;
+    for (int part = 0; part < 3; part++) {
+        defaults();
+        view_synth(&v, part, PG_PITCH, val, "01 INIT", 0, "");
+        assert(has(&v, "VOICE") == (part == 2) && has(&v, "BEND"));
+    }
+}
 int main(void) {
+    voice_mode_shows_on_part_4_only();
     screen_is_white_on_black_with_visible_empty_bars();
     every_printable_name_has_glyphs();
     home_view_lists_the_spec_rows();

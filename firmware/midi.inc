@@ -27,7 +27,7 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     case ACT_OFF: gb_part_note_off(a.part, a.a); break;
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
     case ACT_ALL_OFF: gb_part_all_off(a.part); break;
-    case ACT_BEND: gb_part_bend(a.part, midi_bend_semitones(a.a, patches[a.part].bend)); break;
+    case ACT_BEND: gb_part_wheel(a.part, (float)a.a * (1.f / 8192.f)); break;
     case ACT_PARAM:
         patch_set(a.part, a.a, a.a == SP_MODE ? midi_mode_of(a.b) : param_clamp(a.a, a.b));   // in the interrupt
         if (a.part == selected)

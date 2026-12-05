@@ -161,6 +161,7 @@ extern "C" void gb_part_sustain(int part, int down) {
 }
 
 extern "C" void gb_part_bend(int part, float semitones) { gb_bend(part, semitones); }
+extern "C" void gb_part_wheel(int part, float position) { gb_wheel(part, position); }
 
 extern "C" void gb_part_all_off(int part) {
     if (part < 0 || part >= GB_PARTS) return;
@@ -180,7 +181,10 @@ extern "C" void gb_panic(void) {
     for (int v = 0; v < GB_VOICES; v++) gb_kill(v);
     gb_drum_stop_all();
     gb_parts_reset();
-    for (int p = 0; p < GB_PARTS; p++) gb_bend(p, 0.f);
+    for (int p = 0; p < GB_PARTS; p++) {
+        gb_bend(p, 0.f);
+        gb_wheel(p, 0.f);
+    }
 }
 
 extern "C" void gb_parts_mode(int part, int on) {

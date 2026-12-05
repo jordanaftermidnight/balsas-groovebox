@@ -43,6 +43,7 @@ struct Part {
     gb_patch_t patch;
     gb::Adsr amp, fenv;
     float bend;
+    float wheel;                             // -1..1 of the patch's range
     gb::Lfo lfo;
     float lfoHz, glideCoef;
     float lfoNow;                            // this block's LFO value
@@ -244,6 +245,10 @@ extern "C" void gb_kill(int i) {
     applyTimes(v);
 }
 
+extern "C" void gb_wheel(int part, float position) {
+    if (part >= 0 && part < GB_PARTS && finite(position)) parts[part].wheel = position < -1.f ? -1.f : position > 1.f ? 1.f : position;
+}
+
 extern "C" void gb_bend(int part, float semitones) {
     if (part >= 0 && part < GB_PARTS && finite(semitones)) parts[part].bend = semitones;
 }
@@ -273,7 +278,7 @@ extern "C" void gb_render(float *out, int n) {
         v.filter.set(gb::cutoffHz(open), unit(patch.resonance), kSr);
 
         float osc[GB_BLOCK];
-        float semis = v.note + q.bend - 69.f + static_cast<float>(12 * (patch.octave - 3) + (patch.tune - 12));
+        float semis = v.note + q.bend + q.wheel * static_cast<float>(patch.bend) - 69.f + static_cast<float>(12 * (patch.octave - 3) + (patch.tune - 12));
         if (target == 0) semis += q.lfoNow * depth * depth * 12.f;
         float timbre = v.timbre;
         if (target == 2) {

@@ -96,8 +96,11 @@ static void controls_draw(void)
 {
     int kind = view_shown ? 1 : 0, whole = kind != drawn_kind;
     uint32_t from = fm1_ticks(), took;
+    if (countdown_on)
+        return;
     if (whole) {                                    // another view: clear once, then paint nothing twice
         lcd_rect(0, 0, 240, 240, BG);
+        dot_stale = 1;
         drawn_kind = kind;
     }
     if (kind) {

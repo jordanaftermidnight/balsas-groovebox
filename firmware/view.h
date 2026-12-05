@@ -94,7 +94,7 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
         return;
     }
     for (i = 0; i < 6; i++)
-        if (rows[page][i] != SP_NONE)
+        if (rows[page][i] != SP_NONE && (rows[page][i] != SP_MONO || part == 2))
             view_setting(v, 2 + i, rows[page][i], val[rows[page][i]]);
     if (page == PG_HOME)
         view_text(v, 7, view_text(v, 7, 0, "SHAPE   "), "ANALOG");
