@@ -28,7 +28,7 @@ Ideas still to design after these: FM drum synth engine, a further FM engine.
 
 - The home page always has filter, timbre and colour under the knobs, and the keys play. [you]
 - Pick a sound per part without touching the other parts. [you]
-- Keep about 32 own sounds. [call, owner did not object]
+- 64 sounds: 32 built in and 32 own. [you]
 - Every function on screen by name and value.
 
 ## Non-goals (this build)
@@ -106,8 +106,9 @@ The pitch page stays after EDIT is released, like the other pages.
 
 ## Sounds
 
-- One list for all synth parts: built-in sounds (about 16, Analog, made by the builder, judged by the owner's ear), then
-  32 own places. [call]
+- One list for all synth parts: 32 built-in sounds, then 32 own places. [you] The built-in ones are made by the builder
+  and judged by the owner's ear. In this build all are Analog; build 2 remakes some of them for the new shapes. [call]
+- A slot keeps each part's actual settings, so changing a built-in sound later does not change what a slot plays. [call]
 - A sound holds everything on the home, ENV, LFO, FX and pitch pages, plus part 4's voice mode. [call]
 - Turning PRESETS loads at once. The sound you were working on stays at position **00 EDITED** for that part, so turning
   back brings it back. It is replaced only when you change a knob on another sound. [call]
