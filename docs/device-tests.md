@@ -105,3 +105,5 @@
 | 2026-12-05 | second core: forced fallback (memory check spoiled while 9 voices and drums played) | found at once (1 wrong word), second core off, playing continued on one core: load 32 % to 52 %, no late blocks; owner's observation and the power cycle to follow |
 | 2026-12-05 | forced fallback, listening; power off/on after it | owner: no clicks or gaps; after the power cycle two cores again, no errors |
 | 2026-12-05 | update over USB with the second core running (the reinstall with the notice fix) | done, the unit came back with two cores |
+| 2026-12-05 | second core: sound and set saved, power off/on; update mode by OCT- + OCT+ | owner: both passed |
+| 2026-12-05 | second core: crash tests X and Y | update mode after 5.5 s (X) and 11.1 s (Y); after each power off/on the unit ran with two cores, 4 kits, no storage errors |
