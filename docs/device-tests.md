@@ -79,3 +79,4 @@
 | 2026-12-05 | build 1: crash test (X) | update mode 5.2 s after the command; after power off/on the unit ran as before (slot 1, part 2, 4 kits, no storage errors) |
 | 2026-12-05 | key and button lights installed | owner: lights work; PLAY/STOP lights red (wanted green), REC red (fine) |
 | 2026-12-05 | PLAY/STOP in its green light | owner: installed, PLAY/STOP is green now |
+| 2026-12-05 | parts 5 and 6 installed | owner: all saves still there; parts 5 and 6 play; unit status: 4 kits, no storage errors |
