@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The sounds of a synth part: 32 built in, 32 of the owner's, and "00 EDITED", where a sound that was changed and
+// turned away from waits. No hardware access, no C library.
+#ifndef SOUNDS_H
+#define SOUNDS_H
+#include <stdint.h>
+#include "params.h"
+#include "factory.h"
+
+#define SOUND_FACTORY 32
+#define SOUND_USER 32
+
+typedef struct { uint8_t v[SP_COUNT]; uint8_t base, used, rsv[26]; } sound_t;   // 48 bytes; later settings use rsv
+typedef struct { sound_t user[SOUND_USER]; } soundbank_t;
+// at: 0 EDITED, 1..32 built in, 33..64 own. base: the built-in sound (0..31) the name comes from.
+typedef struct { uint8_t at, changed, has_edit, base; sound_t edit; } browse_t;
+
+static void sound_values(uint8_t *to, const uint8_t *from) {
+    int i;
+    for (i = 0; i < SP_COUNT; i++)
+        to[i] = from[i];
+}
+
+static void sounds_start(browse_t *b) {
+    uint32_t i;
+    for (i = 0; i < sizeof *b; i++)
+        ((uint8_t *)b)[i] = 0;
+    b->at = 1;
+}
+
+static void sounds_changed(browse_t *b) { b->changed = 1; }
+
+// call before anything else replaces the part's values
+static void sounds_stash(browse_t *b, const uint8_t v[SP_COUNT]) {
+    if (!b->changed)
+        return;
+    sound_values(b->edit.v, v);
+    b->edit.base = b->base;
+    b->edit.used = 1;
+    b->has_edit = 1;
+    b->changed = 0;
+}
+
+static int sounds_there(const browse_t *b, const soundbank_t *bank, int at) {
+    if (at == 0)
+        return b->has_edit || b->changed;
+    return at <= SOUND_FACTORY || bank->user[at - SOUND_FACTORY - 1].used;
+}
+
+// One step along 00, 01..32, the used own places; stops at the ends. 1 = v now holds another sound.
+static int sounds_turn(browse_t *b, const soundbank_t *bank, int dir, uint8_t v[SP_COUNT]) {
+    int next = b->at, step = dir > 0 ? 1 : -1;
+    do
+        next += step;
+    while (next >= 0 && next <= SOUND_FACTORY + SOUND_USER && !sounds_there(b, bank, next));
+    if (next < 0 || next > SOUND_FACTORY + SOUND_USER)
+        return 0;
+    sounds_stash(b, v);
+    b->at = (uint8_t)next;
+    if (next == 0) {
+        sound_values(v, b->edit.v);
+        b->base = b->edit.base;
+    } else if (next <= SOUND_FACTORY) {
+        sound_values(v, FACTORY[next - 1]);
+        b->base = (uint8_t)(next - 1);
+    } else {
+        sound_values(v, bank->user[next - SOUND_FACTORY - 1].v);
+        b->base = bank->user[next - SOUND_FACTORY - 1].base;
+    }
+    return 1;
+}
+
+static void sounds_save(browse_t *b, soundbank_t *bank, int place, const uint8_t v[SP_COUNT]) {
+    sound_t *s;
+    uint32_t i;
+    if (place < 0 || place >= SOUND_USER)
+        return;
+    s = &bank->user[place];
+    for (i = 0; i < sizeof *s; i++)
+        ((uint8_t *)s)[i] = 0;
+    sound_values(s->v, v);
+    s->base = b->base;
+    s->used = 1;
+    b->at = (uint8_t)(SOUND_FACTORY + 1 + place);
+    b->changed = 0;
+}
+
+// "07 SOFT PAD *", "U05 SOFT PAD", "00 EDITED"
+static void sounds_name(const browse_t *b, char out[21]) {
+    const char *name = b->at ? FACTORY_NAME[b->base < SOUND_FACTORY ? b->base : 0] : "EDITED";
+    int n = 0, i, number = b->at > SOUND_FACTORY ? b->at - SOUND_FACTORY : b->at;
+    if (b->at > SOUND_FACTORY)
+        out[n++] = 'U';
+    out[n++] = (char)('0' + number / 10);
+    out[n++] = (char)('0' + number % 10);
+    out[n++] = ' ';
+    for (i = 0; i < 11 && name[i]; i++)
+        out[n++] = name[i];
+    if (b->changed && b->at) {
+        out[n++] = ' ';
+        out[n++] = '*';
+    }
+    out[n] = 0;
+}
+
+#endif
