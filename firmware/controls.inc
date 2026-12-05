@@ -2,13 +2,13 @@
 // The panel (panel.h says what everything means; this applies it). Home: K1..K4 cutoff, resonance, timbre, colour,
 // SELECT filter envelope, PRESETS the part's sound. ENV, LFO and FX open their pages, HOME goes back. EDIT held turns
 // the black keys into functions (part, pitch page, voice mode). SAVE twice keeps a sound. OCT- / OCT+ shift the keys.
-// HOME held shows the slots: the first eight white keys load (release) or save (hold 1.5 s). On the drums the first
+// HOME held shows the sets: the first eight white keys load them. SAVE does all saving (a sound, or a set). On the drums the first
 // eight white keys hit the lanes, K1..K4 shape the lane last hit (a second layer with SEL), PRESETS picks the kit.
 #define FLASH_MS 600u                              // how long a slot shows what happened
 #define NOTE_MS 1500u                              // how long the screen says a sound was not saved
 
 static keys_t keys;
-static keynotes_t held_notes;                       // what each key started, so it can stop it
+static notemap_t key_map;                           // what each key started, so it can stop it
 static oct_t oct;
 static panel_t panel;
 static uint32_t buttons_was;
@@ -47,6 +47,7 @@ static void draw_slots(uint32_t now)
         if (o == flash_slot)
             col = flash_color;
         lcd_rect(x, y, 36, 36, col);
+        view_char_at(x + 12u, y + 10u, (char)('0' + o), BLK, col, lcd_blit);
     }
 }
 
@@ -61,7 +62,27 @@ static void kit_name(char out[12])
 
 static void view_build(view_t *v)
 {
-    if (selected == MIDI_DRUMS) {
+    if (panel.page == PG_SAVE) {
+        char held[12];
+        int i = 0;
+        held[0] = 0;
+        if (panel.set) {
+            if (slot_used[panel.place % 8 + 1])
+                for (const char *from = "SET IN USE"; (held[i] = from[i]) != 0; i++)
+                    ;
+        } else if (selected != MIDI_DRUMS) {
+            const soundlist_t list = sound_list(&bank, selected);
+            if (panel.place < list.nuser && list.user[panel.place].used) {
+                const char *from = list.names[list.user[panel.place].base];
+                for (; i < 11 && from[i]; i++)
+                    held[i] = from[i];
+                held[i] = 0;
+            }
+        }
+        view_save(v, (int)part_place_of(selected), panel.set, panel.place, held);
+    } else if (panel.page == PG_GLO) {
+        view_glo(v, (int)part_place_of(selected), &scaling);
+    } else if (selected == MIDI_DRUMS) {
         uint8_t value[4];
         char kit[12];
         int i;
@@ -71,7 +92,7 @@ static void view_build(view_t *v)
         view_drums(v, value, (int)last_lane, kit, sel_shown);
     } else {
         uint8_t value[SP_COUNT];
-        char name[21], held[12];
+        char name[21];
         browse_t b;
         uint32_t f = irq_save();
         b = browse[selected];
@@ -79,15 +100,7 @@ static void view_build(view_t *v)
         patch_values(selected, value);
         const soundlist_t list = sound_list(&bank, selected);
         sounds_name(&b, &list, name);
-        held[0] = 0;
-        if (panel.place < list.nuser && list.user[panel.place].used) {
-            const char *from = list.names[list.user[panel.place].base];
-            int i;
-            for (i = 0; i < 11 && from[i]; i++)
-                held[i] = from[i];
-            held[i] = 0;
-        }
-        view_synth(v, selected, panel.page, value, name, panel.place, held);
+        view_synth(v, selected, panel.page, value, name);
         if (oct.octave) {                            // the OCT buttons' shift, beside the parts
             char t[3] = {oct.octave > 0 ? '+' : '-', (char)('0' + (oct.octave > 0 ? oct.octave : -oct.octave)), 0};
             view_text(v, 0, 18, t);
@@ -153,7 +166,7 @@ static void select_part(int part)
     if (part == selected)
         return;
     for (i = 0; i < 27u; i++) {                      // keys still down belong to the old part: let them go
-        int n = key_off(&held_notes, (int)i);
+        int n = notemap_off(&key_map, (int)i);
         if (n >= 0)
             part_off(selected, n);
     }
@@ -204,13 +217,6 @@ static int home_poll(uint32_t now)
         slot_load(slot + 1, now);
         redraw = 1;
         break;
-    case HOME_SAVE: {
-        state_t s;
-        state_capture(&s);                           // the sound as it is now; written when nothing sounds
-        pending_request(&pending, slot + 1, &s);
-        redraw = 1;
-        break;
-    }
     }
     {
         state_t s;
@@ -261,12 +267,36 @@ static int edit_function(int key)
     return 1;
 }
 
+// where SAVE offers to put a set: the one in use, else the first empty one
+static int set_place(void)
+{
+    int i;
+    if (current_slot)
+        return current_slot - 1;
+    for (i = 1; i < STORE_OBJECTS; i++)
+        if (!slot_used[i])
+            return i - 1;
+    return 0;
+}
+static void save_place_default(void)
+{
+    if (panel.set) {
+        panel.place = (int8_t)set_place();
+    } else {
+        const soundlist_t list = sound_list(&bank, selected);
+        panel.place = (int8_t)save_place(&browse[selected], &list);
+    }
+}
+
 static int button_pressed(int button)
 {
     int r = panel_press(&panel, button, selected == MIDI_DRUMS);
     if (r == PA_OPEN_SAVE) {
-        const soundlist_t list = sound_list(&bank, selected);
-        panel.place = (int8_t)save_place(&browse[selected], &list);
+        save_place_default();
+    } else if (r == PA_SAVE && panel.set) {
+        state_t s;
+        state_capture(&s);                           // as it is now; written when nothing sounds
+        pending_request(&pending, panel.place + 1, &s);
     } else if (r == PA_SAVE) {
         part_save_sound(selected, &bank, panel.place);
         bank_dirty = 1;
@@ -298,15 +328,34 @@ static int knob_turned(int encoder, int steps, int sel)
         drum_change(last_lane, r.id, knob_apply(*drum_value(last_lane, r.id), steps));
         break;
     case R_PLACE:
-        panel_turn_place(&panel, steps, sound_list(&bank, selected).nuser);
+        panel_turn_place(&panel, steps, panel.set ? STORE_OBJECTS - 1 : sound_list(&bank, selected).nuser);
         break;
-    default:                                         // R_SHAPE: only Analog so far
+    case R_KIND:
+        if (panel_turn_kind(&panel, dir, drums))
+            save_place_default();
+        break;
+    case R_SHAPE:
+        if (selected >= 3)                           // parts 5 and 6 are what they are
+            return 0;
+        patch_change(selected, SP_SHAPE, param_apply(SP_SHAPE, *patch_field(selected, SP_SHAPE), dir));
+        break;
+    case R_GLOBAL:
+        if (r.id == GL_KEY)
+            scaling.key = (uint8_t)((scaling.key + 12 + dir) % 12);
+        else if (r.id == GL_SCALE)
+            scaling.scale = (uint8_t)(dir > 0 ? (scaling.scale < SCALE_COUNT - 1 ? scaling.scale + 1 : scaling.scale)
+                                              : (scaling.scale ? scaling.scale - 1 : 0));
+        else
+            scaling.mode = dir > 0 ? SCALE_FOLD : SCALE_SNAP;
+        state_changed = 1;
+        break;
+    default:
         return 0;
     }
     return 1;
 }
 
-static void controls_init(void) { keynotes_reset(&held_notes); }
+static void controls_init(void) { notemap_reset(&key_map); }
 
 // The lights follow the panel (leds.h). The scan in TIMER5 shows fm1_led (lit) and fm1_led_dim (the glow), one bit a
 // light in the columns and rows of FM1_KEYMAP.
@@ -322,6 +371,13 @@ static void leds_poll(void)
     in.page = panel.page;
     in.octave = oct.octave;
     in.mono = patches[2].mono;
+    in.home = (int)((fm1_in.buttons >> BT_HOME) & 1u);
+    in.current = current_slot;
+    in.blink = (int)((ms >> 8) & 1u);
+    in.sets = 0;
+    for (col = 1; col < STORE_OBJECTS; col++)
+        in.sets |= (uint8_t)((slot_used[col] != 0) << (col - 1u));
+    in.scaling = scaling;
     leds_work(&in, &now);
     if (now.lit == shown.lit && now.glow == shown.glow)
         return;
@@ -358,7 +414,7 @@ static void controls_poll(uint32_t now)
     }
     for (i = 0; i < 27u; i++)                        // releases first: they belong to the part that started them
         if (released & (1u << i)) {
-            int n = key_off(&held_notes, (int)i);
+            int n = notemap_off(&key_map, (int)i);
             if (n >= 0)
                 part_off(selected, n);
         }
@@ -383,7 +439,9 @@ static void controls_poll(uint32_t now)
                 changed = 1;
             }
         } else {
-            part_on(selected, key_on(&held_notes, (int)i, oct.octave), 100);
+            int n = notemap_on(&key_map, (int)i, scale_key(&scaling, (int)i, oct.octave));
+            if (n >= 0)                              // FOLD: a black key plays nothing
+                part_on(selected, n, 100);
         }
     }
     if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u)))

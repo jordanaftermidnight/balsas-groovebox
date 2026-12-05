@@ -38,6 +38,7 @@
 #include "midi_logic.h"
 #include "store.h"
 #include "upload.h"
+#include "scale.h"
 #include "panel.h"
 #include "leds.h"
 #include "font.h"
@@ -161,6 +162,7 @@ static void app_main(void)
                 ota_session();                        // returns only if nothing was committed
                 midi_discard();                       // what arrived meanwhile is stale
                 gb_panic();
+                midi_maps_reset();
                 audio_resume();
             }
             lcd_rect(0, 0, 240, 240, BG);

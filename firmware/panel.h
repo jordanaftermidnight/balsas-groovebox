@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the buttons, knobs and keys mean: pages, knob routing, the EDIT keys, the octave buttons and which note each
-// held key started. Include after audio_logic.h. No hardware access.
+// What the buttons, knobs and keys mean: pages, knob routing, the EDIT keys and the octave buttons. Include after audio_logic.h. No hardware access.
 #ifndef PANEL_H
 #define PANEL_H
 #include <stdint.h>
@@ -182,27 +181,6 @@ static int oct_step(oct_t *o, int down_held, int up_held) {
         return 0;
     o->octave = (int8_t)to;
     return 1;
-}
-
-// A held key releases the note it started, whatever the octave is by then.
-typedef struct { int8_t note[27]; } keynotes_t;
-static void keynotes_reset(keynotes_t *k) {
-    int i;
-    for (i = 0; i < 27; i++)
-        k->note[i] = -1;
-}
-static int key_on(keynotes_t *k, int key, int octave) {
-    int n = KEY_BASE_NOTE + key + 12 * octave;
-    k->note[key] = (int8_t)n;
-    return n;
-}
-static int key_off(keynotes_t *k, int key) {
-    int n;
-    if (key < 0 || key >= 27)
-        return -1;
-    n = k->note[key];
-    k->note[key] = -1;
-    return n;
 }
 
 #endif

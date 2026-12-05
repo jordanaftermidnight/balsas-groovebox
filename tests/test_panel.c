@@ -147,22 +147,6 @@ static void both_buttons_reset_to_zero_and_never_shift_first(void) {
     assert(!oct_step(&o, 0, 1));                                /* and comes up a frame before it */
     assert(oct_step(&o, 0, 0) && o.octave == 0);
 }
-static void key_releases_the_note_it_started_after_octave_change(void) {
-    keynotes_t k;
-    keynotes_reset(&k);
-    assert(key_on(&k, 4, 0) == KEY_BASE_NOTE + 4);
-    assert(key_on(&k, 6, 2) == KEY_BASE_NOTE + 6 + 24);
-    assert(key_off(&k, 4) == KEY_BASE_NOTE + 4);                /* whatever the octave is now */
-    assert(key_off(&k, 6) == KEY_BASE_NOTE + 30);
-    assert(key_on(&k, 0, -3) == KEY_BASE_NOTE - 36 && key_on(&k, 26, 3) == KEY_BASE_NOTE + 62);
-}
-static void key_that_started_nothing_releases_nothing(void) {
-    keynotes_t k;
-    keynotes_reset(&k);
-    assert(key_off(&k, 3) == -1);
-    key_on(&k, 3, 0); key_off(&k, 3);
-    assert(key_off(&k, 3) == -1 && key_off(&k, -1) == -1 && key_off(&k, 27) == -1);
-}
 
 static void glo_opens_and_routes_key_scale_mode(void) {
     for (int drums = 0; drums < 2; drums++) {
@@ -213,8 +197,6 @@ int main(void) {
     octave_moves_on_release();
     octave_stops_at_three();
     both_buttons_reset_to_zero_and_never_shift_first();
-    key_releases_the_note_it_started_after_octave_change();
-    key_that_started_nothing_releases_nothing();
     puts("panel: ok");
     return 0;
 }

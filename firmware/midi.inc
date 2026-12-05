@@ -7,6 +7,15 @@
 static soundbank_t bank;                              // the owner's sounds (store.inc reads and writes them)
 static int selected = 2;                              // the part the panel plays and edits (2 = poly)
 static volatile uint32_t midi_count;
+static scaling_t scaling;                             // key and scale (GLO): synth parts only
+static notemap_t midi_map[GB_PARTS];                  // what each MIDI note started, per part
+
+static void midi_maps_reset(void)
+{
+    int p;
+    for (p = 0; p < GB_PARTS; p++)
+        notemap_reset(&midi_map[p]);
+}
 static uint8_t uart_ring[UART_RING] __attribute__((aligned(16)));
 static uint32_t uart_at;
 static midi_parser_t uart_parser;
@@ -22,11 +31,24 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
         if (a.part == MIDI_DRUMS)
             gb_drum_hit(a.a, a.b);
         else
-            gb_part_note_on(a.part, a.a, a.b);
+        {
+            int n = notemap_on(&midi_map[a.part], a.a, scaling.scale ? scale_snap(&scaling, a.a) : a.a);
+            if (n >= 0)
+                gb_part_note_on(a.part, n, a.b);
+        }
         break;
-    case ACT_OFF: gb_part_note_off(a.part, a.a); break;
+    case ACT_OFF: {
+        int n = notemap_off(&midi_map[a.part], a.a);   // what the press started, whatever the scale is by now
+        if (n >= 0)
+            gb_part_note_off(a.part, n);
+        break;
+    }
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
-    case ACT_ALL_OFF: gb_part_all_off(a.part); break;
+    case ACT_ALL_OFF:
+        if (a.part < GB_PARTS)
+            notemap_reset(&midi_map[a.part]);
+        gb_part_all_off(a.part);
+        break;
     case ACT_BEND: gb_part_wheel(a.part, (float)a.a * (1.f / 8192.f)); break;
     case ACT_PARAM:
         patch_set(a.part, a.a, a.a == SP_MODE ? midi_mode_of(a.b) : param_clamp(a.a, a.b));   // in the interrupt
@@ -60,6 +82,7 @@ static void midi_poll(void)
     if (midi_in_overflow) {                           // messages were lost: note-offs may be among them
         usb_discard();
         gb_panic();
+        midi_maps_reset();
     }
     while (mi_r != mi_w) {
         uint32_t packet = midi_in_q[mi_r % MQ];
@@ -78,6 +101,7 @@ static void midi_poll(void)
 static void midi_init(void)
 {
     patches_init();
+    midi_maps_reset();
     fm1_uart1_midi_init(uart_ring, UART_RING);
 }
 
@@ -89,6 +113,7 @@ static void midi_watch(void)
     if (was && !now) {
         uint32_t f = irq_save();
         gb_panic();
+        midi_maps_reset();
         irq_restore(f);
     }
     was = now;

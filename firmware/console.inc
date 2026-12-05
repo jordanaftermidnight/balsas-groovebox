@@ -61,6 +61,9 @@ static void status(void)
         putd("changed=", browse[selected].changed);
     }
     putd("page=", panel.page);
+    putd("key=", scaling.key);
+    putd("scale=", scaling.scale);
+    putd("mode=", scaling.mode);
     putd("oct=", (uint32_t)(oct.octave + 3));
     putd("draw_us=", draw_us_max);               // the longest redraw since the last look
     draw_us_max = 0;

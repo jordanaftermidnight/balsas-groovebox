@@ -154,7 +154,7 @@ static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *k
     view_text(v, 7, view_text(v, 7, 0, "LANE    "), lanes[lane & 7]);
 }
 
-static void view_char(uint32_t col, uint32_t y, char c, uint16_t fg, uint16_t bg, blit_fn blit) {
+static void view_char_at(uint32_t px_x, uint32_t y, char c, uint16_t fg, uint16_t bg, blit_fn blit) {
     static uint16_t px[CHAR_W * CHAR_H];
     const uint8_t *g = font_glyph(c);
     uint32_t i, j;
@@ -163,7 +163,10 @@ static void view_char(uint32_t col, uint32_t y, char c, uint16_t fg, uint16_t bg
             uint32_t x = i / 2u, line = j / 2u;
             px[j * CHAR_W + i] = x < 5u && line >= 1u && (g[x] >> (line - 1u)) & 1u ? fg : bg;
         }
-    blit(col * CHAR_W, y, CHAR_W, CHAR_H, px);
+    blit(px_x, y, CHAR_W, CHAR_H, px);
+}
+static void view_char(uint32_t col, uint32_t y, char c, uint16_t fg, uint16_t bg, blit_fn blit) {
+    view_char_at(col * CHAR_W, y, c, fg, bg, blit);
 }
 
 static void view_bar(uint32_t y, int value, uint16_t colour, rect_fn rect) {

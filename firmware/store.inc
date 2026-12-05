@@ -37,6 +37,9 @@ static void state_capture(state_t *s)
     s->selected = (uint8_t)selected;
     s->slot = current_slot;
     drums_capture(s);
+    s->key = scaling.key;
+    s->scale = scaling.scale;
+    s->mode = scaling.mode;
     for (p = 0; p < GB_PARTS; p++) {
         patch_values_locked((int)p, v);
         state_set_part(s, (int)p, v, &browse[p]);
@@ -54,6 +57,9 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
         state_get_part(s, (int)p, v, &b);
         part_load((int)p, v, &b);
     }
+    scaling.key = s->key;                             // the notes held now keep their own release (note maps)
+    scaling.scale = s->scale;
+    scaling.mode = s->mode;
     drums_apply(s);
 }
 
