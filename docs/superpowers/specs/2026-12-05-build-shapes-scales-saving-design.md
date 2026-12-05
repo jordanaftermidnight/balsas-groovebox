@@ -10,11 +10,16 @@ Make ALGORITHM useful, keep playing in key, and make saving understandable. [you
 
 ## 1. Shapes on parts 2 to 4
 
-- ALGORITHM picks Analog, Wavetable or Bytebeat for the selected part. [you] Parts 5 and 6 stay fixed. [call]
-- K3 and K4 take the shape's names (POSITION / BRIGHT, FORMULA / SHIFT). [call]
-- The shape belongs to the sound: saving a sound keeps it. Today's sounds and the 32 built in are Analog. [call]
-- Bytebeat's pitch is capped at 4 kHz on every part, so its top end cannot push drum hits out. [call]
-- PM, Fold, Warp, Reso and Formant come later. [you]
+- ALGORITHM picks one of Balsas's other engines for the selected part: **Analog, PM, Fold, Warp, Reso, Formant**.
+  Wavetable and Bytebeat are not offered here; they are parts 5 and 6. [you, corrected 2026-12-05]
+- K3 and K4 take each shape's Balsas names: Analog MORPH / WIDTH (today shown as TIMBRE / COLOUR), PM INDEX / RATIO,
+  Fold GAIN / OFFSET, Warp AMOUNT / BEND, Reso RESO / WINDOW, Formant VOWEL / SHIFT. [call: use Balsas's names]
+- The shape belongs to the sound: saving a sound keeps it, loading brings it back. Today's sounds and the 32 built in
+  are Analog. [call]
+- **Processor cost of the five new shapes is unmeasured.** PM, Fold, Warp and Reso call sine for every sample, a
+  software routine here. They are measured on the unit before this part is settled; anything that does not fit is
+  made cheaper or trimmed. [you: everything, trim what does not fit]
+- Bytebeat's pitch on part 6 is capped at 4 kHz, so its top end cannot push drum hits out. [call]
 
 ## 2. Key and scale
 
@@ -63,12 +68,12 @@ Saving: (a) keep two ways and add button combinations; (b) **SAVE does all savin
 ## Goals, non-goals, anti-goals
 
 - Goals: the three above. 
-- Non-goals: chords and arpeggiator, per-part scales, the other Balsas shapes, naming sets.
+- Non-goals: chords and arpeggiator, per-part scales, the vocoder, naming sets.
 - Anti-goals: losing or changing anything already saved; a stuck note; overwriting something by holding a key too long.
 
 ## Done means
 
-1. ALGORITHM switches the shape on parts 2 to 4, and a saved sound brings its shape back.
+1. ALGORITHM switches between the six shapes on parts 2 to 4, and a saved sound brings its shape back.
 2. In SNAP and FOLD no note outside the scale sounds from keys or MIDI, and changing key while holding leaves nothing
    stuck.
 3. Sounds and sets save only through SAVE; HOME + key loads; the lights and screen show which sets are filled.
