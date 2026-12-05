@@ -50,6 +50,19 @@ static void step_take(int kind, int stored, int part, int place)
     undo_push(&history, &step_now);
 }
 
+// After something that may have changed the setup captured in turn_was: a step if it did. 1 = it did.
+static int step_if_changed(int kind)
+{
+    state_capture(&turn_is);
+    if (st_same(&turn_was, &turn_is, sizeof turn_is))
+        return 0;
+    bytes_zero(&step_now, sizeof step_now);
+    st_copy(&step_now.state, &turn_was, sizeof turn_was);
+    step_now.kind = (uint8_t)kind;
+    undo_push(&history, &step_now);
+    return 1;
+}
+
 // Around a knob or PRESETS turn: a run of them is one step, taken only if the turn changed something.
 static int turn_begin(int kind, uint32_t now)
 {
@@ -60,19 +73,12 @@ static int turn_begin(int kind, uint32_t now)
 }
 static void turn_done(int kind, int fresh, uint32_t now)
 {
-    if (fresh) {
-        state_capture(&turn_is);
-        if (st_same(&turn_was, &turn_is, sizeof turn_is))
-            return;
-        bytes_zero(&step_now, sizeof step_now);
-        st_copy(&step_now.state, &turn_was, sizeof turn_was);
-        step_now.kind = (uint8_t)kind;
-        undo_push(&history, &step_now);
-    }
+    if (fresh && !step_if_changed(kind))
+        return;
     undo_turn_starts(&history, kind, now);
 }
 
-// SEL and ENV on GLO. The part on screen stays. 1 = something came back.
+// SEL and ENV on GLO. The part on screen stays. 1 = something came back, 0 nothing that way, -1 it must wait.
 static int history_move(int redo)
 {
     const step_t *next = undo_peek(&history, redo);
@@ -83,7 +89,7 @@ static int history_move(int redo)
     part = next->part;
     place = next->place;
     if (stored == 2 && pending_blocks(&pending, place))
-        return 0;                                     // another set is still to be written
+        return -1;                                    // another set is still to be written
     step_capture(&step_now, next->kind, stored, part, place);
     undo_take(&history, redo, &step_now, &step_out);
     state_apply(&step_out.state);
@@ -93,10 +99,7 @@ static int history_move(int redo)
         st_copy(&list.user[place], &step_out.sound, sizeof step_out.sound);
         bank_dirty = 1;
     } else if (stored == 2) {
-        if (step_out.used)
-            pending_request(&pending, place, &step_out.set);
-        else
-            pending_clear_request(&pending, place);
+        pending_restore_request(&pending, place, step_out.used ? &step_out.set : 0);
         if (!step_out.used && current_slot == place)
             current_slot = 0;
     }

@@ -449,13 +449,14 @@ static void state_init_drums(state_t *s) {
 
 // A save asked for while notes sound. It keeps its own copy of the state, so a load or a knob turned while it waits
 // does not change what goes into the slot.
-typedef struct { int slot; uint8_t clear; state_t state; } pending_t;   // clear: empty the slot instead
+// clear: empty the slot instead. restore: undo putting back what it held, not a SAVE of the owner's
+typedef struct { int slot; uint8_t clear, restore; state_t state; } pending_t;
 
 static void pending_request(pending_t *p, int slot, const state_t *now_state) {
     if (slot < 1 || slot >= STORE_OBJECTS)
         return;
     p->slot = slot;
-    p->clear = 0;
+    p->clear = p->restore = 0;
     st_copy(&p->state, now_state, sizeof p->state);
     p->state.slot = (uint8_t)slot;
 }
@@ -465,7 +466,22 @@ static void pending_clear_request(pending_t *p, int slot) {
         return;
     p->slot = slot;
     p->clear = 1;
+    p->restore = 0;
 }
+
+// what slot held before: written back, or emptied (now_state 0)
+static void pending_restore_request(pending_t *p, int slot, const state_t *now_state) {
+    if (slot < 1 || slot >= STORE_OBJECTS)
+        return;
+    if (now_state)
+        pending_request(p, slot, now_state);
+    else
+        pending_clear_request(p, slot);
+    p->restore = 1;
+}
+
+// 1 = once written, this set is the one in use
+static int pending_makes_current(const pending_t *p) { return !p->clear && !p->restore; }
 
 // 1 = a write for another slot is waiting: asking for this one now would lose it
 static int pending_blocks(const pending_t *p, int slot) { return p->slot && p->slot != slot; }

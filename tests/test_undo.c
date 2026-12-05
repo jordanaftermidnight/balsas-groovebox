@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Two steps back and forward again: the whole setup, and what a place held.
+// Steps back and forward again: the whole setup, and what a place held.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -47,14 +47,45 @@ static void two_steps_back_and_forward(void) {
     assert(undo_take(&u, 1, &b_now, &out) && holds(&out, &c));
     assert(!undo_take(&u, 1, &c, &out) && undo_peek(&u, 0));
 }
-static void a_third_push_drops_the_oldest(void) {
-    static step_t a, b, c, now;
-    a = step(1, ST_SAVE, 1); b = step(2, ST_CLEAR, 1); c = step(3, ST_INIT, 0); now = step(4, 0, 0);
+// four steps; when full, the oldest knob or PRESETS step goes first, wherever it is
+static void kinds(int k0, int k1, int k2, int k3, int incoming) {
+    static step_t s;
+    const int k[5] = {k0, k1, k2, k3, incoming};
     fresh();
-    undo_push(&u, &a); undo_push(&u, &b); undo_push(&u, &c);
-    assert(undo_take(&u, 0, &now, &out) && holds(&out, &c));
-    assert(undo_take(&u, 0, &now, &out) && holds(&out, &b));
-    assert(!undo_take(&u, 0, &now, &out));
+    for (int i = 0; i < 5; i++) { s = step(10 + i, k[i], 0); undo_push(&u, &s); }
+}
+static int back_is(const int *want, int n) {          // the setups that come back, newest first
+    static step_t now;
+    now = step(99, 0, 0);
+    for (int i = 0; i < n; i++)
+        if (!undo_take(&u, 0, &now, &out) || ((const uint8_t *)&out.state)[0] != want[i]) return 0;
+    return !undo_take(&u, 0, &now, &out);
+}
+static void knob_steps_are_dropped_before_big_ones(void) {
+    kinds(ST_KNOBS, ST_KNOBS, ST_KNOBS, ST_KNOBS, ST_KNOBS);
+    assert(back_is((const int[]){14, 13, 12, 11}, 4));             // all knobs: the oldest goes
+    kinds(ST_CLEAR, ST_KNOBS, ST_SOUND, ST_KNOBS, ST_KNOBS);
+    assert(back_is((const int[]){14, 13, 12, 10}, 4));             // the CLEAR stays, the oldest knob step goes
+    kinds(ST_LOAD, ST_SAVE, ST_INIT, ST_CLEAR, ST_KNOBS);
+    assert(back_is((const int[]){13, 12, 11, 10}, 4));             // nothing but big ones: the knob step is not kept
+    kinds(ST_LOAD, ST_SAVE, ST_INIT, ST_CLEAR, ST_LOAD);
+    assert(back_is((const int[]){14, 13, 12, 11}, 4));             // a newer big one does push the oldest out
+    static step_t a;
+    kinds(ST_CLEAR, ST_KNOBS, ST_KNOBS, ST_KNOBS, ST_KNOBS);
+    for (int i = 0; i < 40; i++) { a = step(50 + i, ST_KNOBS, 0); undo_push(&u, &a); }
+    assert(back_is((const int[]){89, 88, 87, 10}, 4));
+}
+// a knob step that finds no room still ends the way forward
+static void a_dropped_knob_step_still_forgets_the_redo(void) {
+    static step_t a, now;
+    kinds(ST_LOAD, ST_SAVE, ST_INIT, ST_CLEAR, ST_CLEAR);
+    now = step(99, 0, 0);
+    assert(undo_take(&u, 0, &now, &out) && undo_peek(&u, 1));
+    a = step(60, ST_LOAD, 0); undo_push(&u, &a);
+    assert(!undo_peek(&u, 1));
+    assert(undo_take(&u, 0, &now, &out) && undo_peek(&u, 1));
+    a = step(61, ST_KNOBS, 0); undo_push(&u, &a);
+    assert(!undo_peek(&u, 1));
 }
 static void a_push_forgets_the_redo_and_empty_gives_nothing(void) {
     static step_t a, now;
@@ -101,7 +132,8 @@ static void a_run_ends_with_a_push_or_a_take(void) {
 
 int main(void) {
     two_steps_back_and_forward();
-    a_third_push_drops_the_oldest();
+    knob_steps_are_dropped_before_big_ones();
+    a_dropped_knob_step_still_forgets_the_redo();
     a_push_forgets_the_redo_and_empty_gives_nothing();
     turns_group();
     asking_does_not_start_a_run();

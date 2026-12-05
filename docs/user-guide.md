@@ -38,7 +38,7 @@ Press a page's button again to leave it. Lights: white keys and buttons glow; wh
 The top line of the screen shows the parts, with yours marked. With EDIT held:
 
 - **PIT** opens the pitch page.
-- **MONO** and **POLY** set part 4 to one voice or four.
+- **MONO** and **POLY** set part 4 to one voice or four, while part 4 is the selected one.
 
 ## Playing
 
@@ -112,7 +112,7 @@ One delay, one reverb and one chorus are shared. Each part chooses how much it s
 ## Tempo
 
 The delay follows **MIDI clock** from USB or the TRS jack, from whichever sends first. Without clock it follows the
-**BPM** on GLO (40 to 240). When clock stops, its last tempo stays until you turn the BPM knob or load a set.
+**BPM** on GLO (40 to 240). When clock stops, its last tempo stays until you turn the BPM knob, load or INIT a set, or undo.
 
 ## The GLO page
 
@@ -171,17 +171,22 @@ If a press would do nothing (loading or clearing an empty place), the menu stays
 
 **Writing and sound.** Saving and clearing write to memory, which mutes the instrument for a moment. A write waits
 until no notes are playing. With **SAVE WAITS ECHOES** it also waits for the echoes to die. Otherwise the sound fades
-out, pauses and fades back. The key lights dim while it writes. While one set is waiting to be written, another set
-cannot be saved, loaded or cleared: the menu says **WAIT: STILL SAVING**.
+out, pauses and fades back. The key lights dim while it writes. While one set is waiting to be written, the menu cannot
+save, load or clear another set (it says **WAIT: STILL SAVING**), and an undo that would write another set waits too
+(**UNDO WAITS: SAVING**). HOME + key still loads.
 
 ## Undo
 
 On **GLO**, **SEL** undoes and **ENV** redoes. The top of the screen shows what each would bring back.
 
-- Two steps.
-- A step is taken before loading, INIT, CLEAR and SAVE, and when you start turning a knob after a pause of 3 seconds.
-  A run of turns is one step.
-- Undo brings back the whole setup. After undoing a SAVE or CLEAR, the place holds what it held before.
+- Four steps.
+- A step is taken before loading, INIT, CLEAR and SAVE, and when you start turning a knob or PRESETS after a pause of
+  3 seconds. A run of turns is one step.
+- When all four are used, knob and PRESETS steps are dropped first. Turning knobs never pushes out a load, INIT,
+  CLEAR or SAVE; only newer ones of those can.
+- Undo brings back the whole setup, except which part is on screen and the keys' octave. Going back past a load or
+  CLEAR also takes back the knob changes made since. After undoing a SAVE or CLEAR, the place holds what it held
+  before.
 - Changes made by MIDI controllers make no step of their own.
 - Undo steps are lost at power off. Your saved sounds and sets are not.
 

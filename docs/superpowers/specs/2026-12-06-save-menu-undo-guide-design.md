@@ -12,7 +12,8 @@ that makes it plain where things go. [you]
 ## Goals
 
 - Save, load, clear and initialize from the SAVE menu. [you]
-- Undo up to 2 steps. [you] Redo. [call, proposed and not objected to]
+- Undo, 4 steps, knob steps dropped first so that loads, INIT, CLEAR and SAVE stay (changed 2026-12-06 from 2 steps).
+  [you] Redo. [call, proposed and not objected to]
 - A user guide that matches the instrument. [you]
 
 ## Non-goals
@@ -57,7 +58,7 @@ of each record: survives power off, but only one step, and the autosave overwrit
   defaults, the kit stays. [call]
 - LOAD and INIT act at once. SAVE and CLEAR write to flash, so they wait as SAVE does today (SAVE WAITS). [call]
 
-## Undo [you: 2 steps, in GLO]
+## Undo [you: in GLO; 4 steps, big actions protected]
 
 - On the GLO page: **SEL** = undo, **ENV** = redo. The screen names what each would bring back, or shows none. [call]
 - A step is taken before: loading a set or a sound (menu, PRESETS, HOME + key), INIT, CLEAR, SAVE over a place, and the
@@ -84,7 +85,7 @@ owner's go-ahead.
 ## Done means
 
 1. On the unit, each action of the menu does what is written above, for sounds, sets and the drums.
-2. Undo twice and redo twice return exactly the states that were there; a cleared or overwritten place comes back.
+2. Undo and redo return exactly the states that were there; turning knobs never pushes out a big action; a cleared or overwritten place comes back.
 3. Today's saves and sounds load unchanged.
 4. The guide matches what the unit does.
 

@@ -22,6 +22,7 @@ static uint32_t last_lane;                          // the drum lane the knobs e
 static int sel_shown;                               // the drum screen shows the SEL layer
 static view_t shown_view, want_view;
 static uint32_t save_failed_until;
+static uint32_t undo_wait_until;                    // undo refused: another set is still to be written
 static uint32_t draw_us_max;                        // the longest redraw, for the console
 
 static const uint8_t PART_ORDER[6] = {MIDI_DRUMS, 0, 1, 2, 3, 4};   // as the screen lists them: DR P2 .. P6
@@ -127,6 +128,8 @@ static void view_build(view_t *v)
     }
     if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
+    else if (undo_wait_until && panel.page == PG_GLO)
+        view_text(v, 7, 0, "UNDO WAITS: SAVING  ");
     else if (bank_dirty || (pending.slot && !view_shown))
         view_text(v, 7, 0, save_wait ? "SAVING WHEN QUIET   " : "SAVING AFTER NOTES  ");
     else if (panel.page != PG_REVERB && cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up))
@@ -212,7 +215,7 @@ static void slot_load(int slot, uint32_t now)
         slot_flash(slot, RED, now);                  // nothing there
         return;
     }
-    step_take(ST_LOAD, 0, 0, 0);
+    state_capture(&turn_was);
     for (p = 0; p < GB_PARTS; p++)                   // a changed sound waits at 00, whatever the slot brings
         part_stash((int)p);
     state_capture(&current);
@@ -221,6 +224,7 @@ static void slot_load(int slot, uint32_t now)
     state_apply(&s);
     current_slot = (uint8_t)slot;
     state_changed = 1;
+    step_if_changed(ST_LOAD);
     slot_flash(slot, GRN, now);
 }
 
@@ -250,8 +254,10 @@ static int home_poll(uint32_t now)
             if (state_write(o, &s)) {
                 slot_flash(o, RED, ms);
             } else {
-                current_slot = (uint8_t)o;
-                state_changed = 1;                   // the autosave remembers the slot in use
+                if (pending_makes_current(&pending)) {
+                    current_slot = (uint8_t)o;
+                    state_changed = 1;               // the autosave remembers the slot in use
+                }
                 slot_flash(o, GRN, ms);
             }
             redraw = 1;
@@ -323,13 +329,14 @@ static int set_action(int action, int slot, uint32_t now)
     state_t s, current;
     uint32_t p;
     if (action == AC_INIT) {
-        step_take(ST_INIT, 0, 0, 0);
+        state_capture(&turn_was);
         for (p = 0; p < GB_PARTS; p++)               // a changed sound waits at 00
             part_stash((int)p);
         state_capture(&current);
         state_init(&s, &current, &bank);
         state_apply(&s);
         current_slot = 0;
+        step_if_changed(ST_INIT);
     } else if (pending_blocks(&pending, slot) || (action != AC_SAVE && !set_used(slot))) {
         return 0;
     } else if (action == AC_LOAD) {
@@ -358,23 +365,25 @@ static int sound_action(int action, int place)
     state_t s;
     uint32_t i;
     if (selected == MIDI_DRUMS) {                    // INIT only: the lanes and the drum effect sends
-        step_take(ST_INIT, 0, 0, 0);
+        state_capture(&turn_was);
         state_capture(&s);
         state_init_drums(&s);
         drums_apply(&s);
         for (i = FX_DRUM_REVERB; i <= FX_DRUM_CHORUS; i++)
             fx_now[i] = s.fx[i];
         fx_apply();
+        if (!step_if_changed(ST_INIT))
+            return 0;
         state_changed = 1;
         return 1;
     }
     {
         const soundlist_t list = sound_list(&bank, selected);
         if (action == AC_INIT) {
-            if (browse[selected].at == 1 && !browse[selected].changed)
-                return 0;                            // it is there already
-            step_take(ST_INIT, 0, 0, 0);
+            state_capture(&turn_was);
             part_goto_sound(selected, &bank, 1);
+            if (!step_if_changed(ST_INIT))
+                return 0;                            // it is there already
         } else if (action == AC_SAVE) {
             step_take(ST_SAVE, 1, selected, place);
             part_save_sound(selected, &bank, place);
@@ -382,8 +391,10 @@ static int sound_action(int action, int place)
         } else if (!list.user[place].used) {
             return 0;
         } else if (action == AC_LOAD) {
-            step_take(ST_LOAD, 0, 0, 0);
+            state_capture(&turn_was);
             part_goto_sound(selected, &bank, list.nfactory + 1 + place);
+            if (!step_if_changed(ST_LOAD))
+                return 0;                            // already playing it
         } else {
             step_take(ST_CLEAR, 1, selected, place);
             sounds_clear(&list, place);
@@ -405,7 +416,8 @@ static int button_pressed(int button, uint32_t now)
         if (!done)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
     } else if (r == PA_UNDO || r == PA_REDO) {
-        history_move(r == PA_REDO);
+        if (history_move(r == PA_REDO) < 0)
+            undo_wait_until = now + NOTE_MS;
     }
     return r != PA_NONE;
 }
@@ -618,6 +630,10 @@ static void controls_poll(uint32_t now)
         }
         if (save_failed_until && (int32_t)(now - save_failed_until) >= 0) {
             save_failed_until = 0;
+            changed = 1;
+        }
+        if (undo_wait_until && (int32_t)(now - undo_wait_until) >= 0) {
+            undo_wait_until = 0;
             changed = 1;
         }
     }

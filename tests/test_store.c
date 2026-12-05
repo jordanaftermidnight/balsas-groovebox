@@ -638,7 +638,26 @@ static void a_waiting_write_blocks_other_slots(void) {
     assert(q.slot == 5);
 }
 
+// a write that undo puts back is not a save by the owner: it must not change which set is in use
+static void a_restoring_write_does_not_become_the_set_in_use(void) {
+    static pending_t q;
+    static state_t s, out;
+    s = sample(1);
+    pending_request(&q, 3, &s);
+    assert(pending_take(&q, 0, &out) == 3 && pending_makes_current(&q));
+    pending_restore_request(&q, 4, &s);
+    assert(!q.clear && pending_blocks(&q, 3) && pending_take(&q, 0, &out) == 4 && !pending_makes_current(&q));
+    assert(out.slot == 4);
+    pending_restore_request(&q, 5, 0);
+    assert(q.clear && q.slot == 5 && !pending_makes_current(&q));
+    pending_clear_request(&q, 5);
+    assert(!pending_makes_current(&q));
+    pending_request(&q, 6, &s);
+    assert(pending_makes_current(&q));
+}
+
 int main(void) {
+    a_restoring_write_does_not_become_the_set_in_use();
     init_set_is_the_first_power_on();
     init_drums_keeps_the_kit_and_the_rest();
     clear_a_set();

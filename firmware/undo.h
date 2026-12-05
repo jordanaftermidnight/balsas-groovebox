@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Two steps back and forward again. A step is the whole setup as it was, and, when the action wrote a sound or set
+// Four steps back and forward again. A step is the whole setup as it was, and, when the action wrote a sound or set
 // place, what that place held. Kept in working memory: gone with the power. No hardware access.
 #ifndef UNDO_H
 #define UNDO_H
 #include <stdint.h>
 #include "store.h"
 
-#define UNDO_STEPS 2
+#define UNDO_STEPS 4
 #define UNDO_RUN_MS 3000u                          // turns closer than this are one step
 
 // what the step was taken before
 enum { ST_KNOBS, ST_SOUND, ST_LOAD, ST_INIT, ST_CLEAR, ST_SAVE, ST_COUNT };
+// knob and PRESETS turning makes room for the others: it never pushes a load, INIT, CLEAR or SAVE out
+static int undo_small(int kind) { return kind == ST_KNOBS || kind == ST_SOUND; }
 
 typedef struct {
     state_t state;                                 // the setup
@@ -27,9 +29,16 @@ typedef struct {
 } undo_t;
 
 static void undo_add(undo_t *u, int way, const step_t *s, int kind) {
-    int i;
-    if (u->count[way] == UNDO_STEPS) {             // the oldest goes
-        for (i = 1; i < UNDO_STEPS; i++)
+    int i, gone;
+    if (u->count[way] == UNDO_STEPS) {             // the oldest small one goes, else the oldest
+        for (gone = 0; gone < UNDO_STEPS && !undo_small(u->step[way][gone].kind); gone++)
+            ;
+        if (gone == UNDO_STEPS) {
+            if (undo_small(kind))
+                return;                            // only big ones held: this turn is not kept
+            gone = 0;
+        }
+        for (i = gone + 1; i < UNDO_STEPS; i++)
             st_copy(&u->step[way][i - 1], &u->step[way][i], sizeof(step_t));
         u->count[way]--;
     }

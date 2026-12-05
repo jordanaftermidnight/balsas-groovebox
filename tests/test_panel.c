@@ -268,7 +268,18 @@ static void fx_knobs(void) {
     assert(is(panel_route(&p, 5, 1, 1), R_DRUM, D_SEND));
 }
 
+// INIT has no place: PRESETS does nothing there, and the place offered stays for the other actions
+static void presets_rests_on_init(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SAVE, 0);
+    assert(panel_route(&p, 6, 0, 0).kind == R_PLACE);
+    p.action = AC_INIT;
+    assert(panel_route(&p, 6, 0, 0).kind == R_NONE && panel_route(&p, 6, 1, 0).kind == R_NONE);
+    assert(panel_route(&p, 1, 0, 0).kind == R_ACTION && panel_route(&p, 0, 0, 0).kind == R_KIND);
+}
+
 int main(void) {
+    presets_rests_on_init();
     sel_opens_the_filter_page();
     fx_opens_the_sends_and_select_walks_the_pages();
     fx_knobs();

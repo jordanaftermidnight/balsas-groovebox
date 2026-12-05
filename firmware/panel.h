@@ -142,8 +142,10 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
     if (encoder < 0 || encoder > EN_PRESETS)
         return r;
     if (p->page == PG_SAVE) {
-        if (encoder == EN_PRESETS)
-            r.kind = R_PLACE;
+        if (encoder == EN_PRESETS) {
+            if (p->action != AC_INIT)                // INIT has no place
+                r.kind = R_PLACE;
+        }
         else if (encoder == EN_SELECT)
             r.kind = R_KIND;
         else if (encoder == EN_ALGORITHM)
