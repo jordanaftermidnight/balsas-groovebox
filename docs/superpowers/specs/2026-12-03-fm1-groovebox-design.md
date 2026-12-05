@@ -240,6 +240,6 @@ measured. PM, Fold, Warp, Reso and Formant as their own build, after a faster si
 
 ## Chords and scales (owner, 2026-12-05)
 
-Add chords and scales, on the ARP or GLO button. Proposal, not yet agreed: key and scale as a global setting on GLO,
-chord mode with the arpeggiator on ARP. Balsas has its own scale code (core/src/vf/scale.*). Chords need voices: part 4
+Add chords and scales. [you, agreed] Key and scale are a global setting on GLO and come with the shape selection for
+parts 2 to 4. Chord mode and type are on ARP and come with the arpeggiator. Balsas has its own scale code (core/src/vf/scale.*). Chords need voices: part 4
 has four, every other part has one.
