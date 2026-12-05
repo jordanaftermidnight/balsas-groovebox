@@ -3,8 +3,8 @@
 // Included in main.c before anything that resets or updates, which must call audio_stop() first.
 #define HALF_FRAMES 128u
 #define HALF_WORDS (HALF_FRAMES * 2u)
-#define BENCH_MAX 6              // the spare voices (6..11, drums later): voices 0..5 belong to the parts
-#define BENCH_VOICE(i) (5 + (i))   // i = 1..BENCH_MAX
+#define BENCH_MAX 4              // the spare voices (8..11): voices 0..7 belong to the parts
+#define BENCH_VOICE(i) (7 + (i))   // i = 1..BENCH_MAX
 
 static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
 static volatile uint8_t audio_on;

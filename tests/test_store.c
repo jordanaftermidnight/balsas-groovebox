@@ -373,7 +373,28 @@ static void bank_keeps_all_three_lists(void) {
     blank();
     assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && !memcmp(&a, &out, sizeof a));
 }
+// the firmware puts each part's settings and browsing into a record and takes them back with these two
+static void every_part_goes_into_a_record_and_back(void) {
+    state_t s;
+    state_defaults(&s);
+    for (int p = 0; p < 5; p++) {
+        uint8_t v[SP_COUNT], w[SP_COUNT];
+        browse_t b, c;
+        for (int i = 0; i < SP_COUNT; i++) v[i] = param_clamp(i, p * 11 + i);
+        sounds_start(&b); b.at = (uint8_t)(3 + p); b.changed = 1; b.has_edit = 1; b.base = (uint8_t)p;
+        for (int i = 0; i < SP_COUNT; i++) b.edit.v[i] = param_clamp(i, p + i);
+        b.edit.base = (uint8_t)(p + 1); b.edit.used = 1;
+        state_set_part(&s, p, v, &b);
+        state_get_part(&s, p, w, &c);
+        assert(!memcmp(v, w, SP_COUNT) && !memcmp(&b, &c, sizeof b));
+    }
+    state_t t = s;
+    state_clamp(&t);
+    assert(same(&s, &t));
+    for (int p = 0; p < 5; p++) { uint8_t v[SP_COUNT]; browse_t b; state_get_part(&s, p, v, &b); assert(b.at == 3 + p); }
+}
 int main(void) {
+    every_part_goes_into_a_record_and_back();
     version_4_save_loads_with_new_parts_at_sound_one();
     version_4_drum_selection_stays_drums();
     version_5_round_trips();

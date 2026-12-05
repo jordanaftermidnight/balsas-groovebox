@@ -24,12 +24,12 @@ static view_t shown_view, want_view;
 static uint32_t save_failed_until;
 static uint32_t draw_us_max;                        // the longest redraw, for the console
 
-static const uint8_t PART_ORDER[4] = {MIDI_DRUMS, 0, 1, 2};   // as the screen lists them: DR P2 P3 P4
+static const uint8_t PART_ORDER[6] = {MIDI_DRUMS, 0, 1, 2, 3, 4};   // as the screen lists them: DR P2 .. P6
 
 static uint32_t part_place_of(int part)             // where the screen lists a part
 {
     uint32_t i;
-    for (i = 0; i < 3u && PART_ORDER[i] != part; i++)
+    for (i = 0; i < 5u && PART_ORDER[i] != part; i++)
         ;
     return i;
 }
@@ -77,10 +77,11 @@ static void view_build(view_t *v)
         b = browse[selected];
         irq_restore(f);
         patch_values(selected, value);
-        sounds_name(&b, name);
+        const soundlist_t list = sound_list(&bank, selected);
+        sounds_name(&b, &list, name);
         held[0] = 0;
-        if (bank.user[panel.place].used) {
-            const char *from = FACTORY_NAME[bank.user[panel.place].base];
+        if (panel.place < list.nuser && list.user[panel.place].used) {
+            const char *from = list.names[list.user[panel.place].base];
             int i;
             for (i = 0; i < 11 && from[i]; i++)
                 held[i] = from[i];
@@ -89,7 +90,7 @@ static void view_build(view_t *v)
         view_synth(v, selected, panel.page, value, name, panel.place, held);
         if (oct.octave) {                            // the OCT buttons' shift, beside the parts
             char t[3] = {oct.octave > 0 ? '+' : '-', (char)('0' + (oct.octave > 0 ? oct.octave : -oct.octave)), 0};
-            view_text(v, 0, 17, t);
+            view_text(v, 0, 18, t);
         }
     }
     if (save_failed_until)
@@ -245,7 +246,7 @@ static int home_poll(uint32_t now)
 static int edit_function(int key)
 {
     int e = edit_key(key);
-    if (e >= EK_DRUMS && e <= EK_PART4) {
+    if (e >= EK_DRUMS && e <= EK_PART6) {
         int before = selected;
         select_part(PART_ORDER[e - EK_DRUMS]);
         if (selected != before)
@@ -264,7 +265,8 @@ static int button_pressed(int button)
 {
     int r = panel_press(&panel, button, selected == MIDI_DRUMS);
     if (r == PA_OPEN_SAVE) {
-        panel.place = (int8_t)save_place(&browse[selected], &bank);
+        const soundlist_t list = sound_list(&bank, selected);
+        panel.place = (int8_t)save_place(&browse[selected], &list);
     } else if (r == PA_SAVE) {
         part_save_sound(selected, &bank, panel.place);
         bank_dirty = 1;
@@ -296,7 +298,7 @@ static int knob_turned(int encoder, int steps, int sel)
         drum_change(last_lane, r.id, knob_apply(*drum_value(last_lane, r.id), steps));
         break;
     case R_PLACE:
-        panel_turn_place(&panel, steps);
+        panel_turn_place(&panel, steps, sound_list(&bank, selected).nuser);
         break;
     default:                                         // R_SHAPE: only Analog so far
         return 0;

@@ -54,9 +54,9 @@ def notes(out):
 
 def hold(out):
     """notes on every part, never released: pull the cable while they sound"""
-    for channel, n in ((11, 36), (12, 43), (1, 60), (1, 64), (1, 67)):
+    for channel, n in ((11, 36), (12, 43), (1, 60), (1, 64), (1, 67), (13, 48), (14, 55)):
         send(out, "note_on", channel, note=n, velocity=90)
-    print("holding five notes")
+    print("holding seven notes")
 
 
 def flood(out, seconds):

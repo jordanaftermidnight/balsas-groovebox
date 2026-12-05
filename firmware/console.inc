@@ -69,13 +69,13 @@ static void status(void)
 
 static void command(char c)
 {
-    if (c >= '0' && c <= '6') {                       // 0..6 extra voices, to measure the load
+    if (c >= '0' && c <= '4') {                       // 0..4 extra voices, to measure the load
         bench_set(c - '0');
         return;
     }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-6 test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-4 test voices\r\n");
         break;
     case 'p':
         status();

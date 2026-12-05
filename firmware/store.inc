@@ -30,29 +30,16 @@ static uint8_t bank_dirty;                            // own sounds changed in R
 
 static void state_capture(state_t *s)
 {
-    uint32_t p, i, f;
+    uint32_t p, f;
+    uint8_t v[SP_COUNT];
     state_defaults(s);
     f = irq_save();                                   // MIDI changes patches in the audio interrupt
     s->selected = (uint8_t)selected;
     s->slot = current_slot;
     drums_capture(s);
     for (p = 0; p < GB_PARTS; p++) {
-        const browse_t *b = &browse[p];
-        for (i = 0; i < SP_COUNT; i++) {
-            uint8_t v = (uint8_t)*patch_field((int)p, (int)i);
-            if (i < 11u)
-                s->patch[p][i] = v;
-            else
-                s->ext[p][i - 11u] = v;
-        }
-        s->at[p] = b->at;
-        s->changed[p] = b->changed;
-        s->has_edit[p] = b->has_edit;
-        s->base[p] = b->base;
-        if (b->has_edit) {
-            st_copy(s->edit[p], b->edit.v, SP_COUNT);
-            s->edit_base[p] = b->edit.base;
-        }
+        patch_values_locked((int)p, v);
+        state_set_part(s, (int)p, v, &browse[p]);
     }
     irq_restore(f);
     state_clamp(s);
@@ -60,20 +47,11 @@ static void state_capture(state_t *s)
 
 static void state_apply(const state_t *s)             // s is in range (store_load clamps)
 {
-    uint32_t p, i;
+    uint32_t p;
     uint8_t v[SP_COUNT];
+    browse_t b;
     for (p = 0; p < GB_PARTS; p++) {
-        browse_t b;
-        for (i = 0; i < SP_COUNT; i++)
-            v[i] = i < 11u ? s->patch[p][i] : s->ext[p][i - 11u];
-        sounds_start(&b);
-        b.at = s->at[p];
-        b.changed = s->changed[p];
-        b.has_edit = s->has_edit[p];
-        b.base = s->base[p];
-        st_copy(b.edit.v, s->edit[p], SP_COUNT);
-        b.edit.base = s->edit_base[p];
-        b.edit.used = s->has_edit[p];
+        state_get_part(s, (int)p, v, &b);
         part_load((int)p, v, &b);
     }
     drums_apply(s);

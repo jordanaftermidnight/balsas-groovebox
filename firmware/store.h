@@ -238,6 +238,62 @@ static int store_save(const flash_io_t *io, int obj, const state_t *in) {
     return store_next(io, store_pair(obj), STORE_VERSION, in, sizeof *in);
 }
 
+// One synth part (0..4) into and out of a record: parts 0..2 lie where earlier versions had them.
+static void state_set_part(state_t *s, int p, const uint8_t v[SP_COUNT], const browse_t *b) {
+    int i;
+    if (p < 3) {
+        for (i = 0; i < SP_COUNT; i++) {
+            if (i < 11)
+                s->patch[p][i] = v[i];
+            else
+                s->ext[p][i - 11] = v[i];
+        }
+        s->at[p] = b->at;
+        s->changed[p] = b->changed;
+        s->has_edit[p] = b->has_edit;
+        s->base[p] = b->base;
+        if (b->has_edit) {
+            st_copy(s->edit[p], b->edit.v, SP_COUNT);
+            s->edit_base[p] = b->edit.base;
+        }
+    } else {
+        p -= 3;
+        st_copy(s->v2[p], v, SP_COUNT);
+        s->at2[p] = b->at;
+        s->changed2[p] = b->changed;
+        s->has_edit2[p] = b->has_edit;
+        s->base2[p] = b->base;
+        if (b->has_edit) {
+            st_copy(s->edit2[p], b->edit.v, SP_COUNT);
+            s->edit_base2[p] = b->edit.base;
+        }
+    }
+}
+static void state_get_part(const state_t *s, int p, uint8_t v[SP_COUNT], browse_t *b) {
+    int i;
+    sounds_start(b);
+    if (p < 3) {
+        for (i = 0; i < SP_COUNT; i++)
+            v[i] = i < 11 ? s->patch[p][i] : s->ext[p][i - 11];
+        b->at = s->at[p];
+        b->changed = s->changed[p];
+        b->has_edit = s->has_edit[p];
+        b->base = s->base[p];
+        st_copy(b->edit.v, s->edit[p], SP_COUNT);
+        b->edit.base = s->edit_base[p];
+    } else {
+        p -= 3;
+        st_copy(v, s->v2[p], SP_COUNT);
+        b->at = s->at2[p];
+        b->changed = s->changed2[p];
+        b->has_edit = s->has_edit2[p];
+        b->base = s->base2[p];
+        st_copy(b->edit.v, s->edit2[p], SP_COUNT);
+        b->edit.base = s->edit_base2[p];
+    }
+    b->edit.used = b->has_edit;
+}
+
 // A slot load keeps the EDITED sounds of now (only the autosave brings them back), and what it loads counts as
 // unchanged: the slot already holds it.
 static void state_from_slot(state_t *loaded, const state_t *current) {
