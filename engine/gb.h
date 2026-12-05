@@ -22,6 +22,7 @@ typedef struct {
     int mono;                                 // part 2 (poly) played as one voice
     int level;                                // 0..127: loudness, 64 = 1x, 127 = about 4x
     int shape;                                // parts 0..2: 0 Analog, 1 PM, 2 Fold, 3 Warp, 4 Reso, 5 Formant
+    int send_delay, send_reverb, send_chorus; // 0..127: how much goes to the shared effects
 } gb_patch_t;
 
 void gb_init(void);                          // 44100 Hz; everything silent, default patches, parts reset

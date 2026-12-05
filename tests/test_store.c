@@ -53,6 +53,8 @@ static state_t sample(int k) {
         for (int i = 0; i < SP_STORED; i++) s.v2[p][i] = s.edit2[p][i] = PARAMS[i].def;
         s.v2[p][SP_CUTOFF] = (uint8_t)((k + p) % 128);
     }
+    memcpy(s.fx, FX_DEFAULT, FX_COUNT);
+    s.bpm = BPM_DEFAULT;
     return s;
 }
 static int same(const state_t *a, const state_t *b) { return !memcmp(a, b, sizeof *a); }
@@ -206,7 +208,8 @@ static void version_3_save_loads_with_new_settings_at_defaults_and_marked_change
     blank();
     assert(store_write_record(&io, STORE_BASE + 4 * 2 * 4096, 0, 3, 7, (const uint8_t *)&a, offsetof(state_t, ext)) == 0);
     assert(store_load(&io, 4, &out));
-    assert(!memcmp(out.patch, a.patch, sizeof a.patch) && !memcmp(out.shape, a.shape, sizeof a.shape));
+    assert(!memcmp(out.patch, a.patch, sizeof a.patch));
+    for (int l = 0; l < 8; l++) assert(!memcmp(out.shape[l], a.shape[l], 4) && !out.shape[l][4]);   // the SEND was never heard
     for (int p = 0; p < 3; p++) {
         for (int i = 0; i < SP_STORED - 11; i++) assert(out.ext[p][i] == PARAMS[11 + i].def);
         assert(out.at[p] == 0 && out.changed[p] == 1 && out.has_edit[p] == 0);
@@ -456,7 +459,81 @@ static void key_and_scale_are_stored(void) {
     state_from_slot(&slot, &now);
     assert(slot.key == 4 && slot.scale == 2);                                        /* a set brings its own */
 }
+// ---- version 7: sends, effects, tempo ----
+static void version_7_layout(void) {
+    assert(offsetof(state_t, send) == 316 && sizeof(sound_t) == 48 && offsetof(sound_t, used) == 22);
+    assert(offsetof(sound_t, send) == 24 && sizeof(soundbank_t) == 3072);
+}
+static void version_7_defaults(void) {
+    state_t s;
+    state_defaults(&s);
+    for (int p = 0; p < 5; p++) for (int i = 0; i < 3; i++) assert(!s.send[p][i] && !s.edit_send[p][i]);
+    assert(!memcmp(s.fx, FX_DEFAULT, FX_COUNT) && s.bpm == 120);
+}
+static void version_6_record_loads_dry(void) {
+    state_t a = sample(3), out;
+    blank();
+    for (int l = 0; l < 8; l++) a.shape[l][4] = 90;                     /* SEND turned while it did nothing */
+    a.send[0][0] = 100; a.fx[FX_FEEDBACK] = 100; a.bpm = 200;            /* past a version 6 record's end */
+    assert(store_write_record(&io, STORE_BASE + 4 * 2 * 4096, 0, 6, 7, (const uint8_t *)&a, 316) == 0);
+    assert(store_load(&io, 4, &out) && out.shape[2][3] == a.shape[2][3]);
+    for (int l = 0; l < 8; l++) assert(out.shape[l][4] == 0);
+    for (int p = 0; p < 5; p++) for (int i = 0; i < 3; i++) assert(!out.send[p][i]);
+    assert(!memcmp(out.fx, FX_DEFAULT, FX_COUNT) && out.bpm == 120);
+}
+static void version_7_keeps_what_was_set(void) {
+    state_t a = sample(2), out;
+    blank();
+    a.shape[3][4] = 90; a.send[4][2] = 7; a.fx[FX_TIME] = 2; a.fx[FX_DRUM_CHORUS] = 55; a.bpm = 133;
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && same(&a, &out) && out.shape[3][4] == 90);
+}
+static void sends_go_into_a_record_and_back(void) {
+    state_t s;
+    state_defaults(&s);
+    for (int p = 0; p < 5; p++) {
+        uint8_t v[SP_COUNT], w[SP_COUNT];
+        browse_t b, c;
+        for (int i = 0; i < SP_COUNT; i++) v[i] = PARAMS[i].def;
+        v[SP_SEND_DELAY] = (uint8_t)(10 + p); v[SP_SEND_REVERB] = (uint8_t)(20 + p); v[SP_SEND_CHORUS] = (uint8_t)(30 + p);
+        sounds_start(&b); b.has_edit = 1; b.edit.used = 1;
+        for (int i = 0; i < SP_STORED; i++) b.edit.v[i] = PARAMS[i].def;
+        for (int i = 0; i < 3; i++) b.edit.send[i] = (uint8_t)(40 + p + i);
+        state_set_part(&s, p, v, &b);
+        state_get_part(&s, p, w, &c);
+        assert(!memcmp(v, w, SP_COUNT) && !memcmp(&b, &c, sizeof b));
+    }
+}
+static void slot_load_keeps_edited_sends(void) {
+    state_t now = sample(1), slot = sample(2);
+    now.edit_send[1][2] = 77; now.edit_send[4][0] = 66; slot.edit_send[1][2] = 1; slot.send[1][2] = 9; slot.bpm = 99;
+    state_from_slot(&slot, &now);
+    assert(slot.edit_send[1][2] == 77 && slot.edit_send[4][0] == 66 && slot.send[1][2] == 9 && slot.bpm == 99);
+}
+static void effects_are_clamped(void) {
+    state_t s;
+    memset(&s, 0xFF, sizeof s);
+    state_clamp(&s);
+    for (int p = 0; p < 5; p++) for (int i = 0; i < 3; i++) assert(s.send[p][i] <= 127 && s.edit_send[p][i] <= 127);
+    for (int i = 0; i < FX_COUNT; i++) assert(s.fx[i] <= FX_MAX[i]);
+    assert(s.bpm == 240);
+    s.bpm = 0;
+    state_clamp(&s);
+    assert(s.bpm == 40);
+    soundbank_t a = some_bank(1), out;
+    a.user[1].used = 1; a.user[1].send[2] = 200;
+    for (int i = 0; i < SP_STORED; i++) a.user[1].v[i] = PARAMS[i].def;
+    blank();
+    assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && out.user[1].send[2] == 127);
+}
+
 int main(void) {
+    version_7_layout();
+    version_7_defaults();
+    version_6_record_loads_dry();
+    version_7_keeps_what_was_set();
+    sends_go_into_a_record_and_back();
+    slot_load_keeps_edited_sends();
+    effects_are_clamped();
     key_and_scale_are_stored();
     version_5_record_loads_as_analog();
     shapes_round_trip_and_are_clamped();

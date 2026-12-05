@@ -7,12 +7,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "sounds.h"
+#include "fx.h"
 
 #define STORE_BASE 0xCE000u                       // 18 sectors up to 0xE0000: nothing outside is ever touched
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 6u
+#define STORE_VERSION 7u
 #define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
 #define STORE_EXT (SP_STORED - 11)                 // the sound settings added after version 3
@@ -21,7 +22,7 @@
 #define AUTOSAVE_MS 3000u
 
 // Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping, version 4 the newer sound settings and
-// each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6, version 6 shapes and the scale. Later versions only append: older firmware reads the part
+// each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6, version 6 shapes and the scale, version 7 sends, effects and tempo. Later versions only append: older firmware reads the part
 // it knows.
 typedef struct {
     uint8_t selected, slot;
@@ -40,6 +41,8 @@ typedef struct {
     uint8_t edit_base2[2];
     uint8_t shape3[3], edit_shape[3];             // parts 2..4: the shape playing, and of the EDITED sound
     uint8_t key, scale, mode;                     // scaling_t (scale.h); all zero: chromatic
+    uint8_t send[5][SENDS], edit_send[5][SENDS];  // each synth part's sends, and its EDITED sound's
+    uint8_t fx[FX_COUNT], bpm;                    // the shared effects and the knob's tempo
 } state_t;
 
 typedef struct {
@@ -91,6 +94,8 @@ static void state_defaults(state_t *s) {
         s->shape[p][0] = 64;
         s->shape[p][1] = 64;
     }
+    st_copy(s->fx, FX_DEFAULT, FX_COUNT);
+    s->bpm = BPM_DEFAULT;
 }
 
 static void state_clamp(state_t *s) {
@@ -101,6 +106,15 @@ static void state_clamp(state_t *s) {
         s->scale = 0;
     if (s->mode > 1)
         s->mode = 0;
+    for (p = 0; p < 5; p++)
+        for (i = 0; i < SENDS; i++) {
+            s->send[p][i] = param_clamp(SP_SEND_DELAY + i, s->send[p][i]);
+            s->edit_send[p][i] = param_clamp(SP_SEND_DELAY + i, s->edit_send[p][i]);
+        }
+    for (i = 0; i < FX_COUNT; i++)
+        if (s->fx[i] > FX_MAX[i])
+            s->fx[i] = FX_MAX[i];
+    s->bpm = (uint8_t)(s->bpm < BPM_MIN ? BPM_MIN : s->bpm > BPM_MAX ? BPM_MAX : s->bpm);
     if (s->selected > STORE_DRUMS)                // 0..4 the synth parts, 5 the drums
         s->selected = 2;
     for (p = 0; p < 2; p++) {
@@ -228,6 +242,11 @@ static int store_load(const flash_io_t *io, int obj, state_t *out) {
     }
     if (h.len <= offsetof(state_t, v2) && out->selected == 3)   // the drums, as numbered then
         out->selected = STORE_DRUMS;
+    if (h.len <= offsetof(state_t, send)) {       // a drum SEND turned before there was a delay: it was not heard
+        int l;
+        for (l = 0; l < 8; l++)
+            out->shape[l][4] = 0;
+    }
     state_clamp(out);
     return 1;
 }
@@ -251,6 +270,11 @@ static int store_save(const flash_io_t *io, int obj, const state_t *in) {
 // One synth part (0..4) into and out of a record: parts 0..2 lie where earlier versions had them.
 static void state_set_part(state_t *s, int p, const uint8_t v[SP_COUNT], const browse_t *b) {
     int i;
+    for (i = 0; i < SENDS; i++) {
+        s->send[p][i] = v[SP_SEND_DELAY + i];
+        if (b->has_edit)
+            s->edit_send[p][i] = b->edit.send[i];
+    }
     if (p < 3) {
         for (i = 0; i < SP_STORED; i++) {
             if (i < 11)
@@ -285,6 +309,10 @@ static void state_get_part(const state_t *s, int p, uint8_t v[SP_COUNT], browse_
     int i;
     sounds_start(b);
     v[SP_SHAPE] = 0;
+    for (i = 0; i < SENDS; i++) {
+        v[SP_SEND_DELAY + i] = s->send[p][i];
+        b->edit.send[i] = s->edit_send[p][i];
+    }
     if (p < 3) {
         for (i = 0; i < SP_STORED; i++)
             v[i] = i < 11 ? s->patch[p][i] : s->ext[p][i - 11];
@@ -313,6 +341,7 @@ static void state_get_part(const state_t *s, int p, uint8_t v[SP_COUNT], browse_
 // unchanged: the slot already holds it.
 static void state_from_slot(state_t *loaded, const state_t *current) {
     int p;
+    st_copy(loaded->edit_send, current->edit_send, sizeof loaded->edit_send);
     for (p = 0; p < 3; p++) {
         loaded->changed[p] = 0;
         loaded->has_edit[p] = current->has_edit[p];
@@ -348,6 +377,8 @@ static int bank_load(const flash_io_t *io, soundbank_t *b) {
         for (i = 0; i < SP_STORED; i++)
             s->v[i] = param_clamp(i, s->v[i]);
         s->shape = param_clamp(SP_SHAPE, s->shape);
+        for (i = 0; i < SENDS; i++)
+            s->send[i] = param_clamp(SP_SEND_DELAY + i, s->send[i]);
         if (s->base >= (n < SOUND_USER ? SOUND_FACTORY : SOUND_FACTORY_5))
             s->base = 0;
         s->used = 1;

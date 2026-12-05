@@ -7,8 +7,10 @@
 
 enum { SP_TIMBRE, SP_COLOR, SP_CUTOFF, SP_RESONANCE, SP_MODE, SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE, SP_FENV,
        SP_FDECAY, SP_LFO_WAVE, SP_LFO_SPEED, SP_LFO_DEPTH, SP_LFO_TARGET, SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND,
-       SP_MONO, SP_LEVEL, SP_SHAPE, SP_COUNT, SP_NONE = -1 };
-// stored records keep room for the settings up to SP_LEVEL where they have always been; the shape is saved beside them
+       SP_MONO, SP_LEVEL, SP_SHAPE, SP_SEND_DELAY, SP_SEND_REVERB, SP_SEND_CHORUS, SP_COUNT, SP_NONE = -1 };
+// stored records keep room for the settings up to SP_LEVEL where they have always been; the shape and the sends are
+// saved beside them
+#define SENDS 3
 #define SP_STORED SP_SHAPE
 
 // shown_zero: the stored value shown as 0, for settings shown with a sign
@@ -23,6 +25,7 @@ static const param_t PARAMS[SP_COUNT] = {
     {"OCTAVE", 0, 6, 1, 3, 3},       {"SEMI", 0, 24, 1, 12, 12},     {"GLIDE", 0, 127, 4, 0, 0},
     {"BEND", 1, 24, 1, 2, 0},        {"VOICE", 0, 1, 1, 0, 0},       {"LEVEL", 0, 127, 4, 64, 0},
     {"SHAPE", 0, 5, 1, 0, 0},
+    {"DELAY", 0, 127, 4, 0, 0},      {"REVERB", 0, 127, 4, 0, 0},   {"CHORUS", 0, 127, 4, 0, 0},
 };
 
 static uint8_t param_clamp(int id, int v) {

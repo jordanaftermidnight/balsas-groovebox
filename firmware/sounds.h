@@ -14,8 +14,8 @@
 #define SOUND_FACTORY_5 16                      // parts 5 and 6: their own lists, this long
 #define SOUND_USER_5 16
 
-// 48 bytes. v: the settings up to SP_LEVEL; shape lies in what was spare (zero, Analog, in older sounds)
-typedef struct { uint8_t v[SP_STORED]; uint8_t base, used, shape, rsv[45 - SP_STORED]; } sound_t;
+// 48 bytes. v: the settings up to SP_LEVEL; shape and sends lie in what was spare (zero in older sounds: Analog, dry)
+typedef struct { uint8_t v[SP_STORED]; uint8_t base, used, shape, send[SENDS], rsv[45 - SP_STORED - SENDS]; } sound_t;
 // the owner's sounds: of parts 2 to 4 (shared), of part 5, of part 6. New lists only ever go at the end.
 typedef struct { sound_t user[SOUND_USER], wave[SOUND_USER_5], byte[SOUND_USER_5]; } soundbank_t;
 // one part's list: the built-in sounds and the owner's places
@@ -57,12 +57,16 @@ static void sound_put(sound_t *s, const uint8_t v[SP_COUNT]) {
     for (i = 0; i < SP_STORED; i++)
         s->v[i] = v[i];
     s->shape = v[SP_SHAPE];
+    for (i = 0; i < SENDS; i++)
+        s->send[i] = v[SP_SEND_DELAY + i];
 }
 static void sound_get(const sound_t *s, uint8_t v[SP_COUNT]) {
     int i;
     for (i = 0; i < SP_STORED; i++)
         v[i] = s->v[i];
     v[SP_SHAPE] = s->shape;
+    for (i = 0; i < SENDS; i++)
+        v[SP_SEND_DELAY + i] = s->send[i];
 }
 
 static void sounds_start(browse_t *b) {

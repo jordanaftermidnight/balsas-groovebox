@@ -217,7 +217,22 @@ static void new_factory_sounds_are_heard_bounded_and_balanced() {
         if (!std::getenv("LEVELS")) assert(lo > 0.008f && hi < lo * 4.f);
     }
 }
+static void a_sound_keeps_its_sends() {
+    fresh();
+    assert(v[SP_SEND_DELAY] == 0);
+    v[SP_SEND_DELAY] = 90; v[SP_SEND_CHORUS] = 12;
+    sounds_changed(&b);
+    sounds_save(&b, &list, 0, v);
+    assert(turn(-1) && !v[SP_SEND_DELAY] && !v[SP_SEND_CHORUS]);          // a built-in sound is dry
+    assert(turn(1) && v[SP_SEND_DELAY] == 90 && v[SP_SEND_CHORUS] == 12);
+    v[SP_SEND_REVERB] = 44;
+    sounds_changed(&b);
+    assert(turn(-1));                                                     // the changed one waits at 00
+    while (b.at && turn(-1)) {}
+    assert(b.at == 0 && v[SP_SEND_REVERB] == 44 && v[SP_SEND_DELAY] == 90);
+}
 int main() {
+    a_sound_keeps_its_sends();
     lists_for_the_parts();
     browsing_stays_in_its_list();
     saving_goes_to_the_parts_own_places();

@@ -145,6 +145,7 @@ extern "C" void gb_default_patch(gb_patch_t *p) {
     p->mono = 0;
     p->level = 64;
     p->shape = 0;
+    p->send_delay = p->send_reverb = p->send_chorus = 0;
 }
 
 extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
@@ -173,6 +174,9 @@ extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
     d.mono = clampi(p->mono, 0, 1);
     d.level = clampi(p->level, 0, 127);
     d.shape = clampi(p->shape, 0, 5);
+    d.send_delay = clampi(p->send_delay, 0, 127);
+    d.send_reverb = clampi(p->send_reverb, 0, 127);
+    d.send_chorus = clampi(p->send_chorus, 0, 127);
     q.volume = static_cast<float>(d.level) * (1.f / 64.f);
     q.volume *= q.volume;
     // 0.05 .. 20 Hz and 15 ms .. 1.5 s, equal ratios per step
