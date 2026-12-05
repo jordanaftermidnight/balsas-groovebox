@@ -1,6 +1,6 @@
 # SAVE menu, undo and a user guide
 
-Date: 2026-12-06. Status: **waiting for approval.**
+Date: 2026-12-06. Status: **approved 2026-12-06.**
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely.
 
