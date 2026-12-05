@@ -6,7 +6,9 @@
 #define LEDS_H
 #include <stdint.h>
 
-#define LED_COUNT 41                             // 0..13 the buttons, 14..40 the keys from the lowest F
+#define LED_COUNT 42                             // 0..13 the buttons, 14..40 the keys from the lowest F, then:
+#define LED_PLAY_GREEN 41                        // PLAY/STOP's second light (row PA5, column 8; found on the unit)
+#define LED_PLAY_RED 12                          // its first: kept dark until the sequencer
 #define LED_KEY(n) (14 + (n))
 
 typedef struct {
@@ -58,6 +60,12 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         if (in->part_place == 3)
             lit |= (uint64_t)1 << LED_KEY(in->mono ? 20 : 22);
     }
+    // PLAY/STOP rests and answers in green
+    if (lit & ((uint64_t)1 << LED_PLAY_RED))
+        lit |= (uint64_t)1 << LED_PLAY_GREEN;
+    glow |= (uint64_t)1 << LED_PLAY_GREEN;
+    lit &= ~((uint64_t)1 << LED_PLAY_RED);
+    glow &= ~((uint64_t)1 << LED_PLAY_RED);
     out->lit = lit;
     out->glow = glow & ~lit;
 }

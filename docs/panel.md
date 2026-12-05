@@ -43,6 +43,8 @@ ten black keys, in order (read on the unit 2026-12-05); they are not separate bu
 |---|---|---|---|---|---|---|---|---|---|---|
 | Key | 1 | 3 | 5 | 8 | 10 | 13 | 15 | 17 | 20 | 22 |
 
-## Not yet mapped
+## Lights
 
-LEDs (keys and buttons); the BSP drives them, our firmware does not use them yet.
+Each key and button has a light at its place in the BSP's grid (`FM1_KEYMAP`), with three levels: off, glow, lit.
+PLAY/STOP has two: red at its own place, green at row PA5, column 8 (found on the unit 2026-12-05). Columns 9 and 10 of
+that row lit nothing the owner could see. REC is red.

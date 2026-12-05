@@ -20,7 +20,14 @@ static int black(int n) { int s = n % 12; return s == 1 || s == 3 || s == 5 || s
 static void resting_white_keys_and_buttons_glow_black_keys_dark(void) {
     fresh(); run();
     for (int n = 0; n < 27; n++) assert(black(n) ? dark(KEY(n)) : glow(KEY(n)) && !lit(KEY(n)));
-    for (int b = 0; b < 14; b++) assert(glow(b) && !lit(b));
+    for (int b = 0; b < 14; b++) assert(b == 12 ? dark(b) : glow(b) && !lit(b));
+    assert(glow(LED_PLAY_GREEN) && !lit(LED_PLAY_GREEN));
+}
+// PLAY/STOP has two lights: it rests and answers in green; its red one is kept for the sequencer
+static void play_is_green(void) {
+    fresh(); run(); assert(glow(LED_PLAY_GREEN) && dark(12));
+    in.buttons = 1u << 12; run(); assert(lit(LED_PLAY_GREEN) && dark(12));
+    assert(glow(13) && !lit(13));                              /* REC stays as it was */
 }
 static void anything_held_is_lit(void) {
     fresh(); in.keys = (1u << 0) | (1u << 1); in.buttons = 1u << BT_HOME; run();
@@ -51,6 +58,7 @@ static void the_open_page_lights_its_button(void) {
     for (int i = 0; i < 5; i++) {
         fresh(); in.page = page[i]; run();
         for (int b = 0; b < 14; b++) assert(lit(b) == (b == button[i]));
+        assert(!lit(LED_PLAY_GREEN));
     }
     fresh(); in.page = PG_PITCH; in.buttons = 1u << BT_EDIT; run(); assert(lit(KEY(15)));
 }
@@ -61,6 +69,7 @@ static void a_shifted_octave_lights_its_side(void) {
 
 int main(void) {
     resting_white_keys_and_buttons_glow_black_keys_dark();
+    play_is_green();
     anything_held_is_lit();
     edit_shows_the_functions_and_the_current_part();
     voice_mode_is_lit_on_part_4_under_edit();

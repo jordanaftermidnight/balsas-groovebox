@@ -73,12 +73,6 @@ static void command(char c)
         bench_set(c - '0');
         return;
     }
-    if (c == 'L') {                                   // which light is at each unused spot of the grid
-        led_probe = (uint8_t)((led_probe + 1u) % 4u);
-        putd("led probe ", led_probe);
-        puts_("\r\n");
-        return;
-    }
     switch (c) {
     case 'h':
         puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, 0-6 test voices\r\n");

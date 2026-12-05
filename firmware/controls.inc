@@ -308,11 +308,9 @@ static void controls_init(void) { keynotes_reset(&held_notes); }
 
 // The lights follow the panel (leds.h). The scan in TIMER5 shows fm1_led (lit) and fm1_led_dim (the glow), one bit a
 // light in the columns and rows of FM1_KEYMAP.
-static uint8_t led_probe;                           // console L: 1..3 lights an unused spot of the light grid
 static void leds_poll(void)
 {
     static leds_t shown;
-    static uint8_t probed;
     led_in_t in;
     leds_t now;
     uint32_t col, row;
@@ -323,10 +321,9 @@ static void leds_poll(void)
     in.octave = oct.octave;
     in.mono = patches[2].mono;
     leds_work(&in, &now);
-    if (now.lit == shown.lit && now.glow == shown.glow && probed == led_probe)
+    if (now.lit == shown.lit && now.glow == shown.glow)
         return;
     shown = now;
-    probed = led_probe;
     for (col = 0; col < FM1_NCOL; col++) {
         uint8_t lit = 0, glow = 0;
         for (row = 1; row < 5u; row++) {
@@ -336,8 +333,10 @@ static void leds_poll(void)
             lit |= (uint8_t)(((now.lit >> id) & 1u) << row);
             glow |= (uint8_t)(((now.glow >> id) & 1u) << row);
         }
-        if (led_probe && col == 7u + led_probe)     // row PA5, columns 8..10: no key or button in the grid
-            lit |= 1u << 1;
+        if (col == 8u) {                            // row PA5, column 8: PLAY's green light, not in FM1_KEYMAP
+            lit |= (uint8_t)(((now.lit >> LED_PLAY_GREEN) & 1u) << 1);
+            glow |= (uint8_t)(((now.glow >> LED_PLAY_GREEN) & 1u) << 1);
+        }
         fm1_led[col] = lit;
         fm1_led_dim[col] = glow;
     }
