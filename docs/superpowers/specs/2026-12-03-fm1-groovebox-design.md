@@ -202,3 +202,12 @@ File layout, flash and memory maps, font, test harness, console commands.
 - Buttons [you: think about them]. Proposed: OP1 to OP4 select the part; OP5, OP6 knob pages; OP1 held + keys mute drum
   lanes; MONO / POLY voice mode; PIT octave, tune, glide; GLO tempo and MIDI channels; keep two free for the sequencer.
   Only OCT- (0), OCT+ (1), FX (2) and HOME (8) are identified on the unit so far.
+
+## Notes for build 2 (gathered 2026-12-05, not decided)
+
+- The app has 96 KB of RAM; about 24 KB of static data is in use. The wavetable bank (8 tables x 8 mip levels x 512
+  points) is 131 KB as floats: it does not fit in RAM. In flash it would fit beside the code and kits (built by the
+  build tool), as 16-bit it is 64 KB. How fast it reads from flash while playing is unmeasured.
+- Per sample, PM calls sine twice, Warp twice, Reso twice (sine and cosine), Fold once; sine is a software routine on
+  this chip. A shared sine table is the likely first measure. Formant uses sine and cosine only when its settings
+  change.
