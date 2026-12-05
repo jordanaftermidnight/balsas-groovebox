@@ -1,6 +1,6 @@
 # Build 1: panel, sound pages and sounds per part
 
-Date: 2026-12-05. Status: **waiting for the owner's approval.**
+Date: 2026-12-05. Status: **approved 2026-12-05.**
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely.
 
