@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The font and what the screen shows. A redraw paints each pixel once (or it flickers) and only what changed.
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "../firmware/audio_logic.h"
+#include "../firmware/panel.h"
+#include "../firmware/font.h"
+#include "../firmware/view.h"
+
+static int px[240][240];                     // -1: untouched in this redraw
+static int repaints, painted;
+static void put(uint32_t x, uint32_t y, int c) {
+    if (px[y][x] >= 0 && px[y][x] != c) repaints++;
+    if (px[y][x] < 0) painted++;
+    px[y][x] = c;
+}
+static void rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c) {
+    assert(x + w <= 240 && y + h <= 240 && w && h);
+    for (uint32_t j = y; j < y + h; j++) for (uint32_t i = x; i < x + w; i++) put(i, j, c);
+}
+static void blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p) {
+    assert(x + w <= 240 && y + h <= 240 && w && h);
+    for (uint32_t j = 0; j < h; j++) for (uint32_t i = 0; i < w; i++) put(x + i, y + j, p[j * w + i]);
+}
+static void clean(void) { memset(px, 0xFF, sizeof px); repaints = painted = 0; }
+
+static uint8_t val[SP_COUNT];
+static void defaults(void) { for (int i = 0; i < SP_COUNT; i++) val[i] = PARAMS[i].def; }
+static int has(const view_t *v, const char *s) {
+    for (int r = 0; r < VIEW_ROWS; r++) if (strstr(v->row[r].text, s)) return 1;
+    return 0;
+}
+static view_t synth(int page) { view_t v; defaults(); view_synth(&v, 2, page, val, "01 INIT", 4, ""); return v; }
+static void known(const char *s) { for (; *s; s++) assert(font_has(*s)); }
+
+static void every_printable_name_has_glyphs(void) {
+    char t[8];
+    for (int i = 0; i < SP_COUNT; i++) {
+        known(PARAMS[i].name);
+        for (int v = PARAMS[i].min; v <= PARAMS[i].max; v++) { param_text(i, v, t); known(t); }
+    }
+    for (int n = 0; n < SOUND_FACTORY; n++) known(FACTORY_NAME[n]);
+    known("00 EDITED * U32 kit 1 kit 2 kit 3 kit 4 1/2 : . ?");
+    assert(!font_has('~') && font_glyph('~') == font_glyph(' ') && font_glyph('a') == font_glyph('A'));
+}
+static void home_view_lists_the_spec_rows(void) {
+    view_t v = synth(PG_HOME);
+    const char *want[6] = {"CUTOFF", "RESO", "TIMBRE", "COLOUR", "ENV AMT", "SHAPE"};
+    for (int i = 0; i < 6; i++) assert(!strncmp(v.row[2 + i].text, want[i], strlen(want[i])));
+    assert(strstr(v.row[0].text, "DR") && strstr(v.row[0].text, "P4"));
+    assert(v.row[0].mark_from == 12 && v.row[0].mark_len == 4);       /* part 4 */
+    assert(!strncmp(v.row[1].text, "01 INIT", 7));
+    assert(v.row[2].bar == 90 && !strcmp(v.row[2].text + 17, " 90"));
+    assert(v.row[7].bar < 0 && strstr(v.row[7].text, "ANALOG"));
+}
+static void pages_show_their_names(void) {
+    view_t v = synth(PG_ENV_AMP);
+    assert(has(&v, "ATTACK") && has(&v, "SUSTAIN") && has(&v, "1/2"));
+    v = synth(PG_ENV_FILTER); assert(has(&v, "ENV AMT") && has(&v, "ENV DEC") && has(&v, "2/2"));
+    v = synth(PG_LFO);
+    assert(has(&v, "WAVE") && has(&v, "TRI") && has(&v, "TARGET") && has(&v, "CUTOFF"));
+    assert(v.row[2].bar < 0 && v.row[3].bar == 64);                   /* a choice has no bar */
+    v = synth(PG_FX); assert(has(&v, "FILTER") && has(&v, "LOW"));
+    v = synth(PG_PITCH); assert(has(&v, "OCTAVE") && has(&v, "SEMI") && has(&v, "GLIDE") && has(&v, "BEND") && has(&v, "VOICE"));
+}
+static void save_view_asks_for_the_place(void) {
+    view_t v; defaults();
+    view_synth(&v, 0, PG_SAVE, val, "01 INIT", 4, "");
+    assert(has(&v, "SAVE TO U05") && has(&v, "EMPTY"));
+    view_synth(&v, 0, PG_SAVE, val, "01 INIT", 31, "SOFT PAD");
+    assert(has(&v, "SAVE TO U32") && has(&v, "SOFT PAD"));
+}
+static void drum_view_names_lane_and_kit(void) {
+    const uint8_t knob[4] = {100, 64, 127, 0};
+    view_t v;
+    view_drums(&v, knob, 0, "kit 2", 0);
+    assert(has(&v, "kit 2") && has(&v, "KICK") && has(&v, "LEVEL") && has(&v, "FILTER"));
+    assert(v.row[0].mark_from == 0 && v.row[2].colour == COL_WHITE);
+    view_drums(&v, knob, 7, "er-1", 1);
+    assert(has(&v, "kit 1") && has(&v, "RIM") && has(&v, "DRIVE") && has(&v, "SEND"));
+    assert(v.row[2].colour == COL_GREEN);
+}
+// field by field: the struct has a padding byte
+static int same_view(const view_t *a, const view_t *b) {
+    for (int r = 0; r < VIEW_ROWS; r++) {
+        const vrow_t *x = &a->row[r], *y = &b->row[r];
+        if (strcmp(x->text, y->text) || x->bar != y->bar || x->colour != y->colour || x->mark_from != y->mark_from
+            || x->mark_len != y->mark_len) return 0;
+    }
+    return 1;
+}
+static void draws_everything_once(void) {
+    view_t shown, want;
+    const uint8_t knob[4] = {100, 64, 127, 0};
+    for (int page = PG_HOME; page <= PG_SAVE; page++) {
+        want = synth(page);
+        clean(); view_draw(&shown, &want, 1, rect, blit);
+        assert(!repaints && painted > 20000 && same_view(&shown, &want));
+    }
+    view_drums(&want, knob, 3, "kit 3", 1);
+    clean(); view_draw(&shown, &want, 1, rect, blit);
+    assert(!repaints);
+}
+static void unchanged_view_draws_nothing(void) {
+    view_t shown, want = synth(PG_HOME);
+    view_draw(&shown, &want, 1, rect, blit);
+    clean(); view_draw(&shown, &want, 0, rect, blit);
+    assert(painted == 0);
+}
+static void one_value_change_redraws_only_that_row(void) {
+    view_t shown, want = synth(PG_HOME);
+    view_draw(&shown, &want, 1, rect, blit);
+    defaults(); val[SP_RESONANCE] = 100;
+    view_synth(&want, 2, PG_HOME, val, "01 INIT", 4, "");
+    clean(); view_draw(&shown, &want, 0, rect, blit);
+    assert(painted > 0 && !repaints);
+    for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++)
+            if (px[y][x] >= 0) assert(y >= (int)view_row_y(3) && y < (int)view_row_y(3) + 16);
+}
+// a row that loses its bar must paint over it
+static void a_bar_row_turned_to_text_is_repainted_whole(void) {
+    view_t shown, home = synth(PG_HOME), lfo = synth(PG_LFO);
+    view_draw(&shown, &home, 1, rect, blit);
+    clean(); view_draw(&shown, &lfo, 0, rect, blit);
+    for (int x = 0; x < 240; x++) assert(px[view_row_y(2) + 8][x] >= 0);
+    assert(!repaints);
+}
+
+int main(void) {
+    every_printable_name_has_glyphs();
+    home_view_lists_the_spec_rows();
+    pages_show_their_names();
+    save_view_asks_for_the_place();
+    drum_view_names_lane_and_kit();
+    draws_everything_once();
+    unchanged_view_draws_nothing();
+    one_value_change_redraws_only_that_row();
+    a_bar_row_turned_to_text_is_repainted_whole();
+    puts("view: ok");
+    return 0;
+}

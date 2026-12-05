@@ -7,6 +7,8 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_safety tests/test_s
 build/test_safety
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_panel tests/test_panel.c
 build/test_panel
+cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_view tests/test_view.c
+build/test_view
 BAL=balsas/core/src
 for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
 c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -I$BAL -o build/test_engine tests/test_engine.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp build/host_*.o
