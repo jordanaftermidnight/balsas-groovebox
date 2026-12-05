@@ -85,3 +85,4 @@
 | 2026-12-05 | listening during the parts 5 and 6 load test | owner: no dropouts |
 | 2026-12-05 | parts 5 and 6: own sound and slot saved, then power off/on | owner: save came back |
 | 2026-12-05 | parts 5 and 6: crash test (X) | update mode 5.4 s after the command; after power off/on the unit ran on part 5 with its own sound U01, 4 kits, no storage errors |
+| 2026-12-05 | parts 5 and 6: update mode by OCT- + OCT+ | owner: worked |
