@@ -29,5 +29,5 @@ c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -Ibalsas/core/src -o
 build/test_drums
 c++ -std=c++17 -Wall -Werror -Iengine -Ibuild -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
-cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_upload tests/test_upload.c
+cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
