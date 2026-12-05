@@ -113,6 +113,32 @@ static void a_stopped_clock_gives_way_to_a_loaded_set(void) {
     tempo_set(&t, 83);
     assert(tempo_bpm(&t) == 83.f);
 }
+// As on the unit: a clock is read at the next audio half (2902 us). A tick lost, an extra one, or a muted moment that
+// delivers several together must leave a settled tempo where it was.
+enum { LOST, STRAY, MUTED };
+static void a_bad_clock_leaves_the_tempo_alone(void) {
+    const float bpm[4] = {80, 120, 174, 240};
+    for (int fault = LOST; fault <= MUTED; fault++)
+        for (int b = 0; b < 4; b++)
+            for (int run = 0; run < 40; run++) {
+                tempo_init(&t, 100);
+                srand((unsigned)(run + 1));
+                const double step = 2500000.0 / bpm[b], start = 1000000.0 + rand() % 2902;
+                float settled = 0, worst = 0;
+                for (int k = 0; k < 900; k++) {
+                    double at = start + k * step + (rand() % 2001 - 1000);
+                    if (k == 400 && fault == LOST) continue;
+                    if (k == 400 && fault == STRAY) tempo_clock(&t, (uint32_t)((at - step / 2) / 2902) * 2902u, 1);
+                    if (fault == MUTED && at >= start + 400 * step && at < start + 400 * step + 60000)
+                        at = start + 400 * step + 60000;           // all delivered when the audio returns
+                    tempo_clock(&t, (uint32_t)(at / 2902) * 2902u, 1);
+                    if (k == 399) settled = tempo_bpm(&t);
+                    if (k >= 400 && fabsf(tempo_bpm(&t) - settled) > worst) worst = fabsf(tempo_bpm(&t) - settled);
+                }
+                assert(fabsf(settled - bpm[b]) <= 0.005f * bpm[b]);
+                assert(worst <= 0.5f);
+            }
+}
 static void time_wraps(void) {
     fresh();
     now = 0xFFFFFFFFu - 2000000u;
@@ -149,6 +175,7 @@ int main(void) {
     stopped_clock_holds_and_the_knob_takes_over();
     the_knob();
     a_stopped_clock_gives_way_to_a_loaded_set();
+    a_bad_clock_leaves_the_tempo_alone();
     time_wraps();
     note_values();
     clock_bytes_are_reported_and_break_nothing();

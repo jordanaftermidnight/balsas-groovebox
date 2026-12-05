@@ -60,6 +60,8 @@ static void kit_name(char out[12])
     out[i] = 0;
 }
 
+static uint8_t save_stuck;                          // the autosave has waited long for the effects
+
 static void view_build(view_t *v)
 {
     if (panel.page == PG_SAVE) {
@@ -115,7 +117,7 @@ static void view_build(view_t *v)
     }
     if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
-    else if (bank_dirty || (pending.slot && !view_shown))
+    else if (bank_dirty || (pending.slot && !view_shown) || save_stuck)
         view_text(v, 7, 0, "SAVING WHEN QUIET   ");
     else if (panel.page != PG_REVERB && cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up))
         view_text(v, 7, 0, cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up));
@@ -512,6 +514,13 @@ static void controls_poll(uint32_t now)
             was = is;
             if (panel.page == PG_GLO || panel.page == PG_DELAY)
                 changed = 1;
+        }
+    }
+    {
+        int stuck = autosave_stuck(&autos, gb_fx_ringing(), now);
+        if (stuck != save_stuck) {
+            save_stuck = (uint8_t)stuck;
+            changed = 1;
         }
     }
     if (changed || screen_dirty) {                   // screen_dirty: MIDI changed the sound on show

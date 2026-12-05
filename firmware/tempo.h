@@ -16,12 +16,13 @@ typedef struct {
     uint32_t at[TEMPO_WINDOW], last;
     uint8_t count, head;                         // entries held, and where the next goes
     uint8_t source;                              // which input leads (1 USB, 2 TRS), 0 none yet
+    uint8_t held;                                // started again: the tempo stays until the window is full
     uint8_t manual;                              // the knob's tempo: the one that is saved
     float bpm;                                   // the tempo in use
 } tempo_t;
 
 static void tempo_init(tempo_t *t, int bpm) {
-    t->count = t->head = t->source = 0;
+    t->count = t->head = t->source = t->held = 0;
     t->last = 0;
     t->manual = (uint8_t)bpm;
     t->bpm = (float)bpm;
@@ -34,7 +35,7 @@ static int tempo_external(const tempo_t *t, uint32_t now_us) {
 // Call often. A clock that has stopped is let go of: its tempo stays in use, and the next set or knob replaces it.
 static void tempo_idle(tempo_t *t, uint32_t now_us) {
     if (t->source && now_us - t->last >= TEMPO_QUIET_US)
-        t->source = t->count = 0;
+        t->source = t->count = t->held = 0;
 }
 
 // a saved tempo was loaded; a running clock still leads
@@ -83,16 +84,24 @@ static void tempo_clock(tempo_t *t, uint32_t now_us, int source) {
         if (t->source && gap < TEMPO_QUIET_US)   // the other input leads
             return;
         t->source = (uint8_t)source;
-        t->count = 0;
+        t->count = t->held = 0;                  // a new clock: follow it as soon as there is a beat of it
         t->last = now_us;
         return;
     }
     t->last = now_us;
-    // a hole or a bunch (a muted moment, a pulled cable): start the window again, without this clock
-    odd = gap < TEMPO_BURST_US || gap > TEMPO_QUIET_US
-          || (t->count >= 4 && gap > 2u * (tempo_span(t) / (t->count - 1u)));
+    // a tick lost or extra, a bunch (a muted moment) or a big change of tempo: start the window again, without this
+    // clock, and hold the tempo until the window is whole
+    odd = gap < TEMPO_BURST_US || gap > TEMPO_QUIET_US;
+    if (!odd && t->count >= 4) {
+        // a tick lost: half as long again as usual. An extra one: two ticks within one and a half periods (single
+        // gaps are too coarse at fast tempos to tell, read as they are in 3 ms steps)
+        const uint32_t usual = tempo_span(t) / (t->count - 1u);
+        const uint32_t two = now_us - t->at[(t->head + TEMPO_WINDOW - 2u) % TEMPO_WINDOW];
+        odd = 2u * gap > 3u * usual || 2u * two < 3u * usual;
+    }
     if (odd) {
         t->count = 0;
+        t->held = 1;
         return;
     }
     t->at[t->head] = now_us;
@@ -103,7 +112,8 @@ static void tempo_clock(tempo_t *t, uint32_t now_us, int source) {
         const float bpm = 2500000.0f / tempo_period(t);                             // 60 s / 24
         const float off = bpm > t->bpm ? bpm - t->bpm : t->bpm - bpm;
         // while the window grows, each estimate is better than the last; once full, only a real change counts
-        if (bpm >= 20.f && bpm <= 300.f && (t->count < TEMPO_WINDOW || off > 0.004f * t->bpm))
+        if (bpm >= 20.f && bpm <= 300.f
+            && ((!t->held && t->count < TEMPO_WINDOW) || (t->count == TEMPO_WINDOW && off > 0.004f * t->bpm)))
             t->bpm = bpm;
     }
 }

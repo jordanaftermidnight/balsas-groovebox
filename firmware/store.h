@@ -435,4 +435,10 @@ static int autosave_due(autosave_t *a, int changed, int voices, uint32_t now_ms)
     return 1;
 }
 
+// An autosave the effect tails (ringing) have held up for a while: the screen should say it is waiting.
+#define AUTOSAVE_STUCK_MS 5000u
+static int autosave_stuck(const autosave_t *a, int ringing, uint32_t now_ms) {
+    return a->pending && ringing && now_ms - a->since > AUTOSAVE_STUCK_MS;
+}
+
 #endif

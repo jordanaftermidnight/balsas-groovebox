@@ -526,7 +526,21 @@ static void effects_are_clamped(void) {
     assert(bank_save(&io, &a) == 0 && bank_load(&io, &out) && out.user[1].send[2] == 127);
 }
 
+// an autosave that the effects have held up for a while is worth saying so
+static void a_held_autosave_is_noticed(void) {
+    autosave_t a = {0, 0};
+    assert(!autosave_stuck(&a, 1, 100000));                     /* nothing to save */
+    assert(!autosave_due(&a, 1, 1, 100000));
+    assert(!autosave_stuck(&a, 1, 100000 + 4999));
+    assert(autosave_stuck(&a, 1, 100000 + 5001));
+    assert(!autosave_stuck(&a, 0, 100000 + 60000));             /* no tail: notes hold it up as they always have */
+    assert(!autosave_due(&a, 1, 1, 130000));                    /* another change: the wait is counted from it */
+    assert(!autosave_stuck(&a, 1, 131000));
+    assert(autosave_due(&a, 0, 0, 140000) && !autosave_stuck(&a, 1, 150000));
+}
+
 int main(void) {
+    a_held_autosave_is_noticed();
     version_7_layout();
     version_7_defaults();
     version_6_record_loads_dry();
