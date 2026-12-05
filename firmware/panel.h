@@ -52,17 +52,17 @@ static void panel_turn_page(panel_t *p, int dir) {
     else if (p->page == PG_ENV_FILTER && dir < 0)
         p->page = PG_ENV_AMP;
 }
-static void panel_turn_place(panel_t *p, int by) {
+static void panel_turn_place(panel_t *p, int by, int places) {
     int v = p->place + by;
-    p->place = (int8_t)(v < 0 ? 0 : v >= SOUND_USER ? SOUND_USER - 1 : v);
+    p->place = (int8_t)(v < 0 ? 0 : v >= places ? places - 1 : v);
 }
 // the own place SAVE offers: the one the sound came from, else the first empty one
-static int save_place(const browse_t *b, const soundbank_t *bank) {
+static int save_place(const browse_t *b, const soundlist_t *l) {
     int i;
-    if (b->at > SOUND_FACTORY)
-        return b->at - SOUND_FACTORY - 1;
-    for (i = 0; i < SOUND_USER; i++)
-        if (!bank->user[i].used)
+    if (b->at > l->nfactory)
+        return b->at - l->nfactory - 1;
+    for (i = 0; i < l->nuser; i++)
+        if (!l->user[i].used)
             return i;
     return 0;
 }

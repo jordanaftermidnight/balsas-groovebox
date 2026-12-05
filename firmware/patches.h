@@ -57,12 +57,13 @@ static void patch_values(int part, uint8_t v[SP_COUNT]) {
     patch_values_locked(part, v);
     irq_restore(f);
 }
-static int part_turn_sound(int part, const soundbank_t *bank, int dir) {
+static int part_turn_sound(int part, soundbank_t *bank, int dir) {
     uint8_t v[SP_COUNT];
     int turned;
+    const soundlist_t list = sound_list(bank, part);
     uint32_t f = irq_save();
     patch_values_locked(part, v);
-    turned = sounds_turn(&browse[part], bank, dir, v);
+    turned = sounds_turn(&browse[part], &list, dir, v);
     if (turned) {
         patch_apply_locked(part, v);
         state_changed = 1;
@@ -72,9 +73,10 @@ static int part_turn_sound(int part, const soundbank_t *bank, int dir) {
 }
 static void part_save_sound(int part, soundbank_t *bank, int place) {
     uint8_t v[SP_COUNT];
+    const soundlist_t list = sound_list(bank, part);
     uint32_t f = irq_save();
     patch_values_locked(part, v);
-    sounds_save(&browse[part], bank, place, v);
+    sounds_save(&browse[part], &list, place, v);
     irq_restore(f);
 }
 static void part_stash(int part) {
@@ -95,7 +97,7 @@ static void parts_unsaved(void) {
     int p;
     uint32_t f = irq_save();
     for (p = 0; p < GB_PARTS; p++)
-        if (browse[p].at > SOUND_FACTORY) {
+        if (browse[p].at > (p >= 3 ? SOUND_FACTORY_5 : SOUND_FACTORY)) {   // on an own sound
             sounds_changed(&browse[p]);
             state_changed = 1;
         }

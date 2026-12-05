@@ -7,17 +7,19 @@
 #include <string.h>
 #include "gb.h"
 #include "../firmware/params.h"
+#include "parts.h"
 #include "../firmware/sounds.h"
 
 static soundbank_t bank;
+static soundlist_t list;
 static browse_t b;
 static uint8_t v[SP_COUNT];
-static void fresh() { memset(&bank, 0, sizeof bank); sounds_start(&b); memcpy(v, FACTORY[0], SP_COUNT); }
-static int turn(int dir) { return sounds_turn(&b, &bank, dir, v); }
+static void fresh() { memset(&bank, 0, sizeof bank); list = sound_list(&bank, 0); sounds_start(&b); memcpy(v, FACTORY[0], SP_COUNT); }
+static int turn(int dir) { return sounds_turn(&b, &list, dir, v); }
 static void tweak(int value) { v[SP_CUTOFF] = (uint8_t)value; sounds_changed(&b); }
-static const char *name() { static char s[21]; sounds_name(&b, s); return s; }
+static const char *name() { static char s[21]; sounds_name(&b, &list, s); return s; }
 
-static void sound_record_is_48_bytes() { static_assert(sizeof(sound_t) == 48, ""); static_assert(sizeof(soundbank_t) == 1536, ""); }
+static void sound_record_is_48_bytes() { static_assert(sizeof(sound_t) == 48, ""); static_assert(sizeof(soundbank_t) == 3072, ""); }
 static void table_matches_the_engine() {
     static_assert(sizeof(gb_patch_t) == SP_COUNT * sizeof(int), "one parameter per patch field");
     gb_patch_t p; gb_default_patch(&p);
@@ -114,15 +116,15 @@ static void stash_keeps_a_changed_sound_before_a_slot_load() {
 }
 static void saving_goes_to_the_place_and_clears_changed() {
     fresh(); turn(1); tweak(16);
-    sounds_save(&b, &bank, 7, v);
+    sounds_save(&b, &list, 7, v);
     assert(b.at == 33 + 7 && !b.changed && bank.user[7].used && bank.user[7].v[SP_CUTOFF] == 16 && bank.user[7].base == 1);
-    sounds_save(&b, &bank, 99, v); assert(b.at == 40);     // a place that does not exist: nothing
-    sounds_save(&b, &bank, -1, v); assert(b.at == 40);
+    sounds_save(&b, &list, 99, v); assert(b.at == 40);     // a place that does not exist: nothing
+    sounds_save(&b, &list, -1, v); assert(b.at == 40);
 }
 static void name_shows_place_base_and_star() {
     fresh(); assert(!strcmp(name(), "01 INIT"));
     tweak(1); assert(!strcmp(name(), "01 INIT *"));
-    sounds_save(&b, &bank, 4, v); assert(!strcmp(name(), "U05 INIT"));
+    sounds_save(&b, &list, 4, v); assert(!strcmp(name(), "U05 INIT"));
     turn(-1); assert(!strncmp(name(), "32 ", 3));
     turn(1); tweak(2); sounds_stash(&b, v); while (turn(-1)) {}
     assert(!strcmp(name(), "00 EDITED"));
@@ -148,7 +150,79 @@ static void factory_sounds_are_balanced() {
     }
     assert(hi < lo * 4.f);
 }
+// ---- the lists of parts 5 and 6 ----
+static void lists_for_the_parts() {
+    for (int p = 0; p < 3; p++) {
+        const soundlist_t l = sound_list(&bank, p);
+        assert(l.nfactory == 32 && l.nuser == 32 && l.user == bank.user && l.factory == FACTORY);
+    }
+    const soundlist_t w = sound_list(&bank, 3), y = sound_list(&bank, 4);
+    assert(w.nfactory == 16 && w.nuser == 16 && w.user == bank.wave);
+    assert(y.nfactory == 16 && y.nuser == 16 && y.user == bank.byte);
+}
+static void browsing_stays_in_its_list() {
+    for (int part = 3; part <= 4; part++) {
+        memset(&bank, 0, sizeof bank);
+        bank.user[0].used = 1;                                  // an own sound of parts 2 to 4
+        soundlist_t l = sound_list(&bank, part);
+        sounds_start(&b); memcpy(v, l.factory[0], SP_COUNT);
+        while (sounds_turn(&b, &l, 1, v)) {}
+        assert(b.at == 16 && !memcmp(v, l.factory[15], SP_COUNT));
+        char name[21]; sounds_name(&b, &l, name); assert(!strncmp(name, "16 ", 3) && strstr(name, l.names[15]));
+    }
+}
+static void saving_goes_to_the_parts_own_places() {
+    memset(&bank, 0, sizeof bank);
+    soundlist_t l = sound_list(&bank, 3);
+    sounds_start(&b); memcpy(v, l.factory[0], SP_COUNT); v[SP_CUTOFF] = 21; sounds_changed(&b);
+    sounds_save(&b, &l, 5, v);
+    assert(b.at == 16 + 6 && bank.wave[5].used && bank.wave[5].v[SP_CUTOFF] == 21);
+    for (int i = 0; i < 32; i++) assert(!bank.user[i].used);
+    for (int i = 0; i < 16; i++) assert(!bank.byte[i].used);
+    char name[21]; sounds_name(&b, &l, name); assert(!strcmp(name, "U06 INIT"));
+    sounds_save(&b, &l, 16, v);                                 // beyond the list: nothing
+    assert(b.at == 22 && !bank.byte[0].used);
+}
+static void new_factory_values_in_range_names_fit_and_differ() {
+    for (int part = 3; part <= 4; part++) {
+        const soundlist_t l = sound_list(&bank, part);
+        for (int n = 0; n < l.nfactory; n++) {
+            assert(l.names[n][0] && strlen(l.names[n]) <= 11);
+            for (int m = 0; m < n; m++) assert(strcmp(l.names[n], l.names[m]));
+            for (int i = 0; i < SP_COUNT; i++) assert(l.factory[n][i] >= PARAMS[i].min && l.factory[n][i] <= PARAMS[i].max);
+        }
+        for (int i = 0; i < SP_COUNT; i++) assert(l.factory[0][i] == PARAMS[i].def);
+        assert(!strcmp(l.names[0], "INIT"));
+    }
+}
+static void new_factory_sounds_are_heard_bounded_and_balanced() {
+    static float out[GB_BLOCK];
+    for (int part = 3; part <= 4; part++) {
+        const soundlist_t l = sound_list(&bank, part);
+        float lo = 1e9f, hi = 0.f;
+        for (int n = 0; n < l.nfactory; n++) {
+            gb_patch_t p; int *f = &p.timbre;
+            for (int i = 0; i < SP_COUNT; i++) f[i] = l.factory[n][i];
+            gb_init(); gb_part_patch(part, &p); gb_part_note_on(part, 55, 100);
+            float best = 0.f, sum = 0.f;
+            for (int blk = 0, in = 0; blk < 2756; blk++) {
+                gb_render(out, GB_BLOCK);
+                for (int i = 0; i < GB_BLOCK; i++) { assert(std::fabs(out[i]) <= 1.f); sum += out[i] * out[i]; }
+                if (++in == 69) { best = sum > best ? sum : best; sum = 0.f; in = 0; }
+            }
+            const float rms = std::sqrt(best / (69 * GB_BLOCK));
+            if (std::getenv("LEVELS")) std::printf("%d %d %.5f\n", part, n, rms);
+            lo = rms < lo ? rms : lo; hi = rms > hi ? rms : hi;
+        }
+        if (!std::getenv("LEVELS")) assert(lo > 0.008f && hi < lo * 4.f);
+    }
+}
 int main() {
+    lists_for_the_parts();
+    browsing_stays_in_its_list();
+    saving_goes_to_the_parts_own_places();
+    new_factory_values_in_range_names_fit_and_differ();
+    new_factory_sounds_are_heard_bounded_and_balanced();
     factory_sounds_are_balanced();
     sound_record_is_48_bytes();
     table_matches_the_engine();

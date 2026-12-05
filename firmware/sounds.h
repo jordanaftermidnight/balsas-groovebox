@@ -6,14 +6,45 @@
 #include <stdint.h>
 #include "params.h"
 #include "factory.h"
+#include "factory_wave.h"
+#include "factory_byte.h"
 
 #define SOUND_FACTORY 32
 #define SOUND_USER 32
+#define SOUND_FACTORY_5 16                      // parts 5 and 6: their own lists, this long
+#define SOUND_USER_5 16
 
 typedef struct { uint8_t v[SP_COUNT]; uint8_t base, used, rsv[46 - SP_COUNT]; } sound_t;  // 48 bytes; later settings use rsv
-typedef struct { sound_t user[SOUND_USER]; } soundbank_t;
+// the owner's sounds: of parts 2 to 4 (shared), of part 5, of part 6. New lists only ever go at the end.
+typedef struct { sound_t user[SOUND_USER], wave[SOUND_USER_5], byte[SOUND_USER_5]; } soundbank_t;
+// one part's list: the built-in sounds and the owner's places
+typedef struct {
+    const uint8_t (*factory)[SP_COUNT];
+    const char (*names)[12];
+    int nfactory, nuser;
+    sound_t *user;
+} soundlist_t;
 // at: 0 EDITED, 1..32 built in, 33..64 own. base: the built-in sound (0..31) the name comes from.
 typedef struct { uint8_t at, changed, has_edit, base; sound_t edit; } browse_t;
+
+// part 0..2 parts 2 to 4, 3 part 5 (wavetable), 4 part 6 (Bytebeat)
+static soundlist_t sound_list(soundbank_t *bank, int part) {
+    soundlist_t l = {FACTORY, FACTORY_NAME, SOUND_FACTORY, SOUND_USER, bank->user};
+    if (part == 3) {
+        l.factory = FACTORY_WAVE;
+        l.names = WAVE_NAME;
+        l.nfactory = SOUND_FACTORY_5;
+        l.nuser = SOUND_USER_5;
+        l.user = bank->wave;
+    } else if (part == 4) {
+        l.factory = FACTORY_BYTE;
+        l.names = BYTE_NAME;
+        l.nfactory = SOUND_FACTORY_5;
+        l.nuser = SOUND_USER_5;
+        l.user = bank->byte;
+    }
+    return l;
+}
 
 static void sound_values(uint8_t *to, const uint8_t *from) {
     int i;
@@ -41,55 +72,55 @@ static void sounds_stash(browse_t *b, const uint8_t v[SP_COUNT]) {
     b->changed = 0;
 }
 
-static int sounds_there(const browse_t *b, const soundbank_t *bank, int at) {
+static int sounds_there(const browse_t *b, const soundlist_t *l, int at) {
     if (at == 0)
         return b->has_edit || b->changed;
-    return at <= SOUND_FACTORY || bank->user[at - SOUND_FACTORY - 1].used;
+    return at <= l->nfactory || l->user[at - l->nfactory - 1].used;
 }
 
-// One step along 00, 01..32, the used own places; stops at the ends. 1 = v now holds another sound.
-static int sounds_turn(browse_t *b, const soundbank_t *bank, int dir, uint8_t v[SP_COUNT]) {
-    int next = b->at, step = dir > 0 ? 1 : -1;
+// One step along 00, the built-in sounds, the used own places; stops at the ends. 1 = v now holds another sound.
+static int sounds_turn(browse_t *b, const soundlist_t *l, int dir, uint8_t v[SP_COUNT]) {
+    int next = b->at, step = dir > 0 ? 1 : -1, last = l->nfactory + l->nuser;
     do
         next += step;
-    while (next >= 0 && next <= SOUND_FACTORY + SOUND_USER && !sounds_there(b, bank, next));
-    if (next < 0 || next > SOUND_FACTORY + SOUND_USER)
+    while (next >= 0 && next <= last && !sounds_there(b, l, next));
+    if (next < 0 || next > last)
         return 0;
     sounds_stash(b, v);
     b->at = (uint8_t)next;
     if (next == 0) {
         sound_values(v, b->edit.v);
         b->base = b->edit.base;
-    } else if (next <= SOUND_FACTORY) {
-        sound_values(v, FACTORY[next - 1]);
+    } else if (next <= l->nfactory) {
+        sound_values(v, l->factory[next - 1]);
         b->base = (uint8_t)(next - 1);
     } else {
-        sound_values(v, bank->user[next - SOUND_FACTORY - 1].v);
-        b->base = bank->user[next - SOUND_FACTORY - 1].base;
+        sound_values(v, l->user[next - l->nfactory - 1].v);
+        b->base = l->user[next - l->nfactory - 1].base;
     }
     return 1;
 }
 
-static void sounds_save(browse_t *b, soundbank_t *bank, int place, const uint8_t v[SP_COUNT]) {
+static void sounds_save(browse_t *b, const soundlist_t *l, int place, const uint8_t v[SP_COUNT]) {
     sound_t *s;
     uint32_t i;
-    if (place < 0 || place >= SOUND_USER)
+    if (place < 0 || place >= l->nuser)
         return;
-    s = &bank->user[place];
+    s = &l->user[place];
     for (i = 0; i < sizeof *s; i++)
         ((uint8_t *)s)[i] = 0;
     sound_values(s->v, v);
     s->base = b->base;
     s->used = 1;
-    b->at = (uint8_t)(SOUND_FACTORY + 1 + place);
+    b->at = (uint8_t)(l->nfactory + 1 + place);
     b->changed = 0;
 }
 
 // "07 SOFT PAD *", "U05 SOFT PAD", "00 EDITED"
-static void sounds_name(const browse_t *b, char out[21]) {
-    const char *name = b->at ? FACTORY_NAME[b->base < SOUND_FACTORY ? b->base : 0] : "EDITED";
-    int n = 0, i, number = b->at > SOUND_FACTORY ? b->at - SOUND_FACTORY : b->at;
-    if (b->at > SOUND_FACTORY)
+static void sounds_name(const browse_t *b, const soundlist_t *l, char out[21]) {
+    const char *name = b->at ? l->names[b->base < l->nfactory ? b->base : 0] : "EDITED";
+    int n = 0, i, number = b->at > l->nfactory ? b->at - l->nfactory : b->at;
+    if (b->at > l->nfactory)
         out[n++] = 'U';
     out[n++] = (char)('0' + number / 10);
     out[n++] = (char)('0' + number % 10);

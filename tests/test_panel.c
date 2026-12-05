@@ -85,8 +85,9 @@ static void save_needs_two_presses(void) {
     assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.page == PG_SAVE);
     p.place = 9;
     assert(panel_press(&p, BT_SAVE, 0) == PA_SAVE && p.page == PG_HOME && p.place == 9);
-    panel_press(&p, BT_SAVE, 0); panel_turn_place(&p, -100); assert(p.place == 0);
-    panel_turn_place(&p, 100); assert(p.place == SOUND_USER - 1);
+    panel_press(&p, BT_SAVE, 0); panel_turn_place(&p, -100, 32); assert(p.place == 0);
+    panel_turn_place(&p, 100, 32); assert(p.place == 31);
+    panel_turn_place(&p, 100, 16); assert(p.place == 15);                 /* save places stop at the list's size */
 }
 static void home_and_page_buttons_cancel_save(void) {
     panel_t p = home();
@@ -98,14 +99,15 @@ static void home_and_page_buttons_cancel_save(void) {
 static void save_starts_on_the_own_place_or_the_first_empty(void) {
     browse_t b; soundbank_t bank;
     memset(&bank, 0, sizeof bank);
+    const soundlist_t l = sound_list(&bank, 0);
     sounds_start(&b);
-    assert(save_place(&b, &bank) == 0);
+    assert(save_place(&b, &l) == 0);
     bank.user[0].used = bank.user[1].used = 1;
-    assert(save_place(&b, &bank) == 2);
-    b.at = SOUND_FACTORY + 1 + 1; assert(save_place(&b, &bank) == 1);      /* on U02 */
+    assert(save_place(&b, &l) == 2);
+    b.at = SOUND_FACTORY + 1 + 1; assert(save_place(&b, &l) == 1);      /* on U02 */
     b.at = 3;
     for (int i = 0; i < SOUND_USER; i++) bank.user[i].used = 1;
-    assert(save_place(&b, &bank) == 0);
+    assert(save_place(&b, &l) == 0);
 }
 static void edit_keys_follow_the_unit(void) {
     for (int k = 0; k < 27; k++) {
