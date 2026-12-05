@@ -12,7 +12,8 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 4u
+#define STORE_VERSION 5u
+#define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
 #define STORE_EXT (SP_COUNT - 11)                 // the sound settings added after version 3
 #define STORE_HEAD 16u
@@ -20,7 +21,7 @@
 #define AUTOSAVE_MS 3000u
 
 // Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping, version 4 the newer sound settings and
-// each part's place in the sound list with its EDITED sound. Later versions only append: older firmware reads the part
+// each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6. Later versions only append: older firmware reads the part
 // it knows.
 typedef struct {
     uint8_t selected, slot;
@@ -33,6 +34,10 @@ typedef struct {
     uint8_t at[3], changed[3], has_edit[3], base[3];      // browse_t, without the edited values
     uint8_t edit[3][SP_COUNT];
     uint8_t edit_base[3];
+    uint8_t v2[2][SP_COUNT];                      // parts 5 and 6: all their settings
+    uint8_t at2[2], changed2[2], has_edit2[2], base2[2];
+    uint8_t edit2[2][SP_COUNT];
+    uint8_t edit_base2[2];
 } state_t;
 
 typedef struct {
@@ -72,6 +77,11 @@ static void state_defaults(state_t *s) {
             s->edit[p][i] = PARAMS[i].def;
         s->at[p] = 1;
     }
+    for (p = 0; p < 2; p++) {
+        for (i = 0; i < SP_COUNT; i++)
+            s->v2[p][i] = s->edit2[p][i] = PARAMS[i].def;
+        s->at2[p] = 1;
+    }
     for (p = 0; p < 8; p++) {
         s->lane[p][0] = 100;
         s->lane[p][1] = 64;
@@ -83,8 +93,22 @@ static void state_defaults(state_t *s) {
 
 static void state_clamp(state_t *s) {
     int p, i;
-    if (s->selected > 3)                          // 0..2 the synth parts, 3 the drums
+    if (s->selected > STORE_DRUMS)                // 0..4 the synth parts, 5 the drums
         s->selected = 2;
+    for (p = 0; p < 2; p++) {
+        for (i = 0; i < SP_COUNT; i++) {
+            s->v2[p][i] = param_clamp(i, s->v2[p][i]);
+            s->edit2[p][i] = param_clamp(i, s->edit2[p][i]);
+        }
+        if (s->at2[p] > SOUND_FACTORY_5 + SOUND_USER_5)
+            s->at2[p] = 1;
+        s->changed2[p] = s->changed2[p] != 0;
+        s->has_edit2[p] = s->has_edit2[p] != 0;
+        if (s->base2[p] >= SOUND_FACTORY_5)
+            s->base2[p] = 0;
+        if (s->edit_base2[p] >= SOUND_FACTORY_5)
+            s->edit_base2[p] = 0;
+    }
     if (s->kit >= 8)
         s->kit = 0;
     for (p = 0; p < 8; p++)
@@ -192,6 +216,8 @@ static int store_load(const flash_io_t *io, int obj, state_t *out) {
             out->changed[p] = 1;
         }
     }
+    if (h.len <= offsetof(state_t, v2) && out->selected == 3)   // the drums, as numbered then
+        out->selected = STORE_DRUMS;
     state_clamp(out);
     return 1;
 }
@@ -222,19 +248,26 @@ static void state_from_slot(state_t *loaded, const state_t *current) {
         loaded->edit_base[p] = current->edit_base[p];
         st_copy(loaded->edit[p], current->edit[p], sizeof loaded->edit[p]);
     }
+    for (p = 0; p < 2; p++) {
+        loaded->changed2[p] = 0;
+        loaded->has_edit2[p] = current->has_edit2[p];
+        loaded->edit_base2[p] = current->edit_base2[p];
+        st_copy(loaded->edit2[p], current->edit2[p], sizeof loaded->edit2[p]);
+    }
 }
 
-// The owner's sounds. 1 = found; else the bank is empty.
+// The owner's sounds. 1 = found; else the bank is empty. A bank from before parts 5 and 6 holds the first list only.
 static int bank_load(const flash_io_t *io, soundbank_t *b) {
     store_head_t h;
     int copy = store_current(io, SOUNDS_BASE, &h), n, i;
+    sound_t *all = (sound_t *)b;                      // the three lists, one after another
     for (i = 0; i < (int)sizeof *b; i++)
         ((uint8_t *)b)[i] = 0;
-    if (copy < 0 || h.len != sizeof *b
-        || io->read(SOUNDS_BASE + (uint32_t)copy * STORE_SECTOR + STORE_HEAD, b, sizeof *b))
+    if (copy < 0 || (h.len != sizeof *b && h.len != sizeof b->user)
+        || io->read(SOUNDS_BASE + (uint32_t)copy * STORE_SECTOR + STORE_HEAD, b, h.len))
         return 0;
-    for (n = 0; n < SOUND_USER; n++) {
-        sound_t *s = &b->user[n];
+    for (n = 0; n < (int)(sizeof *b / sizeof *all); n++) {
+        sound_t *s = &all[n];
         if (!s->used) {                           // an empty place holds nothing
             for (i = 0; i < (int)sizeof *s; i++)
                 ((uint8_t *)s)[i] = 0;
@@ -242,9 +275,9 @@ static int bank_load(const flash_io_t *io, soundbank_t *b) {
         }
         for (i = 0; i < SP_COUNT; i++)
             s->v[i] = param_clamp(i, s->v[i]);
-        if (s->base >= SOUND_FACTORY)
+        if (s->base >= (n < SOUND_USER ? SOUND_FACTORY : SOUND_FACTORY_5))
             s->base = 0;
-        s->used = s->used != 0;
+        s->used = 1;
     }
     return 1;
 }
