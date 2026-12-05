@@ -80,3 +80,5 @@
 | 2026-12-05 | key and button lights installed | owner: lights work; PLAY/STOP lights red (wanted green), REC red (fine) |
 | 2026-12-05 | PLAY/STOP in its green light | owner: installed, PLAY/STOP is green now |
 | 2026-12-05 | parts 5 and 6 installed | owner: all saves still there; parts 5 and 6 play; unit status: 4 kits, no storage errors |
+| 2026-12-05 | parts 5 and 6: all 8 synth voices and busy drums over MIDI, 40 s | load 61 to 74 %, slowest block 2.27 ms of 2.90, no late blocks; longest redraw step 23 ms |
+| 2026-12-05 | the same with part 6 on MIDI note 127 as well, 20 s | load 69 to 80 %, slowest block 2.475 ms: at the 2.467 ms line where drum hits start to be dropped; no late blocks; longest redraw step 29 ms; all notes ended, no storage errors; owner's listening result not yet given |
