@@ -8,6 +8,8 @@
 #include "drums.h"
 #include "env.h"
 #include "lfo.h"
+#include "sine.h"
+#include <math.h>
 #include "svf.h"
 #include "vf/shapes.h"
 
@@ -16,6 +18,8 @@
 #else
 inline void *operator new(__SIZE_TYPE__, void *p) noexcept { return p; }
 #endif
+
+extern "C" float gb_sine_table[1025] = {0.f};
 
 namespace {
 
@@ -56,9 +60,10 @@ const uint32_t wavebank[] = {
 #include "wavebank.inc"
 };
 static_assert(sizeof wavebank == sizeof(vf::TableBank), "the bank made on the Mac is the engine's");
-// the Balsas shape of each part
-const vf::ShapeId shapeOf[GB_PARTS] = {vf::ShapeId::Analog, vf::ShapeId::Analog, vf::ShapeId::Analog,
-                                       vf::ShapeId::Wavetable, vf::ShapeId::Bytebeat};
+// parts 0..2 play the Balsas shape their sound asks for; part 3 is the wavetable, part 4 Bytebeat
+const vf::ShapeId picked[6] = {vf::ShapeId::Analog, vf::ShapeId::PM2, vf::ShapeId::Fold,
+                               vf::ShapeId::PdWarp, vf::ShapeId::PdReso, vf::ShapeId::Formant};
+constexpr float kByteTopHz = 4000.f;         // above this Bytebeat costs far more and is noise either way
 Voice voices[GB_VOICES];
 Part parts[GB_PARTS];
 float smoothCoef;
@@ -138,6 +143,7 @@ extern "C" void gb_default_patch(gb_patch_t *p) {
     p->bend = 2;
     p->mono = 0;
     p->level = 64;
+    p->shape = 0;
 }
 
 extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
@@ -165,6 +171,7 @@ extern "C" void gb_part_patch(int part, const gb_patch_t *p) {
     d.bend = clampi(p->bend, 1, 24);
     d.mono = clampi(p->mono, 0, 1);
     d.level = clampi(p->level, 0, 127);
+    d.shape = clampi(p->shape, 0, 5);
     q.volume = static_cast<float>(d.level) * (1.f / 64.f);
     q.volume *= q.volume;
     // 0.05 .. 20 Hz and 15 ms .. 1.5 s, equal ratios per step
@@ -184,6 +191,7 @@ extern "C" void gb_set_patch(const gb_patch_t *p) {
 
 extern "C" void gb_init(void) {
     smoothCoef = 1.f - std::exp(-(float)GB_BLOCK / (0.010f * kSr));
+    for (int i = 0; i <= 1024; i++) gb_sine_table[i] = ::sinf(6.28318530718f * static_cast<float>(i) / 1024.f);
     for (int i = 0; i < GB_VOICES; i++) {
         Voice &v = voices[i];
         v.shapes = new (store[i]) vf::Shapes;
@@ -299,8 +307,11 @@ extern "C" void gb_render(float *out, int n) {
             timbre += swing * 0.5f;
             timbre = timbre < 0.f ? 0.f : timbre > 1.f ? 1.f : timbre;
         }
-        vf::RenderIn in{440.f * std::exp2(semis * (1.f / 12.f)), timbre, v.color, nullptr, nullptr, false};
-        v.shapes->render(shapeOf[v.part], in, osc, n);
+        const vf::ShapeId id = v.part == 3 ? vf::ShapeId::Wavetable : v.part == 4 ? vf::ShapeId::Bytebeat : picked[patch.shape];
+        float hz = 440.f * std::exp2(semis * (1.f / 12.f));
+        if (id == vf::ShapeId::Bytebeat && hz > kByteTopHz) hz = kByteTopHz;
+        vf::RenderIn in{hz, timbre, v.color, nullptr, nullptr, false};
+        v.shapes->render(id, in, osc, n);
 
         const gb::FilterMode mode = static_cast<gb::FilterMode>(patch.mode);
         float g = v.level;

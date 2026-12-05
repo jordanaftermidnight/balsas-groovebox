@@ -84,7 +84,7 @@ static void ends_do_not_wrap() {
 }
 static void empty_own_places_are_skipped() {
     fresh();
-    bank.user[4] = sound_t(); memcpy(bank.user[4].v, FACTORY[7], SP_COUNT); bank.user[4].base = 7; bank.user[4].used = 1;
+    bank.user[4] = sound_t(); memcpy(bank.user[4].v, FACTORY[7], SP_STORED); bank.user[4].base = 7; bank.user[4].used = 1;
     while (turn(1)) {}
     assert(b.at == 33 + 4 && !memcmp(v, FACTORY[7], SP_COUNT) && b.base == 7);
     assert(turn(-1) && b.at == SOUND_FACTORY);

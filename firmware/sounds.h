@@ -14,7 +14,8 @@
 #define SOUND_FACTORY_5 16                      // parts 5 and 6: their own lists, this long
 #define SOUND_USER_5 16
 
-typedef struct { uint8_t v[SP_COUNT]; uint8_t base, used, rsv[46 - SP_COUNT]; } sound_t;  // 48 bytes; later settings use rsv
+// 48 bytes. v: the settings up to SP_LEVEL; shape lies in what was spare (zero, Analog, in older sounds)
+typedef struct { uint8_t v[SP_STORED]; uint8_t base, used, shape, rsv[45 - SP_STORED]; } sound_t;
 // the owner's sounds: of parts 2 to 4 (shared), of part 5, of part 6. New lists only ever go at the end.
 typedef struct { sound_t user[SOUND_USER], wave[SOUND_USER_5], byte[SOUND_USER_5]; } soundbank_t;
 // one part's list: the built-in sounds and the owner's places
@@ -51,6 +52,18 @@ static void sound_values(uint8_t *to, const uint8_t *from) {
     for (i = 0; i < SP_COUNT; i++)
         to[i] = from[i];
 }
+static void sound_put(sound_t *s, const uint8_t v[SP_COUNT]) {
+    int i;
+    for (i = 0; i < SP_STORED; i++)
+        s->v[i] = v[i];
+    s->shape = v[SP_SHAPE];
+}
+static void sound_get(const sound_t *s, uint8_t v[SP_COUNT]) {
+    int i;
+    for (i = 0; i < SP_STORED; i++)
+        v[i] = s->v[i];
+    v[SP_SHAPE] = s->shape;
+}
 
 static void sounds_start(browse_t *b) {
     uint32_t i;
@@ -65,7 +78,7 @@ static void sounds_changed(browse_t *b) { b->changed = 1; }
 static void sounds_stash(browse_t *b, const uint8_t v[SP_COUNT]) {
     if (!b->changed)
         return;
-    sound_values(b->edit.v, v);
+    sound_put(&b->edit, v);
     b->edit.base = b->base;
     b->edit.used = 1;
     b->has_edit = 1;
@@ -89,13 +102,13 @@ static int sounds_turn(browse_t *b, const soundlist_t *l, int dir, uint8_t v[SP_
     sounds_stash(b, v);
     b->at = (uint8_t)next;
     if (next == 0) {
-        sound_values(v, b->edit.v);
+        sound_get(&b->edit, v);
         b->base = b->edit.base;
     } else if (next <= l->nfactory) {
         sound_values(v, l->factory[next - 1]);
         b->base = (uint8_t)(next - 1);
     } else {
-        sound_values(v, l->user[next - l->nfactory - 1].v);
+        sound_get(&l->user[next - l->nfactory - 1], v);
         b->base = l->user[next - l->nfactory - 1].base;
     }
     return 1;
@@ -109,7 +122,7 @@ static void sounds_save(browse_t *b, const soundlist_t *l, int place, const uint
     s = &l->user[place];
     for (i = 0; i < sizeof *s; i++)
         ((uint8_t *)s)[i] = 0;
-    sound_values(s->v, v);
+    sound_put(s, v);
     s->base = b->base;
     s->used = 1;
     b->at = (uint8_t)(l->nfactory + 1 + place);

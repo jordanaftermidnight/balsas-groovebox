@@ -21,6 +21,7 @@ typedef struct {
     int bend;                                 // the bend range in semitones, 1..24 (used where MIDI is read)
     int mono;                                 // part 2 (poly) played as one voice
     int level;                                // 0..127: loudness, 64 = 1x, 127 = about 4x
+    int shape;                                // parts 0..2: 0 Analog, 1 PM, 2 Fold, 3 Warp, 4 Reso, 5 Formant
 } gb_patch_t;
 
 void gb_init(void);                          // 44100 Hz; everything silent, default patches, parts reset

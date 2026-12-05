@@ -12,10 +12,10 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 5u
+#define STORE_VERSION 6u
 #define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
-#define STORE_EXT (SP_COUNT - 11)                 // the sound settings added after version 3
+#define STORE_EXT (SP_STORED - 11)                 // the sound settings added after version 3
 #define STORE_HEAD 16u
 #define STORE_PAYLOAD_MAX (STORE_SECTOR - STORE_HEAD)
 #define AUTOSAVE_MS 3000u
@@ -32,12 +32,13 @@ typedef struct {
     uint8_t shape[8][5];                          // sweep, filter, drive, crunch, delay send
     uint8_t ext[3][STORE_EXT];                    // settings 11.. of each part's sound
     uint8_t at[3], changed[3], has_edit[3], base[3];      // browse_t, without the edited values
-    uint8_t edit[3][SP_COUNT];
+    uint8_t edit[3][SP_STORED];
     uint8_t edit_base[3];
-    uint8_t v2[2][SP_COUNT];                      // parts 5 and 6: all their settings
+    uint8_t v2[2][SP_STORED];                      // parts 5 and 6: all their settings
     uint8_t at2[2], changed2[2], has_edit2[2], base2[2];
-    uint8_t edit2[2][SP_COUNT];
+    uint8_t edit2[2][SP_STORED];
     uint8_t edit_base2[2];
+    uint8_t shape3[3], edit_shape[3];             // parts 2..4: the shape playing, and of the EDITED sound
 } state_t;
 
 typedef struct {
@@ -73,12 +74,12 @@ static void state_defaults(state_t *s) {
         st_copy(s->patch[p], sound, sizeof sound);
         for (i = 0; i < STORE_EXT; i++)
             s->ext[p][i] = PARAMS[11 + i].def;
-        for (i = 0; i < SP_COUNT; i++)
+        for (i = 0; i < SP_STORED; i++)
             s->edit[p][i] = PARAMS[i].def;
         s->at[p] = 1;
     }
     for (p = 0; p < 2; p++) {
-        for (i = 0; i < SP_COUNT; i++)
+        for (i = 0; i < SP_STORED; i++)
             s->v2[p][i] = s->edit2[p][i] = PARAMS[i].def;
         s->at2[p] = 1;
     }
@@ -96,7 +97,7 @@ static void state_clamp(state_t *s) {
     if (s->selected > STORE_DRUMS)                // 0..4 the synth parts, 5 the drums
         s->selected = 2;
     for (p = 0; p < 2; p++) {
-        for (i = 0; i < SP_COUNT; i++) {
+        for (i = 0; i < SP_STORED; i++) {
             s->v2[p][i] = param_clamp(i, s->v2[p][i]);
             s->edit2[p][i] = param_clamp(i, s->edit2[p][i]);
         }
@@ -129,7 +130,7 @@ static void state_clamp(state_t *s) {
             s->patch[p][4] = 2;
         for (i = 0; i < STORE_EXT; i++)
             s->ext[p][i] = param_clamp(11 + i, s->ext[p][i]);
-        for (i = 0; i < SP_COUNT; i++)
+        for (i = 0; i < SP_STORED; i++)
             s->edit[p][i] = param_clamp(i, s->edit[p][i]);
         if (s->at[p] > SOUND_FACTORY + SOUND_USER)
             s->at[p] = 1;
@@ -139,6 +140,8 @@ static void state_clamp(state_t *s) {
             s->base[p] = 0;
         if (s->edit_base[p] >= SOUND_FACTORY)
             s->edit_base[p] = 0;
+        s->shape3[p] = param_clamp(SP_SHAPE, s->shape3[p]);
+        s->edit_shape[p] = param_clamp(SP_SHAPE, s->edit_shape[p]);
     }
 }
 
@@ -242,7 +245,7 @@ static int store_save(const flash_io_t *io, int obj, const state_t *in) {
 static void state_set_part(state_t *s, int p, const uint8_t v[SP_COUNT], const browse_t *b) {
     int i;
     if (p < 3) {
-        for (i = 0; i < SP_COUNT; i++) {
+        for (i = 0; i < SP_STORED; i++) {
             if (i < 11)
                 s->patch[p][i] = v[i];
             else
@@ -252,19 +255,21 @@ static void state_set_part(state_t *s, int p, const uint8_t v[SP_COUNT], const b
         s->changed[p] = b->changed;
         s->has_edit[p] = b->has_edit;
         s->base[p] = b->base;
+        s->shape3[p] = v[SP_SHAPE];
         if (b->has_edit) {
-            st_copy(s->edit[p], b->edit.v, SP_COUNT);
+            s->edit_shape[p] = b->edit.shape;
+            st_copy(s->edit[p], b->edit.v, SP_STORED);
             s->edit_base[p] = b->edit.base;
         }
     } else {
         p -= 3;
-        st_copy(s->v2[p], v, SP_COUNT);
+        st_copy(s->v2[p], v, SP_STORED);
         s->at2[p] = b->at;
         s->changed2[p] = b->changed;
         s->has_edit2[p] = b->has_edit;
         s->base2[p] = b->base;
         if (b->has_edit) {
-            st_copy(s->edit2[p], b->edit.v, SP_COUNT);
+            st_copy(s->edit2[p], b->edit.v, SP_STORED);
             s->edit_base2[p] = b->edit.base;
         }
     }
@@ -272,23 +277,26 @@ static void state_set_part(state_t *s, int p, const uint8_t v[SP_COUNT], const b
 static void state_get_part(const state_t *s, int p, uint8_t v[SP_COUNT], browse_t *b) {
     int i;
     sounds_start(b);
+    v[SP_SHAPE] = 0;
     if (p < 3) {
-        for (i = 0; i < SP_COUNT; i++)
+        for (i = 0; i < SP_STORED; i++)
             v[i] = i < 11 ? s->patch[p][i] : s->ext[p][i - 11];
         b->at = s->at[p];
         b->changed = s->changed[p];
         b->has_edit = s->has_edit[p];
         b->base = s->base[p];
-        st_copy(b->edit.v, s->edit[p], SP_COUNT);
+        st_copy(b->edit.v, s->edit[p], SP_STORED);
         b->edit.base = s->edit_base[p];
+        b->edit.shape = s->edit_shape[p];
+        v[SP_SHAPE] = s->shape3[p];
     } else {
         p -= 3;
-        st_copy(v, s->v2[p], SP_COUNT);
+        st_copy(v, s->v2[p], SP_STORED);
         b->at = s->at2[p];
         b->changed = s->changed2[p];
         b->has_edit = s->has_edit2[p];
         b->base = s->base2[p];
-        st_copy(b->edit.v, s->edit2[p], SP_COUNT);
+        st_copy(b->edit.v, s->edit2[p], SP_STORED);
         b->edit.base = s->edit_base2[p];
     }
     b->edit.used = b->has_edit;
@@ -303,6 +311,7 @@ static void state_from_slot(state_t *loaded, const state_t *current) {
         loaded->has_edit[p] = current->has_edit[p];
         loaded->edit_base[p] = current->edit_base[p];
         st_copy(loaded->edit[p], current->edit[p], sizeof loaded->edit[p]);
+        loaded->edit_shape[p] = current->edit_shape[p];
     }
     for (p = 0; p < 2; p++) {
         loaded->changed2[p] = 0;
@@ -329,8 +338,9 @@ static int bank_load(const flash_io_t *io, soundbank_t *b) {
                 ((uint8_t *)s)[i] = 0;
             continue;
         }
-        for (i = 0; i < SP_COUNT; i++)
+        for (i = 0; i < SP_STORED; i++)
             s->v[i] = param_clamp(i, s->v[i]);
+        s->shape = param_clamp(SP_SHAPE, s->shape);
         if (s->base >= (n < SOUND_USER ? SOUND_FACTORY : SOUND_FACTORY_5))
             s->base = 0;
         s->used = 1;

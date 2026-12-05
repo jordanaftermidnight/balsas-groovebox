@@ -458,7 +458,61 @@ static void all_parts_keep_their_voices() {
     gb_part_note_on(3, 50, 100); gb_part_note_on(4, 55, 100); run(0.1f);
     assert(gb_active() == 8 && gb_voice_note(6) == 50 && gb_voice_note(7) == 55);
 }
+
+// ---- shapes on parts 2 to 4, the table sine, the Bytebeat cap ----
+#include "sine.h"
+static void shape_take(int part, int shape, int note, float *into) {
+    gb_patch_t p = open_patch(); gb_init(); p.shape = shape; p.timbre = 64; gb_set_patch(&p);
+    gb_part_note_on(part, note, 127); render(into, 44100);
+}
+static void six_shapes_sound_and_differ() {
+    static float all[6][4410];
+    for (int s = 0; s < 6; s++) {
+        shape_take(0, s, 57, buf);
+        float peak = 0.f;
+        for (int i = 0; i < 44100; i++) { assert(std::fabs(buf[i]) <= 1.f); peak = std::fabs(buf[i]) > peak ? std::fabs(buf[i]) : peak; }
+        assert(peak > 0.02f);
+        memcpy(all[s], buf + 22050, sizeof all[s]);
+        for (int t = 0; t < s; t++) assert(memcmp(all[s], all[t], sizeof all[s]));
+    }
+}
+static void shape_is_ignored_on_parts_5_and_6() {
+    for (int part = 3; part <= 4; part++) {
+        shape_take(part, 0, 57, buf); shape_take(part, 5, 57, other);
+        assert(!memcmp(buf, other, sizeof buf));
+    }
+}
+static void changing_shape_while_sounding_stays_bounded() {
+    gb_patch_t p = open_patch(); p.resonance = 127; p.timbre = 127; p.color = 127;
+    for (int n : {24, 60, 96}) {
+        gb_init(); gb_set_patch(&p); gb_part_note_on(2, n, 127);
+        for (int k = 0; k < 120; k++) {
+            p.shape = (k * 5 + k / 7) % 6; gb_part_patch(2, &p); render(buf, 441);
+            for (int i = 0; i < 441; i++) assert(buf[i] - buf[i] == 0.f && std::fabs(buf[i]) <= 1.f);
+        }
+    }
+    p.shape = 99; gb_set_patch(&p); render(buf, 441);                 // out of range: clamped
+}
+static void table_sine_matches_within_1e4() {
+    gb_init();
+    for (int i = -100000; i <= 100000; i++) {
+        const float x = (float)i * 0.001f;
+        assert(std::fabs(gb_table_sin(x) - std::sin(x)) < 1e-4f);
+    }
+}
+static void bytebeat_pitch_stops_at_4000() {
+    // note 108 is 4186 Hz, 127 is 12544 Hz: both play at 4000
+    shape_take(4, 0, 108, buf); shape_take(4, 0, 127, other);
+    assert(!memcmp(buf, other, sizeof buf));
+    shape_take(4, 0, 96, other);                                      // 2093 Hz: under the cap
+    assert(memcmp(buf, other, sizeof buf));
+}
 int main() {
+    six_shapes_sound_and_differ();
+    shape_is_ignored_on_parts_5_and_6();
+    changing_shape_while_sounding_stays_bounded();
+    table_sine_matches_within_1e4();
+    bytebeat_pitch_stops_at_4000();
     wavebank_matches_balsas();
     five_parts_have_their_voices();
     wavetable_part_follows_pitch_and_position();

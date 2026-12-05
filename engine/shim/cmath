@@ -3,12 +3,15 @@
 #pragma once
 #include <math.h>
 #include "floor.h"
+#include "../sine.h"
 #undef isfinite
 #undef isnan
 namespace std {
 #define F1(n) inline float n(float x) { return ::n##f(x); }
-F1(sin) F1(cos) F1(tan) F1(exp) F1(log) F1(log2) F1(sqrt) F1(fabs) F1(ceil) F1(round) F1(tanh) F1(atan) F1(exp2)
+F1(tan) F1(exp) F1(log) F1(log2) F1(sqrt) F1(fabs) F1(ceil) F1(round) F1(tanh) F1(atan) F1(exp2)
 #undef F1
+inline float sin(float x) { return gb_table_sin(x); }              // from the table (sine.h)
+inline float cos(float x) { return gb_table_sin(x + 1.57079632679f); }
 inline float floor(float x) { return gb_shim::floorInline(x); }
 inline float pow(float a, float b) { return ::powf(a, b); }
 inline float fmod(float a, float b) { return ::fmodf(a, b); }
