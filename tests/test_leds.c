@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Which lights are on. LED ids as the board code has them: 0..13 the buttons, 14..40 the keys from the lowest F.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "../firmware/audio_logic.h"
+#include "../firmware/panel.h"
+#include "../firmware/leds.h"
+
+static led_in_t in;
+static leds_t out;
+static void fresh(void) { memset(&in, 0, sizeof in); in.part_place = 3; in.page = PG_HOME; }
+static void run(void) { leds_work(&in, &out); }
+static int lit(int id) { return (int)((out.lit >> id) & 1u); }
+static int glow(int id) { return (int)((out.glow >> id) & 1u); }
+static int dark(int id) { return !lit(id) && !glow(id); }
+#define KEY(n) (14 + (n))
+static int black(int n) { int s = n % 12; return s == 1 || s == 3 || s == 5 || s == 8 || s == 10; }
+
+static void resting_white_keys_and_buttons_glow_black_keys_dark(void) {
+    fresh(); run();
+    for (int n = 0; n < 27; n++) assert(black(n) ? dark(KEY(n)) : glow(KEY(n)) && !lit(KEY(n)));
+    for (int b = 0; b < 14; b++) assert(glow(b) && !lit(b));
+}
+static void anything_held_is_lit(void) {
+    fresh(); in.keys = (1u << 0) | (1u << 1); in.buttons = 1u << BT_HOME; run();
+    assert(lit(KEY(0)) && lit(KEY(1)) && lit(BT_HOME));          /* a black key: only while held */
+    assert(dark(KEY(3)) && !lit(KEY(2)));
+}
+static void edit_shows_the_functions_and_the_current_part(void) {
+    const int part_key[4] = {1, 3, 5, 8};
+    for (int place = 0; place < 4; place++) {
+        fresh(); in.buttons = 1u << BT_EDIT; in.part_place = place; run();
+        for (int i = 0; i < 4; i++)
+            assert(i == place ? lit(KEY(part_key[i])) : glow(KEY(part_key[i])) && !lit(KEY(part_key[i])));
+        assert(glow(KEY(15)) && glow(KEY(20)));                   /* PIT, MONO */
+        assert(place == 3 ? lit(KEY(22)) : glow(KEY(22)));        /* POLY: lit while part 4 is poly */
+        assert(dark(KEY(10)) && dark(KEY(13)) && dark(KEY(17)));  /* OP5, OP6, GLO: nothing yet */
+        assert(lit(BT_EDIT));
+    }
+}
+static void voice_mode_is_lit_on_part_4_under_edit(void) {
+    fresh(); in.buttons = 1u << BT_EDIT; in.mono = 1; run();
+    assert(lit(KEY(20)) && !lit(KEY(22)));
+    in.mono = 0; run(); assert(lit(KEY(22)) && !lit(KEY(20)));
+    in.part_place = 1; run(); assert(!lit(KEY(20)) && !lit(KEY(22)));
+}
+static void the_open_page_lights_its_button(void) {
+    const int page[5] = {PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_SAVE};
+    const int button[5] = {BT_ENV, BT_ENV, BT_LFO, BT_FX, BT_SAVE};
+    for (int i = 0; i < 5; i++) {
+        fresh(); in.page = page[i]; run();
+        for (int b = 0; b < 14; b++) assert(lit(b) == (b == button[i]));
+    }
+    fresh(); in.page = PG_PITCH; in.buttons = 1u << BT_EDIT; run(); assert(lit(KEY(15)));
+}
+static void a_shifted_octave_lights_its_side(void) {
+    fresh(); in.octave = 2; run(); assert(lit(BT_OCT_UP) && !lit(BT_OCT_DOWN));
+    in.octave = -1; run(); assert(lit(BT_OCT_DOWN) && !lit(BT_OCT_UP));
+}
+
+int main(void) {
+    resting_white_keys_and_buttons_glow_black_keys_dark();
+    anything_held_is_lit();
+    edit_shows_the_functions_and_the_current_part();
+    voice_mode_is_lit_on_part_4_under_edit();
+    the_open_page_lights_its_button();
+    a_shifted_octave_lights_its_side();
+    puts("leds: ok");
+    return 0;
+}

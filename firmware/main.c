@@ -39,6 +39,7 @@
 #include "store.h"
 #include "upload.h"
 #include "panel.h"
+#include "leds.h"
 #include "font.h"
 #include "view.h"
 

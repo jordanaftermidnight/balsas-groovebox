@@ -9,6 +9,8 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_panel tests/test_pa
 build/test_panel
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_view tests/test_view.c
 build/test_view
+cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_leds tests/test_leds.c
+build/test_leds
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_patches tests/test_patches.c
 build/test_patches
 BAL=balsas/core/src

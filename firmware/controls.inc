@@ -26,6 +26,14 @@ static uint32_t draw_us_max;                        // the longest redraw, for t
 
 static const uint8_t PART_ORDER[4] = {MIDI_DRUMS, 0, 1, 2};   // as the screen lists them: DR P2 P3 P4
 
+static uint32_t part_place_of(int part)             // where the screen lists a part
+{
+    uint32_t i;
+    for (i = 0; i < 3u && PART_ORDER[i] != part; i++)
+        ;
+    return i;
+}
+
 static void draw_slots(uint32_t now)
 {
     int o;
@@ -298,6 +306,38 @@ static int knob_turned(int encoder, int steps, int sel)
 
 static void controls_init(void) { keynotes_reset(&held_notes); }
 
+// The lights follow the panel (leds.h). The scan in TIMER5 shows fm1_led (lit) and fm1_led_dim (the glow), one bit a
+// light in the columns and rows of FM1_KEYMAP.
+static void leds_poll(void)
+{
+    static leds_t shown;
+    led_in_t in;
+    leds_t now;
+    uint32_t col, row;
+    in.keys = fm1_in.notes;
+    in.buttons = fm1_in.buttons;
+    in.part_place = (int)part_place_of(selected);
+    in.page = panel.page;
+    in.octave = oct.octave;
+    in.mono = patches[2].mono;
+    leds_work(&in, &now);
+    if (now.lit == shown.lit && now.glow == shown.glow)
+        return;
+    shown = now;
+    for (col = 0; col < FM1_NCOL; col++) {
+        uint8_t lit = 0, glow = 0;
+        for (row = 1; row < 5u; row++) {
+            int id = FM1_KEYMAP[row][col];
+            if (id < 0)
+                continue;
+            lit |= (uint8_t)(((now.lit >> id) & 1u) << row);
+            glow |= (uint8_t)(((now.glow >> id) & 1u) << row);
+        }
+        fm1_led[col] = lit;
+        fm1_led_dim[col] = glow;
+    }
+}
+
 static void controls_poll(uint32_t now)
 {
     uint32_t i, released, pressed = keys_changed(&keys, fm1_in.notes, &released);
@@ -373,6 +413,7 @@ static void controls_poll(uint32_t now)
         controls_draw();
     }
     controls_draw_step();
+    leds_poll();
     {
         uint32_t f = irq_save();
         int c = state_changed;

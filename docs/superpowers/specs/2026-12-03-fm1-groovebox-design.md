@@ -217,3 +217,11 @@ File layout, flash and memory maps, font, test harness, console commands.
 - OP5 and OP6 (free under EDIT) should hold something: a grain or wavetable synth and a Bytebeat engine as two more
   parts; or an FM-style modulation effect that uses OP1 to OP6.
 - LEDs: the white keys and the menu buttons lit; the black keys dark, or lit only momentarily.
+
+## Parts 5 and 6, and the lights (owner, 2026-12-05)
+
+- Part 5 (OP5) is a wavetable voice, part 6 (OP6) a Bytebeat voice, mainly for textures. Each has its own sound list
+  and its own sequencer lane. To be designed.
+- Lights: white keys and menu buttons lit, black keys dark or only momentarily. Built as: those glow dimly; anything
+  held, the open page, a shifted octave and, with EDIT, the current part and voice mode are fully lit; with EDIT the
+  black keys that do something glow.

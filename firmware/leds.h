@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Which lights are on (the board has off, a dim glow and fully lit). White keys and buttons glow; black keys are dark
+// until held. Held things, the open page, a shifted octave, and with EDIT the current part and voice mode are fully
+// lit. Include after panel.h. No hardware access.
+#ifndef LEDS_H
+#define LEDS_H
+#include <stdint.h>
+
+#define LED_COUNT 41                             // 0..13 the buttons, 14..40 the keys from the lowest F
+#define LED_KEY(n) (14 + (n))
+
+typedef struct {
+    uint32_t keys, buttons;                      // held
+    int part_place;                              // 0 drums, 1..3 parts 2..4
+    int page, octave, mono;                      // mono: part 4's voice mode
+} led_in_t;
+typedef struct { uint64_t lit, glow; } leds_t;
+
+static void leds_work(const led_in_t *in, leds_t *out) {
+    static const uint8_t part_key[4] = {1, 3, 5, 8};          // OP1..OP4
+    uint64_t lit = 0, glow = 0;
+    int n, i;
+    for (n = 0; n < 27; n++) {
+        int s = n % 12, black = s == 1 || s == 3 || s == 5 || s == 8 || s == 10;
+        if (!black)
+            glow |= (uint64_t)1 << LED_KEY(n);
+        if (in->keys & (1u << n))
+            lit |= (uint64_t)1 << LED_KEY(n);
+    }
+    for (i = 0; i < 14; i++) {
+        glow |= (uint64_t)1 << i;
+        if (in->buttons & (1u << i))
+            lit |= (uint64_t)1 << i;
+    }
+    if (in->page == PG_ENV_AMP || in->page == PG_ENV_FILTER)
+        lit |= (uint64_t)1 << BT_ENV;
+    else if (in->page == PG_LFO)
+        lit |= (uint64_t)1 << BT_LFO;
+    else if (in->page == PG_FX)
+        lit |= (uint64_t)1 << BT_FX;
+    else if (in->page == PG_SAVE)
+        lit |= (uint64_t)1 << BT_SAVE;
+    if (in->octave < 0)
+        lit |= (uint64_t)1 << BT_OCT_DOWN;
+    else if (in->octave > 0)
+        lit |= (uint64_t)1 << BT_OCT_UP;
+    if (in->buttons & (1u << BT_EDIT)) {
+        static const uint8_t other[3] = {15, 20, 22};         // PIT, MONO, POLY
+        for (i = 0; i < 4; i++) {
+            glow |= (uint64_t)1 << LED_KEY(part_key[i]);
+            if (i == in->part_place)
+                lit |= (uint64_t)1 << LED_KEY(part_key[i]);
+        }
+        for (i = 0; i < 3; i++)
+            glow |= (uint64_t)1 << LED_KEY(other[i]);
+        if (in->page == PG_PITCH)
+            lit |= (uint64_t)1 << LED_KEY(15);
+        if (in->part_place == 3)
+            lit |= (uint64_t)1 << LED_KEY(in->mono ? 20 : 22);
+    }
+    out->lit = lit;
+    out->glow = glow & ~lit;
+}
+
+#endif
