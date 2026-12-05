@@ -300,9 +300,11 @@ static void a_new_build_has_a_new_id(void) {
 }
 // the screen says what actually brings the second core back
 static void the_notice_says_how_to_get_both_cores_back(void) {
-    assert(cores_notice(1, 0) == NULL && cores_notice(1, 4) == NULL);
-    assert(!strcmp(cores_notice(0, 0), "ONE CORE: RESTART   "));      /* only held (an update given up) */
-    for (int why = 1; why <= 5; why++) assert(!strcmp(cores_notice(0, why), "ONE CORE: POWER OFF "));
+    assert(cores_notice(1, 1, 0) == NULL && cores_notice(1, 1, 4) == NULL);
+    assert(!strcmp(cores_notice(1, 0, 0), "ONE CORE: RESTART   "));      /* only held (an update given up) */
+    for (int why = 1; why <= 5; why++) assert(!strcmp(cores_notice(1, 0, why), "ONE CORE: POWER OFF "));
+    /* the first screen is built before the second core is started: nothing to say yet */
+    assert(cores_notice(0, 0, 0) == NULL);
 }
 int main(void) {
     a_new_build_has_a_new_id();

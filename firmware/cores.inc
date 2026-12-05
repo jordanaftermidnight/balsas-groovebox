@@ -5,6 +5,7 @@
 static float core1_out[GB_BLOCK] __attribute__((aligned(32)));
 static uint32_t core_pattern[CHECK_WORDS] __attribute__((aligned(32)));
 static volatile uint32_t core_mem_errors;
+static uint8_t cores_started;                      // cores_boot has run: only then can the second core be missing
 
 static void core1_job(uint32_t arg)                // on the second core
 {
@@ -19,6 +20,8 @@ static void cores_boot(void)                       // before the audio and the t
     check_fill(core_pattern);
     fm1_cpu1_bar_build(cores_build_id(__DATE__ " " __TIME__));   // another build's bar is lifted
     fm1_cpu1_start();
+    cores_started = 1;
+    screen_dirty = 1;                              // the first screen was built before this
 }
 
 static void cores_off(void)

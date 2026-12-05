@@ -33,10 +33,10 @@ static uint32_t cores_build_id(const char *stamp) {
         h = (h ^ (uint8_t)*stamp) * 16777619u;
     return h ? h : 1u;
 }
-// what the screen says while the second core is off, NULL if it is on. why: the board code's reason, 0 = only held
-// (an update that was given up)
-static const char *cores_notice(int running, int why) {
-    if (running)
+// what the screen says while the second core is off, NULL if it is on or has not been started yet. why: the board
+// code's reason, 0 = only held (an update that was given up)
+static const char *cores_notice(int started, int running, int why) {
+    if (!started || running)
         return NULL;
     return why ? "ONE CORE: POWER OFF " : "ONE CORE: RESTART   ";
 }
