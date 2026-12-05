@@ -100,3 +100,5 @@
 | 2026-12-05 | second core: listening, all parts and drums, one core then two (replayed) | owner: both sound the same, no difference; some grit thought to come from part 4 (Analog, filter open), on one core as on two; no clipping found for part 4's settings on the Mac |
 | 2026-12-05 | the grit heard during the second-core test | owner: it was the Bytebeat engine all along (its own sound); six-round blind comparison played, no preference reported, no errors |
 | 2026-12-05 | second core build installed | owner: the screen kept saying ONE CORE: RESTART after the update and after a restart, until another screen was chosen; unit status showed two cores running, no errors. Cause: the first screen was built before the second core was started. Fixed |
+| 2026-12-05 | second core, after the notice fix | owner: screen looks normal |
+| 2026-12-05 | second core: all 8 synth voices and busy drums, top note for the last 20 s | load 39 to 51 % (one core: 52 to 72 %), slowest slice 1.75 ms of 2.90 (was 2.30), no late blocks, two cores throughout, no wrong memory reads, core 1 stack 560 bytes; longest redraw step 1.6 ms |
