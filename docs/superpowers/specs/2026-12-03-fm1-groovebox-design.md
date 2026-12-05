@@ -243,3 +243,10 @@ measured. PM, Fold, Warp, Reso and Formant as their own build, after a faster si
 Add chords and scales. [you, agreed] Key and scale are a global setting on GLO and come with the shape selection for
 parts 2 to 4. Chord mode and type are on ARP and come with the arpeggiator. Balsas has its own scale code (core/src/vf/scale.*). Chords need voices: part 4
 has four, every other part has one.
+
+## Saving, reworked (owner: "can work", 2026-12-05; to be designed with the shape selection and scales)
+
+SAVE does all saving and the screen names what happens: SELECT chooses SOUND (this part) or SET (the whole instrument,
+the eight slots renamed), PRESETS the place, SAVE writes, HOME cancels. HOME held + a white key only loads. The owner
+wants the state indicated as well; proposed: while HOME is held the eight keys light for sets that hold something, the
+current one stands out, and the screen names them. Existing saves carry over.
