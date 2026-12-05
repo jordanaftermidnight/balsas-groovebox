@@ -115,6 +115,11 @@ Changed 2026-12-05 [you: ADPCM, built-in plus user kit; kit 1, kit 2, kit 3]:
 - Motion recording on 2 knobs. One delay. [call, from the earlier proposal]
 - 8 projects. [call]
 
+Saving while a pattern plays (noted 2026-12-05, to be designed with build 3): a flash write mutes the audio, so
+nothing is written while sound plays. Idea [you]: a save-state snapshot (taken at once, written when the music stops),
+with saving, loading and deleting presets done by hand. Whether motion recording fits the processor is to be measured;
+the owner wants to know before relying on it.
+
 ## Screens and controls (first version)
 
 Plain and functional: part and engine page, parameter pages on the encoders, a step grid on keys and LEDs, tempo,
