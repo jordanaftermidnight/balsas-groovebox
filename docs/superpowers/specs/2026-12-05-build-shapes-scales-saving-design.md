@@ -1,6 +1,6 @@
 # Shapes on parts 2 to 4, key and scale, and one way to save
 
-Date: 2026-12-05. Status: **waiting for the owner's approval.**
+Date: 2026-12-05. Status: **approved 2026-12-05.**
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely.
 
