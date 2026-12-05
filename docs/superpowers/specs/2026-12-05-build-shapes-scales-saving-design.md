@@ -16,9 +16,10 @@ Make ALGORITHM useful, keep playing in key, and make saving understandable. [you
   Fold GAIN / OFFSET, Warp AMOUNT / BEND, Reso RESO / WINDOW, Formant VOWEL / SHIFT. [call: use Balsas's names]
 - The shape belongs to the sound: saving a sound keeps it, loading brings it back. Today's sounds and the 32 built in
   are Analog. [call]
-- **Processor cost of the five new shapes is unmeasured.** PM, Fold, Warp and Reso call sine for every sample, a
-  software routine here. They are measured on the unit before this part is settled; anything that does not fit is
-  made cheaper or trimmed. [you: everything, trim what does not fit]
+- **Measured 2026-12-05:** with sine and cosine from a table (swapped in by the build's own header, Balsas unmodified)
+  every shape costs no more per voice than Analog: Analog 6.5 %, PM 5, Fold 6, Warp 4.8, Reso 4.5, Formant 6.3. With
+  the library sine PM, Warp and Reso cost about 11 %. So all six shapes are offered, with four voices on part 4, and
+  nothing is trimmed. The table is used. [call]
 - Bytebeat's pitch on part 6 is capped at 4 kHz, so its top end cannot push drum hits out. [call]
 
 ## 2. Key and scale

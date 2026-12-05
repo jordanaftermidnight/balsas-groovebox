@@ -86,3 +86,5 @@
 | 2026-12-05 | parts 5 and 6: own sound and slot saved, then power off/on | owner: save came back |
 | 2026-12-05 | parts 5 and 6: crash test (X) | update mode 5.4 s after the command; after power off/on the unit ran on part 5 with its own sound U01, 4 kits, no storage errors |
 | 2026-12-05 | parts 5 and 6: update mode by OCT- + OCT+ | owner: worked |
+| 2026-12-05 | measurement build: each Balsas shape, per voice, library sine | Analog 6.5 %, PM 11.3 %, Fold 9 %, Warp 11.8 %, Reso 11.3 %, Formant 6.5 %; same three octaves up; no late blocks |
+| 2026-12-05 | the same with sine and cosine from a 1024-point table (build shim, Balsas unmodified) | Analog 6.5 %, PM 5 %, Fold 6 %, Warp 4.8 %, Reso 4.5 %, Formant 6.3 %; no late blocks |
