@@ -55,10 +55,15 @@ static void status(void)
     if (selected != MIDI_DRUMS) {
         uint32_t i;
         puts_("patch=");
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < SP_COUNT; i++)
             putd("", (uint32_t)*patch_field(selected, (int)i));
-        putd("mode=", (uint32_t)patches[selected].mode);
+        putd("sound=", browse[selected].at);
+        putd("changed=", browse[selected].changed);
     }
+    putd("page=", panel.page);
+    putd("oct=", (uint32_t)(oct.octave + 3));
+    putd("draw_us=", draw_us_max);               // the longest redraw since the last look
+    draw_us_max = 0;
     puts_("\r\n");
 }
 

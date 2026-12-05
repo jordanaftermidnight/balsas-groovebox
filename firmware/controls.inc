@@ -1,37 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The panel: the 27 keys play the selected part. PRESETS selects the part (instrument parts 2, 3, 4: the three
-// squares at the top). K1..K4 cutoff, resonance, attack, release; ALGORITHM timbre (colour with FX held); SELECT
-// filter envelope. FX tapped cycles the filter mode. The pot is volume.
-// HOME tapped changes the view (sound bars / slots). HOME held shows the slots, and the first eight white keys are
-// slots 1..8: release to load, hold 1.5 s to save.
-// PRESETS steps through drums, part 2, 3, 4 (four squares). On the drums the first eight white keys hit the lanes;
-// K1 level, K2 tune, K3 decay, K4 filter of the lane last hit; with SEL held K1 drive, K2 pitch sweep, K3 crunch,
-// K4 delay send (saved, the delay comes later). ALGORITHM chooses the kit.
-#define BTN_FX 2u
-#define BTN_SEL 3u
-#define ENC_PART 6u
-#define BTN_HOME 8u
+// The panel (panel.h says what everything means; this applies it). Home: K1..K4 cutoff, resonance, timbre, colour,
+// SELECT filter envelope, PRESETS the part's sound. ENV, LFO and FX open their pages, HOME goes back. EDIT held turns
+// the black keys into functions (part, pitch page, voice mode). SAVE twice keeps a sound. OCT- / OCT+ shift the keys.
+// HOME held shows the slots: the first eight white keys load (release) or save (hold 1.5 s). On the drums the first
+// eight white keys hit the lanes, K1..K4 shape the lane last hit (a second layer with SEL), PRESETS picks the kit.
 #define FLASH_MS 600u                              // how long a slot shows what happened
+#define NOTE_MS 1500u                              // how long the screen says a sound was not saved
 
 static keys_t keys;
-static shift_t fx_button;
+static keynotes_t held_notes;                       // what each key started, so it can stop it
+static oct_t oct;
+static panel_t panel;
+static uint32_t buttons_was;
 static uint32_t last_pot_ms;
 static home_t home;
-static int view, view_shown;                        // 0 sound bars, 1 slots
+static int view_shown;                              // the slots are on show
 static int flash_slot;                              // a slot showing a result: green done, red failed
 static uint16_t flash_color;
 static uint32_t flash_until;
 static uint32_t last_lane;                          // the drum lane the knobs edit
 static int sel_shown;                               // the drum screen shows the SEL layer
+static view_t shown_view, want_view;
+static uint32_t save_failed_until;
+static uint32_t draw_us_max;                        // the longest redraw, for the console
 
-static const uint8_t PART_ORDER[4] = {MIDI_DRUMS, 0, 1, 2};   // as PRESETS and the squares show them
-static uint32_t part_place(int part)
-{
-    uint32_t i;
-    for (i = 0; i < 3u && PART_ORDER[i] != part; i++)
-        ;
-    return i;
-}
+static const uint8_t PART_ORDER[4] = {MIDI_DRUMS, 0, 1, 2};   // as the screen lists them: DR P2 P3 P4
 
 static void draw_slots(uint32_t now)
 {
@@ -49,29 +42,73 @@ static void draw_slots(uint32_t now)
     }
 }
 
-static int drawn_kind = -1;                         // what the screen holds: 0 synth, 1 drums, 2 slots, -1 anything
-
-static void controls_draw(void)
+static void kit_name(char out[12])
 {
-    int kind = view_shown ? 2 : selected == MIDI_DRUMS ? 1 : 0;
-    if (kind != drawn_kind) {                       // another view: clear once, then paint nothing twice
-        lcd_rect(0, SCREEN_TOP, 240, 240 - SCREEN_TOP, PURPLE);
-        drawn_kind = kind;
-    }
-    if (kind == 2) {
-        draw_slots(ms);
-    } else if (kind == 1) {
+    const char *from = kit_count ? kit_ptr[drum_kit]->name : "NONE";
+    int i;
+    for (i = 0; i < 11 && from[i]; i++)
+        out[i] = from[i];
+    out[i] = 0;
+}
+
+static void view_build(view_t *v)
+{
+    if (selected == MIDI_DRUMS) {
         uint8_t value[4];
+        char kit[12];
         int i;
         for (i = 0; i < 4; i++)
             value[i] = *drum_value(last_lane, drum_route(2u + (uint32_t)i, sel_shown));
-        screen_drums(lcd_rect, part_place(selected), value, (int)last_lane, drum_kit, (int)kit_count, sel_shown);
+        kit_name(kit);
+        view_drums(v, value, (int)last_lane, kit, sel_shown);
     } else {
-        int value[P_COUNT], i;
-        for (i = 0; i < P_COUNT; i++)
-            value[i] = *patch_field(selected, i);
-        screen_synth(lcd_rect, part_place(selected), value, patches[selected].mode);
+        uint8_t value[SP_COUNT];
+        char name[21], held[12];
+        browse_t b;
+        uint32_t f = irq_save();
+        b = browse[selected];
+        irq_restore(f);
+        patch_values(selected, value);
+        sounds_name(&b, name);
+        held[0] = 0;
+        if (bank.user[panel.place].used) {
+            const char *from = FACTORY_NAME[bank.user[panel.place].base];
+            int i;
+            for (i = 0; i < 11 && from[i]; i++)
+                held[i] = from[i];
+            held[i] = 0;
+        }
+        view_synth(v, selected, panel.page, value, name, panel.place, held);
+        if (oct.octave) {                            // the OCT buttons' shift, beside the parts
+            char t[3] = {oct.octave > 0 ? '+' : '-', (char)('0' + (oct.octave > 0 ? oct.octave : -oct.octave)), 0};
+            view_text(v, 0, 17, t);
+        }
     }
+    if (save_failed_until)
+        view_text(v, 7, 0, "SOUND NOT SAVED     ");
+    else if (bank_dirty)
+        view_text(v, 7, 0, "SAVING AFTER NOTES  ");
+}
+
+static int drawn_kind = -1;                         // what the screen holds: 0 a part, 1 slots, -1 anything
+
+static void controls_draw(void)
+{
+    int kind = view_shown ? 1 : 0, whole = kind != drawn_kind;
+    uint32_t from = fm1_ticks(), took;
+    if (whole) {                                    // another view: clear once, then paint nothing twice
+        lcd_rect(0, 0, 240, 240, PURPLE);
+        drawn_kind = kind;
+    }
+    if (kind) {
+        draw_slots(ms);
+    } else {
+        view_build(&want_view);
+        view_draw(&shown_view, &want_view, whole, lcd_rect, lcd_blit);
+    }
+    took = (fm1_ticks() - from) / FM1_TICKS_PER_US;
+    if (took > draw_us_max)
+        draw_us_max = took;
 }
 
 static void select_part(int part)
@@ -79,10 +116,14 @@ static void select_part(int part)
     uint32_t i;
     if (part == selected)
         return;
-    for (i = 0; i < 27u; i++)                        // keys still down belong to the old part: let them go
-        if (selected != MIDI_DRUMS && (keys.held & (1u << i)))
-            part_off(selected, KEY_BASE_NOTE + (int)i);
+    for (i = 0; i < 27u; i++) {                      // keys still down belong to the old part: let them go
+        int n = key_off(&held_notes, (int)i);
+        if (n >= 0)
+            part_off(selected, n);
+    }
     selected = part;
+    if (part == MIDI_DRUMS || panel.page == PG_SAVE)
+        panel_home(&panel);
     screen_dirty = 1;
 }
 
@@ -95,11 +136,21 @@ static void slot_flash(int slot, uint16_t color, uint32_t now)
 
 static void slot_load(int slot, uint32_t now)
 {
-    state_t s;
+    state_t s, current;
+    uint32_t p;
+    uint8_t v[SP_COUNT];
     if (!flash_ok || !store_load(&st_io, slot, &s)) {
         slot_flash(slot, RED, now);                  // nothing there
         return;
     }
+    for (p = 0; p < GB_PARTS; p++) {                 // a changed sound waits at 00, whatever the slot brings
+        uint32_t f = irq_save();
+        patch_values((int)p, v);
+        sounds_stash(&browse[p], v);
+        irq_restore(f);
+    }
+    state_capture(&current);
+    state_from_slot(&s, &current);
     select_part(s.selected);                         // releases keys held on the old part
     state_apply(&s);
     current_slot = (uint8_t)slot;
@@ -107,15 +158,16 @@ static void slot_load(int slot, uint32_t now)
     slot_flash(slot, GRN, now);
 }
 
-// HOME: view, load, save. Returns 1 if the slot view needs drawing again.
+// HOME: tap = the home page, held = slots. Returns 1 if the screen needs drawing again.
 static int home_poll(uint32_t now)
 {
     static uint32_t blink;
     int slot = -1, redraw = 0, shown;
-    int down = (int)((fm1_in.buttons >> BTN_HOME) & 1u);
+    int down = (int)((fm1_in.buttons >> BT_HOME) & 1u);
     switch (home_step(&home, down, fm1_in.notes, now, &slot)) {
-    case HOME_VIEW:
-        view ^= 1;
+    case HOME_TAP:
+        panel_home(&panel);
+        redraw = 1;
         break;
     case HOME_LOAD:
         slot_load(slot + 1, now);
@@ -151,78 +203,161 @@ static int home_poll(uint32_t now)
         blink = now >> 7;
         redraw = 1;
     }
-    shown = slots_visible(down, view, pending.slot, flash_slot);
+    shown = slots_visible(down, pending.slot, flash_slot);
     if (shown != view_shown) {
         view_shown = shown;
-        lcd_rect(0, 0, 240, 240, PURPLE);
-        controls_draw();
+        redraw = 1;
+    }
+    return redraw;
+}
+
+// With EDIT held a black key does what its label says. Returns 1 if the screen changed.
+static int edit_function(int key)
+{
+    int e = edit_key(key);
+    if (e >= EK_DRUMS && e <= EK_PART4) {
+        int before = selected;
+        select_part(PART_ORDER[e - EK_DRUMS]);
+        if (selected != before)
+            state_changed = 1;
+    } else if (e == EK_PITCH) {
+        panel_pitch(&panel, selected == MIDI_DRUMS);
+    } else if ((e == EK_MONO || e == EK_POLY) && selected == 2) {
+        patch_change(2, SP_MONO, e == EK_MONO);
+    } else {
         return 0;
     }
-    return redraw && view_shown;
+    return 1;
 }
+
+static int button_pressed(int button)
+{
+    uint8_t v[SP_COUNT];
+    int r = panel_press(&panel, button, selected == MIDI_DRUMS);
+    if (r == PA_OPEN_SAVE) {
+        panel.place = (int8_t)save_place(&browse[selected], &bank);
+    } else if (r == PA_SAVE) {
+        uint32_t f = irq_save();
+        patch_values(selected, v);
+        sounds_save(&browse[selected], &bank, panel.place, v);
+        irq_restore(f);
+        bank_dirty = 1;
+        state_changed = 1;
+    }
+    return r != PA_NONE;
+}
+
+static int knob_turned(int encoder, int steps, int sel)
+{
+    int drums = selected == MIDI_DRUMS;
+    route_t r = panel_route(&panel, encoder, drums, sel);
+    int dir = steps > 0 ? 1 : -1, n;
+    switch (r.kind) {
+    case R_PARAM:
+        patch_change(selected, r.id, param_apply(r.id, *patch_field(selected, r.id), steps));
+        break;
+    case R_PAGE:
+        panel_turn_page(&panel, dir);
+        break;
+    case R_SOUND:
+        for (n = steps * dir; n; n--) {
+            uint8_t v[SP_COUNT];
+            uint32_t f = irq_save();                 // a CC must not land between reading and loading
+            patch_values(selected, v);
+            if (sounds_turn(&browse[selected], &bank, dir, v)) {
+                patch_apply(selected, v);
+                state_changed = 1;
+            }
+            irq_restore(f);
+        }
+        break;
+    case R_KIT:
+        kit_select((int)drum_kit + dir);
+        break;
+    case R_DRUM:
+        drum_change(last_lane, r.id, knob_apply(*drum_value(last_lane, r.id), steps));
+        break;
+    case R_PLACE:
+        panel_turn_place(&panel, steps);
+        break;
+    default:                                         // R_SHAPE: only Analog so far
+        return 0;
+    }
+    return 1;
+}
+
+static void controls_init(void) { keynotes_reset(&held_notes); }
 
 static void controls_poll(uint32_t now)
 {
     uint32_t i, released, pressed = keys_changed(&keys, fm1_in.notes, &released);
-    int fx = (int)((fm1_in.buttons >> BTN_FX) & 1u);
-    int turned = 0, changed = 0;
-    int sel = (int)((fm1_in.buttons >> BTN_SEL) & 1u);
+    uint32_t buttons = fm1_in.buttons, hit = buttons & ~buttons_was;
+    int sel = (int)((buttons >> BT_SEL) & 1u), changed = 0, w;
+    buttons_was = buttons;
+
     if (sel != sel_shown) {
         sel_shown = sel;
         if (selected == MIDI_DRUMS)
             changed = 1;
     }
-    if ((fm1_in.buttons >> BTN_HOME) & 1u)
+    for (i = 0; i < 27u; i++)                        // releases first: they belong to the part that started them
+        if (released & (1u << i)) {
+            int n = key_off(&held_notes, (int)i);
+            if (n >= 0)
+                part_off(selected, n);
+        }
+    if (buttons & (1u << BT_HOME)) {
         pressed = 0;                                 // with HOME held the keys choose slots, they do not play
+    } else if (buttons & (1u << BT_EDIT)) {
+        for (i = 0; i < 27u; i++)
+            if (pressed & (1u << i))
+                changed |= edit_function((int)i);
+        pressed = 0;
+    }
     for (i = 0; i < 27u; i++) {
+        if (!(pressed & (1u << i)))
+            continue;
         if (selected == MIDI_DRUMS) {
             int lane = slot_of_key((int)i);
-            if ((pressed & (1u << i)) && lane >= 0) {
+            if (lane >= 0) {
                 uint32_t f = irq_save();
                 gb_drum_hit(lane, 100);
                 irq_restore(f);
                 last_lane = (uint32_t)lane;
                 changed = 1;
             }
-            continue;
+        } else {
+            part_on(selected, key_on(&held_notes, (int)i, oct.octave), 100);
         }
-        if (released & (1u << i))
-            part_off(selected, KEY_BASE_NOTE + (int)i);
-        if (pressed & (1u << i))
-            part_on(selected, KEY_BASE_NOTE + (int)i, 100);
     }
+    if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u)))
+        changed = 1;
+    for (w = BT_FX; w <= BT_SAVE; w++)
+        if ((hit & (1u << w)) && w != BT_HOME)
+            changed |= button_pressed(w);
     for (i = 0; i < FM1_NENC; i++) {
         int32_t s = fm1_enc_take(i);
-        if (!s)
-            continue;
-        if (i == ENC_PART) {
-            int place = (int)part_place(selected) + (s > 0 ? 1 : -1), before = selected;
-            select_part(PART_ORDER[place < 0 ? 0 : place > 3 ? 3 : place]);
-            if (selected != before)
-                state_changed = 1;
-        } else if (selected == MIDI_DRUMS) {
-            int d = drum_route(i, sel);
-            if (d != P_NONE) {
-                drum_change(last_lane, d, knob_apply(*drum_value(last_lane, d), (int)s));
-                changed = 1;
-            } else if (i == 1u) {                    // ALGORITHM
-                kit_select((int)drum_kit + (s > 0 ? 1 : -1));
-                changed = 1;
-            }
-        } else {
-            int p = knob_route(i, fx);
-            if (p != P_NONE) {
-                patch_change(selected, p, knob_apply(*patch_field(selected, p), (int)s));
-                turned = changed = 1;
-            }
-        }
-    }
-    if (shift_step(&fx_button, fx, turned) && selected != MIDI_DRUMS) {
-        patch_change(selected, P_MODE, (patches[selected].mode + 1) % 3);
-        changed = 1;
+        if (s)
+            changed |= knob_turned((int)i, (int)s, sel);
     }
     if (home_poll(now))
         changed = 1;
+    {
+        static uint8_t waiting;
+        int r = bank_write();
+        if (r < 0) {
+            save_failed_until = now + NOTE_MS;
+            changed = 1;
+        }
+        if (waiting != bank_dirty) {
+            waiting = bank_dirty;
+            changed = 1;
+        }
+        if (save_failed_until && (int32_t)(now - save_failed_until) >= 0) {
+            save_failed_until = 0;
+            changed = 1;
+        }
+    }
     if (changed || screen_dirty) {                   // screen_dirty: MIDI changed the sound on show
         screen_dirty = 0;
         controls_draw();

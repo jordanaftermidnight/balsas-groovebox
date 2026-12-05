@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // Derived from felucca-bsp examples/hwtest/hwtest.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
 //
-// Two mono parts and a 4-voice poly part (Balsas through our filter), played from the keys and MIDI (audio.inc,
-// midi.inc, controls.inc), on a platform that can always be replaced:
+// Two mono parts and a 4-voice poly part (Balsas through our filter) and sample drums, played from the keys and MIDI
+// (audio.inc, midi.inc, controls.inc), on a platform that can always be replaced:
 //   boot-loop guard   two boots in a row that never reach HEALTHY_MS end in update mode
 //   update entry      the installer replaces it over USB-MIDI
 //   key hold          OCT- and OCT+ held 5 s enter update mode
@@ -38,7 +38,9 @@
 #include "midi_logic.h"
 #include "store.h"
 #include "upload.h"
-#include "screens.h"
+#include "panel.h"
+#include "font.h"
+#include "view.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
@@ -121,6 +123,7 @@ static void app_main(void)
     gb_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, PURPLE);
+    controls_init();
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     drums_boot();                                     // the built-in kits
     store_boot();                                     // as it was left

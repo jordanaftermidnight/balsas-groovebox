@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saving on the unit (store.h): the state the panel and MIDI change, kept as an autosave and eight slots. A write
 // mutes the audio: the flash cannot be read while it is written, and the sound's code runs from it.
-_Static_assert(sizeof(gb_patch_t) == 11u * sizeof(int), "a patch is stored as its eleven values");
-
-static int st_inside(uint32_t off, uint32_t n) { return FL_IN(off, n, STORE_BASE, STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR); }
+static int st_inside(uint32_t off, uint32_t n) { return FL_IN(off, n, SOUNDS_BASE, STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR); }
 static int st_read(uint32_t off, void *dst, uint32_t n)
 {
     return st_inside(off, n) ? ota_fread(off, dst, n) : -1;   // update.inc: 256-byte windows, interrupts off
@@ -28,6 +26,7 @@ static uint8_t current_slot;                          // 1..8 last loaded or sav
 static uint8_t slot_used[STORE_OBJECTS];
 static pending_t pending;                             // a save waiting for silence
 static uint32_t saves, store_err;
+static uint8_t bank_dirty;                            // own sounds changed in RAM, not yet written
 
 static void state_capture(state_t *s)
 {
@@ -37,9 +36,24 @@ static void state_capture(state_t *s)
     s->selected = (uint8_t)selected;
     s->slot = current_slot;
     drums_capture(s);
-    for (p = 0; p < GB_PARTS; p++)
-        for (i = 0; i < 11u; i++)
-            s->patch[p][i] = (uint8_t)((const int *)&patches[p])[i];
+    for (p = 0; p < GB_PARTS; p++) {
+        const browse_t *b = &browse[p];
+        for (i = 0; i < SP_COUNT; i++) {
+            uint8_t v = (uint8_t)*patch_field((int)p, (int)i);
+            if (i < 11u)
+                s->patch[p][i] = v;
+            else
+                s->ext[p][i - 11u] = v;
+        }
+        s->at[p] = b->at;
+        s->changed[p] = b->changed;
+        s->has_edit[p] = b->has_edit;
+        s->base[p] = b->base;
+        if (b->has_edit) {
+            st_copy(s->edit[p], b->edit.v, SP_COUNT);
+            s->edit_base[p] = b->edit.base;
+        }
+    }
     irq_restore(f);
     state_clamp(s);
 }
@@ -47,11 +61,22 @@ static void state_capture(state_t *s)
 static void state_apply(const state_t *s)             // s is in range (store_load clamps)
 {
     uint32_t p, i;
+    uint8_t v[SP_COUNT];
     for (p = 0; p < GB_PARTS; p++) {
-        uint32_t f = irq_save();
-        for (i = 0; i < 11u; i++)
-            ((int *)&patches[p])[i] = s->patch[p][i];
-        gb_part_patch((int)p, &patches[p]);
+        browse_t *b = &browse[p];
+        uint32_t f;
+        for (i = 0; i < SP_COUNT; i++)
+            v[i] = i < 11u ? s->patch[p][i] : s->ext[p][i - 11u];
+        f = irq_save();
+        patch_apply((int)p, v);
+        sounds_start(b);
+        b->at = s->at[p];
+        b->changed = s->changed[p];
+        b->has_edit = s->has_edit[p];
+        b->base = s->base[p];
+        st_copy(b->edit.v, s->edit[p], SP_COUNT);
+        b->edit.base = s->edit_base[p];
+        b->edit.used = s->has_edit[p];
         irq_restore(f);
     }
     drums_apply(s);
@@ -77,12 +102,33 @@ static int state_write(int obj, const state_t *s)
     return rc;
 }
 
+// The owner's sounds, once nothing sounds. 0 = nothing to do or still waiting, 1 = written, -1 = failed.
+static int bank_write(void)
+{
+    int rc = -1;
+    if (!bank_dirty || gb_active())
+        return 0;
+    bank_dirty = 0;
+    if (flash_ok) {
+        audio_mute();
+        rc = bank_save(&st_io, &bank);                // the bank is in RAM, as the flash driver needs
+        audio_unmute();
+    }
+    if (rc) {
+        store_err++;
+        return -1;
+    }
+    saves++;
+    return 1;
+}
+
 static void store_boot(void)                          // after midi_init (the defaults) and the flash check
 {
     state_t s;
     int o;
     if (!flash_ok)
         return;
+    bank_load(&st_io, &bank);
     for (o = 1; o < STORE_OBJECTS; o++)
         slot_used[o] = (uint8_t)store_load(&st_io, o, &s);
     if (store_load(&st_io, 0, &s)) {

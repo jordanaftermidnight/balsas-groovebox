@@ -23,5 +23,3 @@ c++ -std=c++17 -Wall -Werror -Iengine -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
 cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_upload tests/test_upload.c
 build/test_upload
-cc -std=c99 -Wall -Werror -o build/test_screens tests/test_screens.c
-build/test_screens

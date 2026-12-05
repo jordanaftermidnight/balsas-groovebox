@@ -55,6 +55,26 @@ static void lcd_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t rg
     }
 }
 
+// a small block of pixels (a character); px is in the screen's colours, not yet byte-swapped
+static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
+{
+    static uint16_t buf[192];                       // 12 x 16; static: sent by DMA
+    uint8_t a[4];
+    uint32_t i;
+    if (w * h > 192u)
+        return;
+    for (i = 0; i < w * h; i++)
+        buf[i] = C(px[i]);
+    a[0] = 0; a[1] = (uint8_t)x; a[2] = 0; a[3] = (uint8_t)(x + w - 1u);
+    lcd_cmd(0x2A, a, 4);
+    a[1] = (uint8_t)y; a[3] = (uint8_t)(y + h - 1u);
+    lcd_cmd(0x2B, a, 4);
+    lcd_cmd(0x2C, 0, 0);
+    fm1_lcd_send_data(buf, w * h * 2u);
+    fm1_lcd_wait();
+    fm1_lcd_deselect();
+}
+
 static void draw_countdown(uint32_t seconds)    // 0 clears
 {
     uint32_t i;
