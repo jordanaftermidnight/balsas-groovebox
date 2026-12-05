@@ -45,6 +45,8 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     }
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
     case ACT_ALL_OFF:
+        if (a.a == 120)                                  // all sound off: the echoes and the room too
+            gb_fx_silence();
         if (a.part < GB_PARTS)
             notemap_reset(&midi_map[a.part]);
         gb_part_all_off(a.part);
@@ -88,12 +90,17 @@ static void midi_poll(void)
         uint32_t packet = midi_in_q[mi_r % MQ];
         RING_PUBLISH();
         mi_r++;
-        if (midi_usb(packet, &m))
+        if (midi_usb_clock(packet))
+            tempo_clock(&tempo, audio_us, 1);
+        else if (midi_usb(packet, &m))
             midi_do(&m);
     }
     for (n = uart_window(fm1_uart1_rx_take(), UART_RING, &uart_at, &uart_parser); n; n--) {
         uint8_t b = uart_ring[uart_at++ % UART_RING];
-        if (midi_byte(&uart_parser, b, &m) == 1)
+        int got = midi_byte(&uart_parser, b, &m);
+        if (got == 2)
+            tempo_clock(&tempo, audio_us, 2);
+        else if (got)
             midi_do(&m);
     }
 }

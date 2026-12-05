@@ -81,7 +81,14 @@ static void view_build(view_t *v)
         }
         view_save(v, (int)part_place_of(selected), panel.set, panel.place, held);
     } else if (panel.page == PG_GLO) {
-        view_glo(v, (int)part_place_of(selected), &scaling);
+        view_glo(v, (int)part_place_of(selected), &scaling, (int)(tempo_bpm(&tempo) + 0.5f),
+                 tempo_external(&tempo, audio_us));
+    } else if (panel_fx_page(panel.page)) {
+        uint8_t value[SP_COUNT] = {0};
+        if (selected != MIDI_DRUMS)
+            patch_values(selected, value);
+        view_fx(v, (int)part_place_of(selected), panel.page, &value[SP_SEND_DELAY], fx_now, delay_playing,
+                cores_started && !fm1_cpu1_on && !FX_REVERB_ON_ONE_CORE);
     } else if (selected == MIDI_DRUMS) {
         uint8_t value[4];
         char kit[12];
@@ -108,9 +115,9 @@ static void view_build(view_t *v)
     }
     if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
-    else if (bank_dirty)
-        view_text(v, 7, 0, "SAVING AFTER NOTES  ");
-    else if (cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up))
+    else if (bank_dirty || (pending.slot && !view_shown))
+        view_text(v, 7, 0, "SAVING WHEN QUIET   ");
+    else if (panel.page != PG_REVERB && cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up))
         view_text(v, 7, 0, cores_notice(cores_started, fm1_cpu1_on, fm1_cpu1_gave_up));
 }
 
@@ -222,7 +229,7 @@ static int home_poll(uint32_t now)
     }
     {
         state_t s;
-        int o = pending_take(&pending, gb_active(), &s);
+        int o = pending_take(&pending, sound_busy(), &s);
         if (o) {
             if (state_write(o, &s)) {
                 slot_flash(o, RED, ms);
@@ -242,7 +249,9 @@ static int home_poll(uint32_t now)
         blink = now >> 7;
         redraw = 1;
     }
-    shown = slots_visible(home_showing(&home, now), pending.slot, flash_slot);
+    // a save waiting for notes shows the sets; one waiting only for the effects leaves the page, so that the
+    // feedback it waits for can be turned down
+    shown = slots_visible(home_showing(&home, now), gb_active() ? pending.slot : 0, flash_slot);
     if (shown != view_shown) {
         view_shown = shown;
         redraw = 1;
@@ -341,8 +350,25 @@ static int knob_turned(int encoder, int steps, int sel)
             return 0;
         patch_change(selected, SP_SHAPE, param_apply(SP_SHAPE, *patch_field(selected, SP_SHAPE), dir));
         break;
+    case R_FX:
+        n = r.id == FX_TIME ? fx_now[r.id] + steps : knob_apply(fx_now[r.id], steps);
+        n = n < 0 ? 0 : n > FX_MAX[r.id] ? FX_MAX[r.id] : n;
+        if (n == fx_now[r.id])
+            return 0;
+        fx_now[r.id] = (uint8_t)n;
+        fx_apply();
+        state_changed = 1;
+        break;
     case R_GLOBAL:
-        if (r.id == GL_KEY)
+        if (r.id == GL_BPM) {
+            uint32_t f = irq_save();
+            int before = tempo.manual;
+            tempo_knob(&tempo, steps, audio_us);
+            n = tempo.manual != before;
+            irq_restore(f);
+            if (!n)
+                return 0;
+        } else if (r.id == GL_KEY)
             scaling.key = (uint8_t)((scaling.key + 12 + dir) % 12);
         else if (r.id == GL_SCALE)
             scaling.scale = (uint8_t)(dir > 0 ? (scaling.scale < SCALE_COUNT - 1 ? scaling.scale + 1 : scaling.scale)
@@ -476,6 +502,16 @@ static void controls_poll(uint32_t now)
         if (save_failed_until && (int32_t)(now - save_failed_until) >= 0) {
             save_failed_until = 0;
             changed = 1;
+        }
+    }
+    {                                                // what the clock changes on the GLO and delay pages
+        static uint16_t was;
+        uint16_t is = (uint16_t)((int)(tempo_bpm(&tempo) + 0.5f) | (tempo_external(&tempo, audio_us) << 10)
+                                 | (delay_playing << 11));
+        if (is != was) {
+            was = is;
+            if (panel.page == PG_GLO || panel.page == PG_DELAY)
+                changed = 1;
         }
     }
     if (changed || screen_dirty) {                   // screen_dirty: MIDI changed the sound on show

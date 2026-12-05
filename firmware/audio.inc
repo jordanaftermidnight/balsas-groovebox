@@ -24,12 +24,14 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
     fm1_audio_ack_aux(p);
     if (!(p & FM1_AUDIO_HALF))
         return;
+    audio_us += HALF_US;                             // the tempo's clock: it runs while muted too
     if (!audio_on) {
         fm1_audio_ack_half();
         return;
     }
     t0 = fm1_ticks();
     midi_poll();
+    fx_tick();
     o = &abuf[fm1_audio_free_half() * HALF_WORDS];
     for (at = 0; at < HALF_FRAMES; at += GB_BLOCK) {
         float g = audio_gain_now, step = (audio_gain - g) * (0.25f / (float)GB_BLOCK);

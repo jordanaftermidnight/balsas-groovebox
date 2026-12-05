@@ -6,7 +6,7 @@ static const kit_head_t *kit_ptr[KITS_MAX];
 static uint32_t kit_count;
 static uint8_t drum_kit;
 static uint8_t drum_lane[KIT_LANES][3];               // level, tune, decay
-static uint8_t drum_shape_[KIT_LANES][5];             // sweep, filter, drive, crunch, delay send (not wired yet)
+static uint8_t drum_shape_[KIT_LANES][5];             // sweep, filter, drive, crunch, delay send
 static uint32_t builtin_count;
 static uint8_t user_listed;                           // the uploaded kit is the last in the list
 
@@ -15,6 +15,7 @@ static void lane_send(uint32_t lane)
     uint32_t f = irq_save();
     gb_drum_lane((int)lane, drum_lane[lane][0], drum_lane[lane][1], drum_lane[lane][2]);
     gb_drum_shape((int)lane, drum_shape_[lane][0], drum_shape_[lane][1], drum_shape_[lane][2], drum_shape_[lane][3]);
+    gb_drum_send((int)lane, drum_shape_[lane][4]);
     irq_restore(f);
 }
 

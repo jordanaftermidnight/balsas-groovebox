@@ -99,6 +99,20 @@ static void the_knob(void) {
     tempo_set(&t, 80);                            // a set loaded meanwhile: kept, but the clock leads
     assert(near(100, 0.5f) && t.manual == 80);
 }
+// once the clock has stopped, a loaded set brings its own tempo; the held one stays until then
+static void a_stopped_clock_gives_way_to_a_loaded_set(void) {
+    fresh();
+    clocks(100, 3000, 1, 0);
+    tempo_idle(&t, now);                          // still running: nothing happens
+    assert(tempo_external(&t, now));
+    now += 700000;
+    tempo_idle(&t, now);
+    assert(near(100, 0.5f) && !tempo_external(&t, now));
+    now += 0xFFFFFFFFu - 600000u;                 // an hour on: the timer has come round
+    assert(!tempo_external(&t, now));
+    tempo_set(&t, 83);
+    assert(tempo_bpm(&t) == 83.f);
+}
 static void time_wraps(void) {
     fresh();
     now = 0xFFFFFFFFu - 2000000u;
@@ -134,6 +148,7 @@ int main(void) {
     burst_and_gap_do_not_jump();
     stopped_clock_holds_and_the_knob_takes_over();
     the_knob();
+    a_stopped_clock_gives_way_to_a_loaded_set();
     time_wraps();
     note_values();
     clock_bytes_are_reported_and_break_nothing();

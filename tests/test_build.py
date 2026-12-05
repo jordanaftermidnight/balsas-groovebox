@@ -63,6 +63,16 @@ def test_second_core_is_linked():
     assert syms["_c1_start"] < syms["_c1_end"]              # its idle loop runs from RAM
 
 
+def test_the_effects_memory_lies_above_the_apps_ram():
+    text = (ROOT / "build" / "main" / "app.sym").read_text()
+    syms = {line.split()[-1]: int(line.split()[0], 16) for line in text.splitlines()
+            if line.split() and re.fullmatch(r"[0-9a-f]{8}", line.split()[0])}
+    need = 132304 * 2 + (11024 + 1563) * 4 + 2048 * 2          # engine/fx.h FX_MEM_BYTES
+    assert 0x01C20000 <= syms["_pool_start"] < syms["_pool_end"] <= 0x01C74000    # up to the first stack guard
+    assert syms["_pool_end"] - syms["_pool_start"] >= need
+    assert syms["_bss_end"] <= 0x01C20000
+
+
 def test_ram_calls_are_still_refused_outside_core_1():
     dis = "\n".join(["Disassembly of section .ram_text:",
                      " 1c00000:\t00 00 \tr0 = r1",

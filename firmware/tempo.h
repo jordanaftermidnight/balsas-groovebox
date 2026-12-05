@@ -31,6 +31,12 @@ static int tempo_external(const tempo_t *t, uint32_t now_us) {
     return t->source && now_us - t->last < TEMPO_QUIET_US;
 }
 
+// Call often. A clock that has stopped is let go of: its tempo stays in use, and the next set or knob replaces it.
+static void tempo_idle(tempo_t *t, uint32_t now_us) {
+    if (t->source && now_us - t->last >= TEMPO_QUIET_US)
+        t->source = t->count = 0;
+}
+
 // a saved tempo was loaded; a running clock still leads
 static void tempo_set(tempo_t *t, int bpm) {
     t->manual = (uint8_t)(bpm < BPM_MIN ? BPM_MIN : bpm > BPM_MAX ? BPM_MAX : bpm);

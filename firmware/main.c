@@ -34,6 +34,7 @@
 #include "gb.h"
 #include "parts.h"
 #include "drums.h"
+#include "fx.h"
 #include "kit.h"
 #include "audio_logic.h"
 #include "midi_logic.h"
@@ -44,12 +45,14 @@
 #include "leds.h"
 #include "font.h"
 #include "view.h"
+#include "tempo.h"
 #include "cores.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _rt_start[], _rt_end[], _rt_load[];   // code that runs from RAM: the flash driver
+extern uint32_t _pool_start[], _pool_end[];          // the effects' buffers, above the RAM
 
 static volatile uint32_t ms;
 static msclock_t msclock;                             // started in app_main, before the timer
@@ -74,6 +77,7 @@ static volatile uint8_t screen_dirty;                 // what is on screen chang
 static uint8_t dot_stale;                             // the screen was cleared: draw the USB dot again
 static uint8_t countdown_on;                          // the update countdown covers the screen: draw nothing else
 #include "cores.inc"
+#include "fx.inc"
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
@@ -131,6 +135,7 @@ static void app_main(void)
             ota_boot_cleanup();                       // what an interrupted update left behind
     }
     gb_init();
+    fx_init();                                        // before store_boot, which brings the saved settings
     lcd_init();
     lcd_rect(0, 0, 240, 240, BG);
     controls_init();
@@ -170,6 +175,7 @@ static void app_main(void)
                 ota_session();                        // returns only if nothing was committed
                 midi_discard();                       // what arrived meanwhile is stale
                 gb_panic();
+                gb_fx_silence();
                 midi_maps_reset();
                 audio_resume();
             }
@@ -221,6 +227,8 @@ void fm1_cstart(void)
         fm1_enter_uboot();
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++)
+        *d = 0;
+    for (d = _pool_start; d < _pool_end; d++)
         *d = 0;
     for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
         *d = *s;

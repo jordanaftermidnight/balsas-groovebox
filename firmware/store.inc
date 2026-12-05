@@ -40,6 +40,8 @@ static void state_capture(state_t *s)
     s->key = scaling.key;
     s->scale = scaling.scale;
     s->mode = scaling.mode;
+    st_copy(s->fx, fx_now, FX_COUNT);
+    s->bpm = tempo.manual;                            // the knob's: a clocked tempo is never saved
     for (p = 0; p < GB_PARTS; p++) {
         patch_values_locked((int)p, v);
         state_set_part(s, (int)p, v, &browse[p]);
@@ -61,6 +63,13 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     scaling.scale = s->scale;
     scaling.mode = s->mode;
     drums_apply(s);
+    st_copy(fx_now, s->fx, FX_COUNT);
+    {
+        uint32_t f = irq_save();
+        tempo_set(&tempo, s->bpm);
+        irq_restore(f);
+    }
+    fx_apply();
 }
 
 // 0 = written. Only with the expected flash chip, and only called while nothing sounds.
@@ -87,7 +96,7 @@ static int state_write(int obj, const state_t *s)
 static int bank_write(void)
 {
     int rc = -1;
-    if (!bank_dirty || gb_active())
+    if (!bank_dirty || sound_busy())
         return 0;
     bank_dirty = 0;
     if (flash_ok) {
@@ -125,7 +134,7 @@ static void store_boot(void)                          // after midi_init (the de
 static void store_autosave(int changed, uint32_t now)
 {
     state_t s;
-    if (!autosave_due(&autos, changed, gb_active(), now))
+    if (!autosave_due(&autos, changed, sound_busy(), now))
         return;
     state_capture(&s);
     if (!st_same(&s, &autosaved, sizeof s) && !state_write(0, &s))

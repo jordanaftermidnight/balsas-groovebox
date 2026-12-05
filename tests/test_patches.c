@@ -7,6 +7,7 @@
 #include <string.h>
 #include "gb.h"
 #include "../firmware/sounds.h"
+#include "../firmware/midi_logic.h"
 
 static int off, restores, applied, applied_unprotected, changed_flag;
 static uint32_t irq_save(void) { off = 1; return 0; }
@@ -69,7 +70,23 @@ static void a_failed_write_marks_own_sounds_changed_again(void) {
     assert(!browse[1].changed && !browse[2].changed); /* built-in sounds are not at risk */
 }
 
+// sends come and go with the sound; MIDI's controllers do not reach them
+static void sends_belong_to_the_sound(void) {
+    fresh();
+    patch_change(2, SP_SEND_DELAY, 90);
+    part_save_sound(2, &own, 0);
+    part_turn_sound(2, &own, -1);
+    assert(patches[2].send_delay == 0);               /* a built-in sound is dry */
+    part_turn_sound(2, &own, 1);
+    assert(patches[2].send_delay == 90);
+    for (int cc = 0; cc < 128; cc++) {
+        const int id = midi_cc_param((uint8_t)cc);
+        assert(id != SP_SEND_DELAY && id != SP_SEND_REVERB && id != SP_SEND_CHORUS);
+    }
+}
+
 int main(void) {
+    sends_belong_to_the_sound();
     turning_save_stash_and_load_are_each_one_protected_step();
     a_midi_change_never_switches_interrupts();
     a_failed_write_marks_own_sounds_changed_again();

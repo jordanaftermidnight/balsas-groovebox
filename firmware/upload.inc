@@ -34,7 +34,7 @@ static void upload_poll(void)
     cmd = p[3];
     if (!flash_ok) {
         rc = UP_BAD;
-    } else if (gb_active()) {
+    } else if (sound_busy()) {
         rc = UP_BUSY;                                 // the host tries again
     } else {
         if (cmd == UP_BEGIN)
