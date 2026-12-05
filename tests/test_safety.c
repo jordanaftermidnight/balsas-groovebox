@@ -211,24 +211,16 @@ static void long_home_without_key_does_nothing(void) {
     step(&h, 1, 0, 1000);
     assert(step(&h, 0, 0, 1401) == -1);
 }
-static void key_release_loads(void) {
+static void home_key_loads_on_press_and_never_saves(void) {
     home_t h = {0};
     step(&h, 1, 0, 1000);
-    assert(step(&h, 1, 1u << 3, 1100) == -1);
-    assert(step(&h, 1, 1u << 3, 2000) == -1);
-    assert(step(&h, 1, 0, 2599) == HOME_LOAD * 100 + 3);
-    assert(step(&h, 0, 0, 2700) == -1);                  /* not also a tap */
+    assert(step(&h, 1, 1u << 3, 1100) == HOME_LOAD * 100 + 3);
+    for (uint32_t t = 1200; t < 20000; t += 100) assert(step(&h, 1, 1u << 3, t) == -1);   /* held for ever: nothing more */
+    assert(step(&h, 1, 0, 20100) == -1);
+    assert(step(&h, 1, 1u << 5, 20200) == HOME_LOAD * 100 + 5);                           /* another one */
+    assert(step(&h, 0, 0, 20300) == -1);                                                  /* not also a tap */
 }
-static void long_key_saves_once_and_does_not_load(void) {
-    home_t h = {0};
-    step(&h, 1, 0, 1000);
-    step(&h, 1, 1u << 5, 1100);
-    assert(step(&h, 1, 1u << 5, 2599) == -1);
-    assert(step(&h, 1, 1u << 5, 2600) == HOME_SAVE * 100 + 5);
-    assert(step(&h, 1, 1u << 5, 9000) == -1);
-    assert(step(&h, 1, 0, 9100) == -1 && step(&h, 0, 0, 9200) == -1);
-}
-static void releasing_home_first_cancels(void) {
+static void releasing_home_ends_it(void) {
     home_t h = {0};
     step(&h, 1, 0, 1000);
     step(&h, 1, 1u << 2, 1100);
@@ -236,23 +228,14 @@ static void releasing_home_first_cancels(void) {
     assert(step(&h, 0, 0, 1300) == -1);
     assert(step(&h, 1, 0, 2000) == -1 && step(&h, 0, 0, 2100) == HOME_TAP * 100 - 1);   /* and it recovers */
 }
-static void two_slot_keys_use_the_first(void) {
-    home_t h = {0};
-    step(&h, 1, 0, 1000);
-    step(&h, 1, 1u << 4, 1100);
-    step(&h, 1, (1u << 4) | (1u << 1), 1200);
-    assert(step(&h, 1, 1u << 4, 1300) == -1);            /* the second one let go: nothing */
-    assert(step(&h, 1, 0, 1400) == HOME_LOAD * 100 + 4);
-}
-/* a note being played when HOME goes down is not a slot choice: it must never load or overwrite a slot */
+/* a note being played when HOME goes down is not a choice: it must never load */
 static void a_key_already_held_is_not_a_slot_key(void) {
     home_t h = {0};
     step(&h, 0, 1u << 2, 500);                           /* playing */
-    step(&h, 1, 1u << 2, 1000);
-    assert(step(&h, 1, 1u << 2, 9000) == -1);            /* no save */
-    assert(step(&h, 1, 0, 9100) == -1);                  /* no load */
-    assert(step(&h, 1, 1u << 2, 9200) == -1);            /* pressed again, now with HOME down: a choice */
-    assert(step(&h, 1, 0, 9300) == HOME_LOAD * 100 + 2);
+    assert(step(&h, 1, 1u << 2, 1000) == -1);
+    assert(step(&h, 1, 1u << 2, 9000) == -1);
+    assert(step(&h, 1, 0, 9100) == -1);
+    assert(step(&h, 1, 1u << 2, 9200) == HOME_LOAD * 100 + 2);   /* pressed again, now with HOME down */
 }
 static void midi_channel_10_plays_drum_lanes(void) {
     midi_action_t a;
@@ -282,11 +265,9 @@ int main(void) {
     a_key_already_held_is_not_a_slot_key();
     slot_keys_are_the_first_eight_white_keys();
     home_tap_changes_view();
+    home_key_loads_on_press_and_never_saves();
+    releasing_home_ends_it();
     long_home_without_key_does_nothing();
-    key_release_loads();
-    long_key_saves_once_and_does_not_load();
-    releasing_home_first_cancels();
-    two_slot_keys_use_the_first();
     a_lapped_trs_ring_is_not_replayed();
     running_status_and_realtime_bytes();
     sysex_is_skipped_and_ends_running_status();

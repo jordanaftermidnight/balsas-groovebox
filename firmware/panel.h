@@ -6,13 +6,14 @@
 #include <stdint.h>
 #include "sounds.h"
 
-enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_PITCH, PG_SAVE };
+enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FX, PG_PITCH, PG_SAVE, PG_GLO };
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9 };
+enum { GL_KEY, GL_SCALE, GL_MODE };                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
-typedef struct { uint8_t page; int8_t place; } panel_t;          // place: where SAVE will put the sound
+typedef struct { uint8_t page; int8_t place; uint8_t set; } panel_t;   // SAVE: set = the whole instrument; place: where
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_SAVE };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
@@ -20,9 +21,12 @@ static void panel_home(panel_t *p) { p->page = PG_HOME; }
 // a button was pressed. PA_OPEN_SAVE: set place; PA_SAVE: write the sound there.
 static int panel_press(panel_t *p, int button, int drums) {
     int page;
-    if (drums)
+    if (drums && button != BT_GLO && button != BT_SAVE)
         return PA_NONE;
     switch (button) {
+    case BT_GLO:
+        p->page = (uint8_t)(p->page == PG_GLO ? PG_HOME : PG_GLO);
+        return PA_DRAW;
     case BT_ENV:
         p->page = p->page == PG_ENV_AMP || p->page == PG_ENV_FILTER ? PG_HOME : PG_ENV_AMP;
         return PA_DRAW;
@@ -37,6 +41,7 @@ static int panel_press(panel_t *p, int button, int drums) {
             return PA_SAVE;
         }
         p->page = PG_SAVE;
+        p->set = drums != 0;                              // the drums have no sound of their own to keep
         return PA_OPEN_SAVE;
     }
     return PA_NONE;
@@ -51,6 +56,14 @@ static void panel_turn_page(panel_t *p, int dir) {
         p->page = PG_ENV_FILTER;
     else if (p->page == PG_ENV_FILTER && dir < 0)
         p->page = PG_ENV_AMP;
+}
+// SELECT on the SAVE page: sound or set. 1 = it changed (set the place anew).
+static int panel_turn_kind(panel_t *p, int dir, int drums) {
+    uint8_t set = (uint8_t)(drums || dir > 0);
+    if (set == p->set)
+        return 0;
+    p->set = set;
+    return 1;
 }
 static void panel_turn_place(panel_t *p, int by, int places) {
     int v = p->place + by;
@@ -67,11 +80,11 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
-    static const int8_t knobs[PG_SAVE + 1][4] = {
+    static const int8_t knobs[PG_GLO + 1][4] = {
         {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR},
         {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE},
         {SP_FENV, SP_FDECAY, SP_NONE, SP_NONE},
@@ -79,11 +92,26 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         {SP_MODE, SP_LEVEL, SP_NONE, SP_NONE},
         {SP_OCTAVE, SP_TUNE, SP_GLIDE, SP_BEND},
         {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
+        {SP_NONE, SP_NONE, SP_NONE, SP_NONE},
     };
     route_t r = {R_NONE, 0};
     int k = encoder - EN_K1;
     if (encoder < 0 || encoder > EN_PRESETS)
         return r;
+    if (p->page == PG_SAVE) {
+        if (encoder == EN_PRESETS)
+            r.kind = R_PLACE;
+        else if (encoder == EN_SELECT)
+            r.kind = R_KIND;
+        return r;
+    }
+    if (p->page == PG_GLO && encoder != EN_PRESETS) {
+        if (k >= 0 && k <= GL_MODE) {
+            r.kind = R_GLOBAL;
+            r.id = (int8_t)k;
+        }
+        return r;
+    }
     if (drums) {
         if (encoder == EN_PRESETS)
             r.kind = R_KIT;
@@ -94,7 +122,7 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         return r;
     }
     if (encoder == EN_PRESETS) {
-        r.kind = p->page == PG_SAVE ? R_PLACE : R_SOUND;
+        r.kind = R_SOUND;
     } else if (k >= 0 && k < 4) {
         if (knobs[p->page][k] != SP_NONE) {
             r.kind = R_PARAM;
@@ -107,8 +135,8 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
         } else if (p->page == PG_ENV_AMP || p->page == PG_ENV_FILTER) {
             r.kind = R_PAGE;
         }
-    } else if (p->page == PG_HOME) {
-        r.kind = R_SHAPE;
+    } else {
+        r.kind = R_SHAPE;                                    // ALGORITHM, on parts 2..4
     }
     return r;
 }

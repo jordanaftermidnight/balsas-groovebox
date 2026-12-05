@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A 5x7 font of our own: capitals, digits and the few marks the screen needs. Five columns a glyph, bit 0 at the top.
+// A 5x7 font of our own: capitals, digits and the few marks (with # for the key names) the screen needs. Five columns a glyph, bit 0 at the top.
 #ifndef FONT_H
 #define FONT_H
 #include <stdint.h>
 
-static const char FONT_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-*./:?";
+static const char FONT_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-*./:?#";
 static const uint8_t FONT[][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00},  //  
     {0x7E, 0x09, 0x09, 0x09, 0x7E},  // A
@@ -50,6 +50,7 @@ static const uint8_t FONT[][5] = {
     {0x20, 0x10, 0x08, 0x04, 0x02},  // /
     {0x00, 0x36, 0x36, 0x00, 0x00},  // :
     {0x02, 0x01, 0x51, 0x09, 0x06},  // ?
+    {0x14, 0x7F, 0x14, 0x7F, 0x14},  // #
 };
 
 // where c is in the font, -1 if it is not; small letters show as capitals

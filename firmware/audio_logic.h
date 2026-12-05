@@ -44,12 +44,11 @@ static int knob_apply(int value, int detents) {
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 
-// HOME: tap = the home page; held with one of the first 8 white keys = a slot. Released before SLOT_SAVE_MS the key
-// loads it; held that long it saves. Loading waits for the release, so that saving never loads over the sound first.
-#define SLOT_SAVE_MS 1500u
+// HOME: tap = the home page; held with one of the first 8 white keys = load that set. Loading is all HOME does: no
+// holding can write anything (SAVE does the saving).
 #define HOME_TAP_MS 400u
-enum { HOME_NONE, HOME_TAP, HOME_LOAD, HOME_SAVE };
-typedef struct { uint8_t held, used, fired; int8_t key; uint32_t t_home, t_key, before; } home_t;
+enum { HOME_NONE, HOME_TAP, HOME_LOAD };
+typedef struct { uint8_t held, used, seen; uint32_t t_home, before; } home_t;
 
 static int slot_of_key(int key) {
     static const int8_t of[13] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7};     // the lowest key is an F
@@ -67,9 +66,9 @@ static uint32_t slot_bits(uint32_t keys) {
 }
 
 // notes: the note keys down. Keys already down when HOME was pressed are notes, not choices, until released.
-// Returns HOME_*; *slot set for LOAD and SAVE.
+// HOME_LOAD, once, as a key goes down; *slot says which.
 static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slot) {
-    uint32_t slot_keys;
+    uint32_t keys, fresh;
     int i;
     if (!down) {
         int tap = h->held && !h->used && now - h->t_home < HOME_TAP_MS;
@@ -78,37 +77,21 @@ static int home_step(home_t *h, int down, uint32_t notes, uint32_t now, int *slo
     }
     if (!h->held) {
         h->held = 1;
-        h->used = h->fired = 0;
-        h->key = -1;
+        h->used = 0;
+        h->seen = 0;
         h->t_home = now;
         h->before = notes;
     }
     h->before &= notes;                          // released once, it may be chosen
-    slot_keys = slot_bits(notes & ~h->before);
-    if (h->key < 0) {
-        for (i = 0; i < 8; i++) {
-            if (slot_keys & (1u << i)) {
-                h->key = (int8_t)i;
-                h->t_key = now;
-                h->used = 1;
-                h->fired = 0;
-                break;
-            }
+    keys = slot_bits(notes & ~h->before);
+    fresh = keys & ~(uint32_t)h->seen;
+    h->seen = (uint8_t)keys;
+    for (i = 0; i < 8; i++)
+        if (fresh & (1u << i)) {
+            h->used = 1;
+            *slot = i;
+            return HOME_LOAD;
         }
-        return HOME_NONE;
-    }
-    if (!(slot_keys & (1u << h->key))) {
-        int load = !h->fired;
-        if (load)
-            *slot = h->key;
-        h->key = -1;
-        return load ? HOME_LOAD : HOME_NONE;
-    }
-    if (!h->fired && now - h->t_key >= SLOT_SAVE_MS) {
-        h->fired = 1;
-        *slot = h->key;
-        return HOME_SAVE;
-    }
     return HOME_NONE;
 }
 

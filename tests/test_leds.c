@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../firmware/audio_logic.h"
+#include "../firmware/scale.h"
 #include "../firmware/panel.h"
 #include "../firmware/leds.h"
 
@@ -67,7 +68,35 @@ static void a_shifted_octave_lights_its_side(void) {
     in.octave = -1; run(); assert(lit(BT_OCT_DOWN) && !lit(BT_OCT_UP));
 }
 
+// HOME held: the eight keys show which sets hold something; the current one blinks; the other keys are dark
+static void set_lights_while_home_is_held(void) {
+    const int white[8] = {0, 2, 4, 6, 7, 9, 11, 12};
+    for (int blink = 0; blink < 2; blink++) {
+        fresh(); in.home = 1; in.buttons = 1u << BT_HOME; in.sets = 0x05; in.current = 3; in.blink = blink; run();
+        assert(lit(KEY(white[0])) && dark(KEY(white[1])) && (blink ? lit(KEY(white[2])) : dark(KEY(white[2]))));
+        for (int i = 3; i < 8; i++) assert(dark(KEY(white[i])));
+        for (int n = 13; n < 27; n++) assert(dark(KEY(n)));
+        assert(dark(KEY(1)) && lit(BT_HOME));
+    }
+}
+static void scale_lights_root_brighter(void) {
+    fresh(); in.scaling.key = 0; in.scaling.scale = 2; in.scaling.mode = SCALE_SNAP; run();       /* C minor */
+    for (int n = 0; n < 27; n++) {
+        const int note = 53 + n, in_scale = scale_has(&in.scaling, note);
+        if (note % 12 == 0) assert(lit(KEY(n)));
+        else if (in_scale) assert(glow(KEY(n)) && !lit(KEY(n)));
+        else assert(dark(KEY(n)));
+    }
+    in.scaling.mode = SCALE_FOLD; run();
+    for (int n = 0; n < 27; n++) {
+        if (black(n)) assert(dark(KEY(n)));
+        else if (scale_key(&in.scaling, n, 0) % 12 == 0) assert(lit(KEY(n)));
+        else assert(glow(KEY(n)) && !lit(KEY(n)));
+    }
+}
 int main(void) {
+    set_lights_while_home_is_held();
+    scale_lights_root_brighter();
     resting_white_keys_and_buttons_glow_black_keys_dark();
     play_is_green();
     anything_held_is_lit();

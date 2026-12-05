@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../firmware/audio_logic.h"
+#include "../firmware/scale.h"
 #include "../firmware/panel.h"
 #include "../firmware/font.h"
 #include "../firmware/view.h"
@@ -32,7 +33,7 @@ static int has(const view_t *v, const char *s) {
     for (int r = 0; r < VIEW_ROWS; r++) if (strstr(v->row[r].text, s)) return 1;
     return 0;
 }
-static view_t synth(int page) { view_t v; defaults(); view_synth(&v, 2, page, val, "01 INIT", 4, ""); return v; }
+static view_t synth(int page) { view_t v; defaults(); view_synth(&v, 2, page, val, "01 INIT"); return v; }
 static void known(const char *s) { for (; *s; s++) assert(font_has(*s)); }
 
 static void every_printable_name_has_glyphs(void) {
@@ -47,7 +48,7 @@ static void every_printable_name_has_glyphs(void) {
 }
 static void home_view_lists_the_spec_rows(void) {
     view_t v = synth(PG_HOME);
-    const char *want[6] = {"CUTOFF", "RESO", "TIMBRE", "COLOUR", "ENV AMT", "SHAPE"};
+    const char *want[6] = {"CUTOFF", "RESO", "MORPH", "WIDTH", "ENV AMT", "SHAPE"};
     for (int i = 0; i < 6; i++) assert(!strncmp(v.row[2 + i].text, want[i], strlen(want[i])));
     assert(strstr(v.row[0].text, "DR") && strstr(v.row[0].text, "P4"));
     assert(v.row[0].mark_from == 9 && v.row[0].mark_len == 2);        /* part 4 */
@@ -67,10 +68,10 @@ static void pages_show_their_names(void) {
 }
 static void save_view_asks_for_the_place(void) {
     view_t v; defaults();
-    view_synth(&v, 0, PG_SAVE, val, "01 INIT", 4, "");
-    assert(has(&v, "SAVE TO U05") && has(&v, "EMPTY"));
-    view_synth(&v, 0, PG_SAVE, val, "01 INIT", 31, "SOFT PAD");
-    assert(has(&v, "SAVE TO U32") && has(&v, "SOFT PAD"));
+    view_save(&v, 1, 0, 4, "");
+    assert(has(&v, "TO     U05") && has(&v, "EMPTY"));
+    view_save(&v, 1, 0, 31, "SOFT PAD");
+    assert(has(&v, "TO     U32") && has(&v, "REPLACES SOFT PAD"));
 }
 static void drum_view_names_lane_and_kit(void) {
     const uint8_t knob[4] = {100, 64, 127, 0};
@@ -94,7 +95,7 @@ static int same_view(const view_t *a, const view_t *b) {
 static void draws_everything_once(void) {
     view_t shown, want;
     const uint8_t knob[4] = {100, 64, 127, 0};
-    for (int page = PG_HOME; page <= PG_SAVE; page++) {
+    for (int page = PG_HOME; page < PG_SAVE; page++) {
         want = synth(page);
         clean(); view_draw(&shown, &want, 1, rect, blit);
         assert(!repaints && painted > 20000 && same_view(&shown, &want));
@@ -113,7 +114,7 @@ static void one_value_change_redraws_only_that_row(void) {
     view_t shown, want = synth(PG_HOME);
     view_draw(&shown, &want, 1, rect, blit);
     defaults(); val[SP_RESONANCE] = 100;
-    view_synth(&want, 2, PG_HOME, val, "01 INIT", 4, "");
+    view_synth(&want, 2, PG_HOME, val, "01 INIT");
     clean(); view_draw(&shown, &want, 0, rect, blit);
     assert(painted > 0 && !repaints);
     for (int y = 0; y < 240; y++)
@@ -142,7 +143,7 @@ static void voice_mode_shows_on_part_4_only(void) {
     view_t v;
     for (int part = 0; part < 5; part++) {
         defaults();
-        view_synth(&v, part, PG_PITCH, val, "01 INIT", 0, "");
+        view_synth(&v, part, PG_PITCH, val, "01 INIT");
         assert(has(&v, "VOICE") == (part == 2) && has(&v, "BEND"));
     }
 }
@@ -181,24 +182,54 @@ static void part_list_fits_and_marks_each_part(void) {
     view_drums(&v, knob, 0, "kit 1", 0);
     assert(!strncmp(v.row[0].text, "DR P2 P3 P4 P5 P6", 17) && v.row[0].mark_from == 0 && v.row[0].mark_len == 2);
     for (int part = 0; part < 5; part++) {
-        defaults(); view_synth(&v, part, PG_HOME, val, "01 INIT", 0, "");
+        defaults(); view_synth(&v, part, PG_HOME, val, "01 INIT");
         assert(v.row[0].mark_from == (part + 1) * 3 && v.row[0].mark_len == 2);
     }
 }
 static void new_parts_name_their_knobs_and_shape(void) {
     view_t v;
-    defaults(); view_synth(&v, 3, PG_HOME, val, "01 INIT", 0, "");
+    defaults(); view_synth(&v, 3, PG_HOME, val, "01 INIT");
     assert(!strncmp(v.row[4].text, "POSITION", 8) && !strncmp(v.row[5].text, "BRIGHT", 6) && strstr(v.row[7].text, "WAVETABLE"));
-    view_synth(&v, 4, PG_HOME, val, "01 INIT", 0, "");
+    view_synth(&v, 4, PG_HOME, val, "01 INIT");
     assert(!strncmp(v.row[4].text, "FORMULA", 7) && !strncmp(v.row[5].text, "SHIFT", 5) && strstr(v.row[7].text, "BYTEBEAT"));
-    view_synth(&v, 1, PG_HOME, val, "01 INIT", 0, "");
-    assert(!strncmp(v.row[4].text, "TIMBRE", 6) && strstr(v.row[7].text, "ANALOG"));
+    view_synth(&v, 1, PG_HOME, val, "01 INIT");
+    assert(!strncmp(v.row[4].text, "MORPH", 5) && strstr(v.row[7].text, "ANALOG"));
     for (int part = 0; part < 5; part++) {
-        view_synth(&v, part, PG_PITCH, val, "01 INIT", 0, "");
+        view_synth(&v, part, PG_PITCH, val, "01 INIT");
         assert(has(&v, "VOICE") == (part == 2));
     }
 }
+static void save_view_names_what_will_be_written(void) {
+    view_t v;
+    view_save(&v, 3, 0, 6, "");
+    assert(has(&v, "SOUND") && has(&v, "P4") && has(&v, "U07") && has(&v, "EMPTY") && v.row[0].mark_from == 9);
+    view_save(&v, 0, 1, 2, "IN USE");
+    assert(has(&v, "SET 3") && has(&v, "IN USE") && !has(&v, "SOUND") && has(&v, "SAVE: WRITE") && has(&v, "HOME: CANCEL"));
+    clean(); view_t shown; view_draw(&shown, &v, 1, rect, blit); assert(!repaints);
+}
+static void shape_names_the_knobs(void) {
+    const char *a[6] = {"MORPH", "INDEX", "GAIN", "AMOUNT", "RESO", "VOWEL"}, *b[6] = {"WIDTH", "RATIO", "OFFSET", "BEND", "WINDOW", "SHIFT"};
+    const char *name[6] = {"ANALOG", "PM", "FOLD", "WARP", "RESO", "FORMANT"};
+    for (int shape = 0; shape < 6; shape++) {
+        view_t v;
+        defaults(); val[SP_SHAPE] = (uint8_t)shape;
+        view_synth(&v, 2, PG_HOME, val, "01 INIT");
+        assert(!strncmp(v.row[4].text, a[shape], strlen(a[shape])) && !strncmp(v.row[5].text, b[shape], strlen(b[shape])));
+        assert(strstr(v.row[7].text, name[shape]));
+    }
+}
+static void glo_view_shows_key_scale_mode(void) {
+    view_t v;
+    const scaling_t s = {10, 11, SCALE_FOLD};
+    view_glo(&v, 2, &s);
+    assert(has(&v, "KEY") && has(&v, "A#") && has(&v, "SCALE") && has(&v, "MIXOLYDIAN") && has(&v, "MODE") && has(&v, "FOLD"));
+    for (int sc = 0; sc < SCALE_COUNT; sc++) for (const char *c = scale_name(sc); *c; c++) assert(font_has(*c));
+    for (int k = 0; k < 12; k++) for (const char *c = key_name(k); *c; c++) assert(font_has(*c));
+}
 int main(void) {
+    save_view_names_what_will_be_written();
+    shape_names_the_knobs();
+    glo_view_shows_key_scale_mode();
     part_list_fits_and_marks_each_part();
     new_parts_name_their_knobs_and_shape();
     a_full_redraw_comes_one_row_at_a_time();

@@ -45,10 +45,12 @@ static int view_text(view_t *v, int row, int col, const char *s) {
 }
 
 // one setting: name, then a bar and the number for a 0..127 setting, else the word or number alone
-static void view_setting(view_t *v, int row, int id, int value, int part) {
-    // timbre and colour mean something else on the wavetable and Bytebeat parts
-    static const char *const own[2][2] = {{"POSITION", "BRIGHT"}, {"FORMULA", "SHIFT"}};
-    const char *name = part >= 3 && (id == SP_TIMBRE || id == SP_COLOR) ? own[part - 3][id == SP_COLOR] : PARAMS[id].name;
+static void view_setting(view_t *v, int row, int id, int value, int part, int shape) {
+    // what timbre and colour are called in each shape (Balsas's names): parts 2..4 by shape, then parts 5 and 6
+    static const char *const own[8][2] = {{"MORPH", "WIDTH"}, {"INDEX", "RATIO"}, {"GAIN", "OFFSET"}, {"AMOUNT", "BEND"},
+                                          {"RESO", "WINDOW"}, {"VOWEL", "SHIFT"}, {"POSITION", "BRIGHT"},
+                                          {"FORMULA", "SHIFT"}};
+    const char *name = id == SP_TIMBRE || id == SP_COLOR ? own[part >= 3 ? part + 3 : shape][id == SP_COLOR] : PARAMS[id].name;
     char t[8];
     int n = 0;
     param_text(id, value, t);
@@ -69,9 +71,8 @@ static void view_parts(view_t *v, int place) {          // 0 drums, 1..5 the syn
     v->row[0].mark_len = 2;
 }
 
-// part 0..4; sound: the name from sounds_name; place and held: for SAVE, the place offered and what is in it ("" empty)
-static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT], const char *sound, int place,
-                       const char *held) {
+// part 0..4; sound: the name from sounds_name
+static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT], const char *sound) {
     static const int8_t rows[PG_SAVE][6] = {
         {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR, SP_FENV, SP_NONE},
         {SP_ATTACK, SP_DECAY, SP_SUSTAIN, SP_RELEASE, SP_NONE, SP_NONE},
@@ -85,24 +86,49 @@ static void view_synth(view_t *v, int part, int page, const uint8_t val[SP_COUNT
     view_clear(v);
     view_parts(v, part + 1);
     view_text(v, 1, 0, sound);
-    if (page == PG_SAVE) {
-        char at[4] = {'U', (char)('0' + (place + 1) / 10), (char)('0' + (place + 1) % 10), 0};
-        view_text(v, 3, view_text(v, 3, 0, "SAVE TO "), at);
-        if (held[0])
-            view_text(v, 4, view_text(v, 4, 0, "REPLACES "), held);
-        else
-            view_text(v, 4, 0, "EMPTY");
-        view_text(v, 6, 0, "SAVE: WRITE");
-        view_text(v, 7, 0, "HOME: CANCEL");
-        return;
-    }
     for (i = 0; i < 6; i++)
         if (rows[page][i] != SP_NONE && (rows[page][i] != SP_MONO || part == 2))
-            view_setting(v, 2 + i, rows[page][i], val[rows[page][i]], part);
+            view_setting(v, 2 + i, rows[page][i], val[rows[page][i]], part, val[SP_SHAPE] < 6 ? val[SP_SHAPE] : 0);
     if (page == PG_HOME)
-        view_text(v, 7, view_text(v, 7, 0, "SHAPE   "), part == 3 ? "WAVETABLE" : part == 4 ? "BYTEBEAT" : "ANALOG");
+        view_text(v, 7, view_text(v, 7, 0, "SHAPE   "),
+                  part == 3 ? "WAVETABLE" : part == 4 ? "BYTEBEAT" : param_word(SP_SHAPE, val[SP_SHAPE]));
     else
         view_text(v, 1 + VIEW_ROWS - 2, 0, title[page]);
+}
+
+// SAVE: list_place as the part list (0 drums), set = the whole instrument, place from 0, held: what is there ("" empty)
+static void view_save(view_t *v, int list_place, int set, int place, const char *held) {
+    char at[4] = {'U', (char)('0' + (place + 1) / 10), (char)('0' + (place + 1) % 10), 0};
+    char number[2] = {(char)('1' + place % 8), 0}, part[3] = {'P', (char)('1' + list_place), 0};
+    int c;
+    view_clear(v);
+    view_parts(v, list_place);
+    c = view_text(v, 2, 0, "SAVE   ");
+    if (set)
+        view_text(v, 2, c, "SET");
+    else
+        view_text(v, 2, view_text(v, 2, c, "SOUND  "), part);
+    c = view_text(v, 3, 0, "TO     ");
+    if (set)
+        view_text(v, 3, view_text(v, 3, c, "SET "), number);
+    else
+        view_text(v, 3, c, at);
+    if (held[0])
+        view_text(v, 4, view_text(v, 4, 0, set ? "" : "REPLACES "), held);
+    else
+        view_text(v, 4, 0, "EMPTY");
+    view_text(v, 6, 0, "SAVE: WRITE");
+    view_text(v, 7, 0, "HOME: CANCEL");
+}
+
+// GLO: key and scale, for the whole instrument
+static void view_glo(view_t *v, int list_place, const scaling_t *s) {
+    view_clear(v);
+    view_parts(v, list_place);
+    view_text(v, 2, view_text(v, 2, 0, "KEY     "), key_name(s->key));
+    view_text(v, 3, view_text(v, 3, 0, "SCALE   "), scale_name(s->scale));
+    view_text(v, 4, view_text(v, 4, 0, "MODE    "), s->mode == SCALE_FOLD ? "FOLD" : "SNAP");
+    view_text(v, 7, 0, "GLOBAL");
 }
 
 // knob: the four values of the lane's layer on show

@@ -15,6 +15,9 @@ typedef struct {
     uint32_t keys, buttons;                      // held
     int part_place;                              // 0 drums, 1..5 parts 2..6
     int page, octave, mono;                      // mono: part 4's voice mode
+    int home, current, blink;                    // HOME held; the set in use (1..8, 0 none); its blink phase
+    uint8_t sets;                                // one bit a set that holds something
+    scaling_t scaling;
 } led_in_t;
 typedef struct { uint64_t lit, glow; } leds_t;
 
@@ -24,8 +27,26 @@ static void leds_work(const led_in_t *in, leds_t *out) {
     int n, i;
     for (n = 0; n < 27; n++) {
         int s = n % 12, black = s == 1 || s == 3 || s == 5 || s == 8 || s == 10;
-        if (!black)
+        if (in->home) {                          // the first eight white keys: the sets; the rest dark
+            int set = slot_of_key(n);
+            if (set >= 0 && (in->sets >> set & 1u) && (set + 1 != in->current || in->blink))
+                lit |= (uint64_t)1 << LED_KEY(n);
+            continue;
+        }
+        if (!in->scaling.scale || (in->buttons & (1u << BT_EDIT))) {
+            if (!black)
+                glow |= (uint64_t)1 << LED_KEY(n);
+        } else if (in->scaling.mode == SCALE_FOLD) {      // the white keys play the scale; the root stands out
+            int note = scale_key(&in->scaling, n, 0);
+            if (note >= 0 && note % 12 == in->scaling.key)
+                lit |= (uint64_t)1 << LED_KEY(n);
+            else if (note >= 0)
+                glow |= (uint64_t)1 << LED_KEY(n);
+        } else if ((KEY_BASE_NOTE + n) % 12 == in->scaling.key) {
+            lit |= (uint64_t)1 << LED_KEY(n);
+        } else if (scale_has(&in->scaling, KEY_BASE_NOTE + n)) {
             glow |= (uint64_t)1 << LED_KEY(n);
+        }
         if (in->keys & (1u << n))
             lit |= (uint64_t)1 << LED_KEY(n);
     }
@@ -42,6 +63,8 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_FX;
     else if (in->page == PG_SAVE)
         lit |= (uint64_t)1 << BT_SAVE;
+    else if (in->page == PG_GLO)
+        lit |= (uint64_t)1 << BT_GLO;
     if (in->octave < 0)
         lit |= (uint64_t)1 << BT_OCT_DOWN;
     else if (in->octave > 0)
