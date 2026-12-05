@@ -138,17 +138,12 @@ static void slot_load(int slot, uint32_t now)
 {
     state_t s, current;
     uint32_t p;
-    uint8_t v[SP_COUNT];
     if (!flash_ok || !store_load(&st_io, slot, &s)) {
         slot_flash(slot, RED, now);                  // nothing there
         return;
     }
-    for (p = 0; p < GB_PARTS; p++) {                 // a changed sound waits at 00, whatever the slot brings
-        uint32_t f = irq_save();
-        patch_values((int)p, v);
-        sounds_stash(&browse[p], v);
-        irq_restore(f);
-    }
+    for (p = 0; p < GB_PARTS; p++)                   // a changed sound waits at 00, whatever the slot brings
+        part_stash((int)p);
     state_capture(&current);
     state_from_slot(&s, &current);
     select_part(s.selected);                         // releases keys held on the old part
@@ -232,15 +227,11 @@ static int edit_function(int key)
 
 static int button_pressed(int button)
 {
-    uint8_t v[SP_COUNT];
     int r = panel_press(&panel, button, selected == MIDI_DRUMS);
     if (r == PA_OPEN_SAVE) {
         panel.place = (int8_t)save_place(&browse[selected], &bank);
     } else if (r == PA_SAVE) {
-        uint32_t f = irq_save();
-        patch_values(selected, v);
-        sounds_save(&browse[selected], &bank, panel.place, v);
-        irq_restore(f);
+        part_save_sound(selected, &bank, panel.place);
         bank_dirty = 1;
         state_changed = 1;
     }
@@ -260,16 +251,8 @@ static int knob_turned(int encoder, int steps, int sel)
         panel_turn_page(&panel, dir);
         break;
     case R_SOUND:
-        for (n = steps * dir; n; n--) {
-            uint8_t v[SP_COUNT];
-            uint32_t f = irq_save();                 // a CC must not land between reading and loading
-            patch_values(selected, v);
-            if (sounds_turn(&browse[selected], &bank, dir, v)) {
-                patch_apply(selected, v);
-                state_changed = 1;
-            }
-            irq_restore(f);
-        }
+        for (n = steps * dir; n; n--)
+            part_turn_sound(selected, &bank, dir);
         break;
     case R_KIT:
         kit_select((int)drum_kit + dir);

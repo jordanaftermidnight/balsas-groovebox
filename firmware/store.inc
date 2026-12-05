@@ -63,21 +63,18 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     uint32_t p, i;
     uint8_t v[SP_COUNT];
     for (p = 0; p < GB_PARTS; p++) {
-        browse_t *b = &browse[p];
-        uint32_t f;
+        browse_t b;
         for (i = 0; i < SP_COUNT; i++)
             v[i] = i < 11u ? s->patch[p][i] : s->ext[p][i - 11u];
-        f = irq_save();
-        patch_apply((int)p, v);
-        sounds_start(b);
-        b->at = s->at[p];
-        b->changed = s->changed[p];
-        b->has_edit = s->has_edit[p];
-        b->base = s->base[p];
-        st_copy(b->edit.v, s->edit[p], SP_COUNT);
-        b->edit.base = s->edit_base[p];
-        b->edit.used = s->has_edit[p];
-        irq_restore(f);
+        sounds_start(&b);
+        b.at = s->at[p];
+        b.changed = s->changed[p];
+        b.has_edit = s->has_edit[p];
+        b.base = s->base[p];
+        st_copy(b.edit.v, s->edit[p], SP_COUNT);
+        b.edit.base = s->edit_base[p];
+        b.edit.used = s->has_edit[p];
+        part_load((int)p, v, &b);
     }
     drums_apply(s);
 }
@@ -116,6 +113,7 @@ static int bank_write(void)
     }
     if (rc) {
         store_err++;
+        parts_unsaved();                              // the autosave and 00 keep what could not be written
         return -1;
     }
     saves++;

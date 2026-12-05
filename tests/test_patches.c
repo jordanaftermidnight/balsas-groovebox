@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The parts' sounds are shared with MIDI, which runs in the audio interrupt. On the FM-1 "irq_restore" always turns
+// interrupts ON (bsp fm1_flash.h), so a protected step must not call anything that restores inside it.
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "gb.h"
+#include "../firmware/sounds.h"
+
+static int off, restores, applied, applied_unprotected, changed_flag;
+static uint32_t irq_save(void) { off = 1; return 0; }
+static void irq_restore(uint32_t f) { (void)f; off = 0; restores++; }
+static int in_interrupt;
+void gb_part_patch(int part, const gb_patch_t *p) {
+    (void)part; (void)p; applied++;
+    if (!off && !in_interrupt) applied_unprotected++;
+}
+#define state_changed changed_flag
+#include "../firmware/patches.h"
+
+static soundbank_t own;
+static void fresh(void) {
+    memset(&own, 0, sizeof own);
+    patches_init();
+    off = restores = applied = applied_unprotected = changed_flag = in_interrupt = 0;
+}
+static void one_protected_step(void) { assert(restores == 1 && !off && !applied_unprotected); restores = 0; }
+
+static void turning_save_stash_and_load_are_each_one_protected_step(void) {
+    uint8_t v[SP_COUNT];
+    fresh();
+    assert(part_turn_sound(2, &own, 1) && browse[2].at == 2);
+    one_protected_step();
+    part_save_sound(2, &own, 3);
+    assert(own.user[3].used && browse[2].at == SOUND_FACTORY + 4);
+    one_protected_step();
+    patch_change(2, SP_CUTOFF, 5);
+    one_protected_step();
+    part_stash(2);
+    assert(browse[2].has_edit && browse[2].edit.v[SP_CUTOFF] == 5);
+    one_protected_step();
+    patch_values(2, v);
+    one_protected_step();
+    browse_t b = browse[2];
+    v[SP_CUTOFF] = 77;
+    part_load(2, v, &b);
+    assert(patches[2].cutoff == 77 && !memcmp(&browse[2], &b, sizeof b));
+    one_protected_step();
+}
+// from the audio interrupt: it must not touch the interrupt switch at all
+static void a_midi_change_never_switches_interrupts(void) {
+    fresh();
+    in_interrupt = 1;
+    patch_set(2, SP_CUTOFF, 9);
+    assert(patches[2].cutoff == 9 && browse[2].changed && changed_flag && restores == 0 && !off);
+    changed_flag = 0; browse[2].changed = 0;
+    patch_set(2, SP_CUTOFF, 9);                       /* the same value changes nothing */
+    assert(!browse[2].changed && !changed_flag);
+}
+// a SAVE that could not be written must leave the sound recoverable: browsing away keeps it at 00
+static void a_failed_write_marks_own_sounds_changed_again(void) {
+    fresh();
+    part_save_sound(0, &own, 0);
+    part_turn_sound(1, &own, 1);
+    assert(!browse[0].changed && !browse[1].changed);
+    parts_unsaved();
+    assert(browse[0].changed);                        /* on own sound U01 */
+    assert(!browse[1].changed && !browse[2].changed); /* built-in sounds are not at risk */
+}
+
+int main(void) {
+    turning_save_stash_and_load_are_each_one_protected_step();
+    a_midi_change_never_switches_interrupts();
+    a_failed_write_marks_own_sounds_changed_again();
+    puts("patches: ok");
+    return 0;
+}
