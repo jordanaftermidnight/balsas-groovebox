@@ -37,6 +37,7 @@ struct Voice {
     float gain;                              // from the velocity
     int midi;                                // the note asked for
     int part;
+    int share;                               // which core renders it this slice (gb_render_lfo)
     int next_note, next_velocity;            // waiting for the fade of a taken voice (next_note < 0: none)
     bool next_off;                           // released while it was still waiting
     bool fresh, off_pending;                 // not rendered yet: a release waits for one block, or nothing is heard
@@ -204,6 +205,7 @@ extern "C" void gb_init(void) {
         v.gain = 1.f;
         v.midi = 69;
         v.part = partOf(i);
+        v.share = -1;
         v.next_note = -1;
         v.next_off = false;
         v.fresh = v.off_pending = false;
@@ -275,14 +277,24 @@ extern "C" void gb_bend(int part, float semitones) {
     if (part >= 0 && part < GB_PARTS && finite(semitones)) parts[part].bend = semitones;
 }
 
-extern "C" void gb_render(float *out, int n) {
+static bool sounding(const Voice &v) { return v.next_note >= 0 || v.amp.active() || v.level != 0.f; }
+
+extern "C" void gb_render_lfo(void) {
+    for (Part &q : parts) q.lfoNow = q.lfo.step(q.patch.lfo_wave, q.lfoHz, kSteps);
+    int next = 0;                            // decided here, once, so that each voice is rendered by one core only
+    for (Voice &v : voices) {
+        v.share = sounding(v) ? next : -1;
+        if (v.share >= 0) next ^= 1;
+    }
+}
+
+extern "C" void gb_render_voices(float *out, int n, int share) {
     if (n > GB_BLOCK) n = GB_BLOCK;
     for (int i = 0; i < n; i++) out[i] = 0.f;
     if (n <= 0) return;
-    for (Part &q : parts) q.lfoNow = q.lfo.step(q.patch.lfo_wave, q.lfoHz, kSteps);
     for (Voice &v : voices) {
         const bool fading = v.next_note >= 0;
-        if (!fading && !v.amp.active() && v.level == 0.f) continue;
+        if (share >= 0 ? v.share != share : !sounding(v)) continue;
         const Part &q = parts[v.part];
         const gb_patch_t &patch = q.patch;
         v.note += (v.target - v.note) * q.glideCoef;
@@ -345,8 +357,21 @@ extern "C" void gb_render(float *out, int n) {
             v.off_pending = v.next_off;
         }
     }
+}
+
+extern "C" void gb_render_finish(float *out, const float *other, int n) {
+    if (n > GB_BLOCK) n = GB_BLOCK;
+    if (n <= 0) return;
+    if (other)
+        for (int i = 0; i < n; i++) out[i] += other[i];
     gb_drums_render(out, n);
     for (int i = 0; i < n; i++) out[i] = softClip(out[i]);
+}
+
+extern "C" void gb_render(float *out, int n) {
+    gb_render_lfo();
+    gb_render_voices(out, n, -1);
+    gb_render_finish(out, nullptr, n);
 }
 
 extern "C" int gb_voice_active(int i) { return valid(i) && (voices[i].amp.active() || voices[i].next_note >= 0); }
@@ -363,6 +388,7 @@ extern "C" int gb_active(void) {
 }
 
 #ifdef GB_TEST
+extern "C" int gb_test_share(int i) { return valid(i) ? voices[i].share : -1; }
 extern "C" float gb_test_pitch(int i) { return valid(i) ? voices[i].note : 0.f; }
 extern "C" void gb_test_poison(int i) {
     if (valid(i)) voices[i].filter.ic1 = voices[i].filter.ic2 = __builtin_nanf("");

@@ -37,12 +37,18 @@ void gb_kill(int voice);                                    // stop at once, no 
 void gb_bend(int part, float semitones);
 void gb_wheel(int part, float position);
 
+// The same in three parts, so two cores can share the voices of a slice. gb_render_lfo steps the LFOs and deals the
+// sounding voices alternately to share 0 and share 1; nothing else may change a voice until the slice is finished.
+void gb_render_lfo(void);
+void gb_render_voices(float *out, int n, int share);   // -1 every voice, else that share; replaces out
+void gb_render_finish(float *out, const float *other, int n);   // adds the other share (may be 0), drums, clip
 void gb_render(float *out, int n);           // mono, n <= GB_BLOCK, replaces out; within -1..1
 int gb_active(void);                         // voices still sounding
 int gb_voice_active(int voice);
 int gb_voice_note(int voice);                // the sounding (or about to start) note, -1 if silent
 #ifdef GB_TEST
 void gb_test_poison(int voice);              // put a NaN in the voice's filter
+int gb_test_share(int voice);                // the share it was dealt to, -1 if silent
 float gb_test_pitch(int voice);              // the note it is at, mid-glide
 #endif
 

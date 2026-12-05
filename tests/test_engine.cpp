@@ -507,7 +507,73 @@ static void bytebeat_pitch_stops_at_4000() {
     shape_take(4, 0, 96, other);                                      // 2093 Hz: under the cap
     assert(memcmp(buf, other, sizeof buf));
 }
+
+// ---- two cores: the render in three parts ----
+static void load_up() {
+    gb_init();
+    for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
+    gb_part_note_on(0, 40, 100); gb_part_note_on(1, 47, 100); gb_part_note_on(3, 50, 100); gb_part_note_on(4, 55, 100);
+}
+static void split_slice(float *out) {
+    float other[GB_BLOCK];
+    gb_render_lfo();
+    gb_render_voices(out, GB_BLOCK, 0);
+    gb_render_voices(other, GB_BLOCK, 1);
+    gb_render_finish(out, other, GB_BLOCK);
+}
+static float whole_[8832], split_[8832];
+static void both(void (*events)(int slice)) {
+    for (int pass = 0; pass < 2; pass++) {
+        load_up();
+        for (int k = 0; k < 276; k++) {
+            if (events) events(k);
+            float *to = (pass ? split_ : whole_) + k * GB_BLOCK;
+            if (pass) split_slice(to); else gb_render(to, GB_BLOCK);
+        }
+    }
+    for (int i = 0; i < 8832; i++) assert(std::fabs(whole_[i] - split_[i]) < 1e-5f);
+}
+static void split_render_matches_whole() { both(nullptr); }
+static void busy_events(int k) {
+    if (k % 17 == 3) gb_part_note_on(2, 48 + k % 30, 100);          // steals
+    if (k % 23 == 5) { gb_part_note_off(0, 40); gb_part_note_off(3, 50); }
+    if (k % 41 == 7) { gb_part_note_on(0, 40, 90); gb_part_note_on(3, 50, 90); }
+    if (k == 200) gb_part_all_off(2);
+}
+static void split_with_steals_and_endings_matches_whole() { both(busy_events); }
+static void sounding_voices_are_dealt_evenly() {
+    load_up();
+    for (int k = 0; k < 40; k++) {
+        if (k == 10) gb_part_note_off(0, 40);
+        if (k == 20) gb_kill(3);
+        float out[GB_BLOCK];
+        gb_render_lfo();
+        int count[2] = {0, 0};
+        for (int v = 0; v < GB_VOICES; v++) {
+            const int s = gb_test_share(v);
+            if (gb_voice_active(v)) { assert(s == 0 || s == 1); count[s]++; }
+        }
+        assert(count[0] - count[1] <= 1 && count[1] - count[0] <= 1);
+        assert(gb_test_share(8) == -1 && gb_test_share(11) == -1);      // silent voices belong to neither
+        gb_render_voices(out, GB_BLOCK, -1);
+        gb_render_finish(out, nullptr, GB_BLOCK);
+    }
+}
+static void a_missing_share_stays_bounded() {
+    load_up();
+    for (int k = 0; k < 200; k++) {
+        float out[GB_BLOCK];
+        gb_render_lfo();
+        gb_render_voices(out, GB_BLOCK, 0);                             // the other half never arrives
+        gb_render_finish(out, nullptr, GB_BLOCK);
+        for (int i = 0; i < GB_BLOCK; i++) assert(out[i] - out[i] == 0.f && std::fabs(out[i]) <= 1.f);
+    }
+}
 int main() {
+    split_render_matches_whole();
+    split_with_steals_and_endings_matches_whole();
+    sounding_voices_are_dealt_evenly();
+    a_missing_share_stays_bounded();
     six_shapes_sound_and_differ();
     shape_is_ignored_on_parts_5_and_6();
     changing_shape_while_sounding_stays_bounded();
