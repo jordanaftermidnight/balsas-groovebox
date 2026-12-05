@@ -338,8 +338,14 @@ static int bank_load(const flash_io_t *io, soundbank_t *b) {
     return 1;
 }
 
+// While parts 5 and 6 have no own sounds the record keeps the old size, which the previous build can still read.
 static int bank_save(const flash_io_t *io, const soundbank_t *b) {
-    return store_next(io, SOUNDS_BASE, 1, b, sizeof *b);
+    uint32_t len = sizeof b->user;
+    int i;
+    for (i = 0; i < SOUND_USER_5; i++)
+        if (b->wave[i].used || b->byte[i].used)
+            len = sizeof *b;
+    return store_next(io, SOUNDS_BASE, 1, b, len);
 }
 
 // A save asked for while notes sound. It keeps its own copy of the state, so a load or a knob turned while it waits

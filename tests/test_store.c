@@ -393,7 +393,20 @@ static void every_part_goes_into_a_record_and_back(void) {
     assert(same(&s, &t));
     for (int p = 0; p < 5; p++) { uint8_t v[SP_COUNT]; browse_t b; state_get_part(&s, p, v, &b); assert(b.at == 3 + p); }
 }
+// The previous build reads only a bank of the old size. While parts 5 and 6 have no own sounds, keep writing that.
+static void bank_stays_readable_by_the_previous_build_until_new_places_are_used(void) {
+    soundbank_t a = some_bank(1), out;
+    store_head_t h;
+    blank();
+    assert(bank_save(&io, &a) == 0 && store_current(&io, SOUNDS_BASE, &h) >= 0 && h.len == sizeof a.user);
+    assert(bank_load(&io, &out) && !memcmp(&a, &out, sizeof a));
+    a.byte[0].used = 1;
+    for (int i = 0; i < SP_COUNT; i++) a.byte[0].v[i] = PARAMS[i].def;
+    assert(bank_save(&io, &a) == 0 && store_current(&io, SOUNDS_BASE, &h) >= 0 && h.len == sizeof a);
+    assert(bank_load(&io, &out) && !memcmp(&a, &out, sizeof a));
+}
 int main(void) {
+    bank_stays_readable_by_the_previous_build_until_new_places_are_used();
     every_part_goes_into_a_record_and_back();
     version_4_save_loads_with_new_parts_at_sound_one();
     version_4_drum_selection_stays_drums();
