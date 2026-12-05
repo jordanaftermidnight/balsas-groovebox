@@ -1,6 +1,6 @@
 # Parts 5 and 6: wavetable and Bytebeat
 
-Date: 2026-12-05. Status: **waiting for the owner's approval.**
+Date: 2026-12-05. Status: **approved 2026-12-05.**
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely.
 
