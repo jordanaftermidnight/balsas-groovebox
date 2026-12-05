@@ -95,3 +95,5 @@
 | 2026-12-05 | shapes build: crash test (X) | update mode 5.3 s after the command; after power off/on the unit ran with set 2, 4 kits, no storage errors |
 | 2026-12-05 | shapes build: power cycle with shapes, key and scale; update mode by OCT- + OCT+ | owner: both fine, update mode worked |
 | 2026-12-05 | HOME shows the sets only when kept down | owner: installed; asked for the merge |
+| 2026-12-05 | second-core test build (throwaway): half the voices on core 1 | 4 test voices: 28 % on one core, 14 % on two. 8 synth voices and drums: 66 % (slowest 2.34 ms) one core, 48 % (1.65 ms) two. With 4 more voices: 82 % (3.02 ms, late blocks) one core, 60 % (2.00 ms, none added) two. Core 1 stack 572 of 2816 bytes |
+| 2026-12-05 | the same, 30 minutes on two cores with 12 synth voices and drums | 59 checks: load 52 to 65 %, slowest 2.06 ms, no late blocks added, 2.57 million jobs, no rejected jobs, no wrong memory reads, core 1 never retired; owner earlier in the run: sounds clean, unsure whether some grit is Bytebeat |
