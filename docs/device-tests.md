@@ -107,3 +107,4 @@
 | 2026-12-05 | update over USB with the second core running (the reinstall with the notice fix) | done, the unit came back with two cores |
 | 2026-12-05 | second core: sound and set saved, power off/on; update mode by OCT- + OCT+ | owner: both passed |
 | 2026-12-05 | second core: crash tests X and Y | update mode after 5.5 s (X) and 11.1 s (Y); after each power off/on the unit ran with two cores, 4 kits, no storage errors |
+| 2026-12-05 | effects test build (throwaway): rough delay, reverb, chorus on top of the jam, two cores | memory 0x01C20000..0x01C74000 (344 KB) passed a two-pattern test. No effects: load 40 %, slowest 1629 us of 2902. Slowest with sends only 1721, + delay 1754, + chorus 1749, + 4-comb reverb 1795, + 8-comb reverb 1866, all with small reverb 1867, all with big reverb 1936 (load 61 to 63 %). No late blocks, no wrong memory reads. One-core fallback with effects not measured |
