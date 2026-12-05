@@ -22,6 +22,9 @@ Sound first: filter and sound tweaks and live notes come before anything else. [
 6. Vocoder and USB audio **for a computer only** [you]. The FM-1 has no audio input, and Push 3 would use a USB audio
    device in place of its own audio. The vocoder's voice comes from inside the instrument or from the computer.
 
+Also later [you, 2026-12-05]: velocity from the FM-1's own keys (today they play at one strength; the board code can
+read it, untried). Key pressure is proposed for build 5. Its place in the order is not set.
+
 Ideas still to design after these: FM drum synth engine, a further FM engine.
 
 ## Goals
