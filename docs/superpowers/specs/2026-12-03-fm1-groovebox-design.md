@@ -237,3 +237,9 @@ The owner also wants to see how the second processor core can be used, before an
 
 ALGORITHM picks the shape on parts 2 to 4 (yes [you]): Analog, Wavetable, Bytebeat first, which already run and are
 measured. PM, Fold, Warp, Reso and Formant as their own build, after a faster sine and a measurement.
+
+## Chords and scales (owner, 2026-12-05)
+
+Add chords and scales, on the ARP or GLO button. Proposal, not yet agreed: key and scale as a global setting on GLO,
+chord mode with the arpeggiator on ARP. Balsas has its own scale code (core/src/vf/scale.*). Chords need voices: part 4
+has four, every other part has one.
