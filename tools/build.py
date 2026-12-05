@@ -124,7 +124,7 @@ def includes():
     return [f"-I{p}" for p in ("firmware", "bsp/chip", "bsp/boards/fm1")]
 
 
-ENGINE = ["engine/gb.cpp", "engine/parts.cpp", "engine/drums.cpp", "balsas/core/src/vf/shapes.cpp", "balsas/core/src/vf/osc.cpp",
+ENGINE = ["engine/gb.cpp", "engine/parts.cpp", "engine/drums.cpp", "engine/fx.cpp", "balsas/core/src/vf/shapes.cpp", "balsas/core/src/vf/osc.cpp",
           "balsas/core/src/vf/bytebeat.cpp", "balsas/core/src/vf/wavetable.cpp"]
 CXXFLAGS = ["-O2", "-ffunction-sections", "-std=c++1z", "-ffreestanding", "-fno-exceptions", "-fno-rtti",
             "-fno-threadsafe-statics", "-Wall"]
