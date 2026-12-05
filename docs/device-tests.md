@@ -103,3 +103,5 @@
 | 2026-12-05 | second core, after the notice fix | owner: screen looks normal |
 | 2026-12-05 | second core: all 8 synth voices and busy drums, top note for the last 20 s | load 39 to 51 % (one core: 52 to 72 %), slowest slice 1.75 ms of 2.90 (was 2.30), no late blocks, two cores throughout, no wrong memory reads, core 1 stack 560 bytes; longest redraw step 1.6 ms |
 | 2026-12-05 | second core: forced fallback (memory check spoiled while 9 voices and drums played) | found at once (1 wrong word), second core off, playing continued on one core: load 32 % to 52 %, no late blocks; owner's observation and the power cycle to follow |
+| 2026-12-05 | forced fallback, listening; power off/on after it | owner: no clicks or gaps; after the power cycle two cores again, no errors |
+| 2026-12-05 | update over USB with the second core running (the reinstall with the notice fix) | done, the unit came back with two cores |
