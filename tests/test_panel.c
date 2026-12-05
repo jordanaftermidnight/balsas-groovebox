@@ -179,7 +179,21 @@ static void drums_save_offers_only_set(void) {
     panel_home(&p);
     assert(p.page == PG_HOME && panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE);   /* cancelled, nothing written */
 }
+// however long HOME is held, and whatever it loads, an open SAVE is gone: the next SAVE press asks again
+static void holding_home_closes_save(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SAVE, 0); panel_turn_kind(&p, 1, 0); p.place = 2;
+    assert(panel_home_held(&p) == 1 && p.page == PG_HOME);
+    assert(panel_home_held(&p) == 0);                          /* still held: nothing more */
+    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE);       /* asks, does not write */
+    for (int page = PG_HOME; page <= PG_GLO; page++) {
+        if (page == PG_SAVE) continue;
+        panel_t q = {(uint8_t)page, 0, 0};
+        assert(!panel_home_held(&q) && q.page == page);        /* other pages stay: HOME held is the set view */
+    }
+}
 int main(void) {
+    holding_home_closes_save();
     glo_opens_and_routes_key_scale_mode();
     algorithm_picks_the_shape_on_every_synth_page();
     save_chooses_sound_or_set();

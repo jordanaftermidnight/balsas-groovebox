@@ -16,6 +16,14 @@ typedef struct { uint8_t page; int8_t place; uint8_t set; } panel_t;   // SAVE: 
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_SAVE };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
+// Call while HOME is held (loading time): an open SAVE closes, so nothing can be written by a later press that was
+// meant to open it. 1 = it was open.
+static int panel_home_held(panel_t *p) {
+    if (p->page != PG_SAVE)
+        return 0;
+    p->page = PG_HOME;
+    return 1;
+}
 
 // a button was pressed. PA_OPEN_SAVE: set place; PA_SAVE: write the sound there.
 static int panel_press(panel_t *p, int button, int drums) {

@@ -446,6 +446,10 @@ static void controls_poll(uint32_t now)
     }
     if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u)))
         changed = 1;
+    if (buttons & (1u << BT_HOME)) {
+        changed |= panel_home_held(&panel);          // HOME cancels SAVE, however long it is held
+        hit &= ~(1u << BT_SAVE);                     // and SAVE does nothing meanwhile
+    }
     for (w = BT_FX; w <= BT_SAVE; w++)
         if ((hit & (1u << w)) && w != BT_HOME)
             changed |= button_pressed(w);
