@@ -93,3 +93,4 @@
 | 2026-12-05 | shapes build: all 8 synth voices, busy drums, part 6 on the top note for the last 20 s, owner changing shapes | load 52 to 72 %, slowest block 2.30 ms of 2.90 (the Bytebeat cap holds; was 2.475), no late blocks, no storage errors; owner's listening result not yet given |
 | 2026-12-05 | listening during the shapes load test | owner: no dropouts |
 | 2026-12-05 | shapes build: crash test (X) | update mode 5.3 s after the command; after power off/on the unit ran with set 2, 4 kits, no storage errors |
+| 2026-12-05 | shapes build: power cycle with shapes, key and scale; update mode by OCT- + OCT+ | owner: both fine, update mode worked |
