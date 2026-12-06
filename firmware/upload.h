@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define UPLOAD_BASE 0x97000u
-#define UPLOAD_ROOM 0x35000u                      // up to 0xCC000, where the owner's sounds and the saves begin
+#define UPLOAD_ROOM 0x19000u                      // up to 0xB0000, where the saved patterns begin (patstore.h); 100 KB
 #define UPLOAD_CHUNK 512u
 
 enum { UP_BEGIN = 1, UP_CHUNK = 2, UP_END = 3 };

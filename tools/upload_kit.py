@@ -19,7 +19,7 @@ from midi_test import port as output_port  # noqa: E402
 
 BEGIN, CHUNK, END = 1, 2, 3
 STATUS = {0: "ok", 1: "refused", 2: "busy (something is sounding)", 3: "flash error"}
-ROOM = 0x35000
+ROOM = 0x19000
 SIZE = 448
 
 

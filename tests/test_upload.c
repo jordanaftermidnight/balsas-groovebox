@@ -128,9 +128,9 @@ static void other_sysex_is_not_ours(void) {
 static void upload_cannot_reach_the_sound_bank(void) {
     upload_t u = {0};
     blank();
-    assert(UPLOAD_BASE + UPLOAD_ROOM == SOUNDS_BASE);
+    assert(UPLOAD_BASE + UPLOAD_ROOM == 0xB0000u);                /* where the patterns begin */
     assert(begin(&u, UPLOAD_ROOM + 1) == UP_BAD);
-    assert(begin(&u, 0x37000) == UP_BAD);                 /* the old room */
+    assert(begin(&u, 0x37000) == UP_BAD && begin(&u, 0x30000) == UP_BAD);                 /* the old room */
     assert(begin(&u, UPLOAD_ROOM) == UP_OK);
 }
 int main(void) {

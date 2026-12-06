@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Saved patterns (packed by patpack.h) in the flash that the user drum kit gives up: 0xB0000 up to the owner's sounds at
+// 0xCC000. Slot 0 is the pattern being worked on, in two sectors written in turn; slots 1..8 are the sets', 9..24 the
+// bank's, one sector each. A record has a head with its length and a CRC; a damaged one reads as empty. No hardware
+// access (flash_io_t and the CRC from store.h).
+#ifndef PATSTORE_H
+#define PATSTORE_H
+#include <stdint.h>
+#include "store.h"
+
+#define PAT_BASE 0xB0000u
+#define PAT_END SOUNDS_BASE
+#define PAT_MAGIC 0x31504247u                     // "GBP1"
+#define PAT_HEAD 16u
+#define PAT_PAYLOAD (STORE_SECTOR - PAT_HEAD)
+#define PAT_CURRENT 0
+#define PAT_SET1 1
+#define PAT_BANK1 9
+#define PAT_SLOTS 25
+
+typedef struct { uint32_t magic; uint16_t len, rsv; uint32_t seq, crc; } pat_head_t;
+
+static int pat_inside(uint32_t off, uint32_t n) { return off >= PAT_BASE && n <= PAT_END - PAT_BASE && off <= PAT_END - n; }
+// the sector of slot s (copy 0 or 1 for slot 0)
+static uint32_t pat_sector(int slot, int copy) { return PAT_BASE + (uint32_t)(slot == 0 ? copy : slot + 1) * STORE_SECTOR; }
+
+static uint32_t pat_crc(const pat_head_t *h, const uint8_t *payload) {
+    uint32_t c = store_crc(0xFFFFFFFFu, (const uint8_t *)&h->len, 2);
+    c = store_crc(c, (const uint8_t *)&h->seq, 4);
+    return ~store_crc(c, payload, h->len);
+}
+// 1 = a whole record at off; the head is filled in
+static int pat_check(const flash_io_t *io, uint32_t off, pat_head_t *h) {
+    uint8_t chunk[64];
+    uint32_t at, n, c;
+    if (io->read(off, h, PAT_HEAD) || h->magic != PAT_MAGIC || h->len == 0 || h->len > PAT_PAYLOAD)
+        return 0;
+    c = store_crc(0xFFFFFFFFu, (const uint8_t *)&h->len, 2);
+    c = store_crc(c, (const uint8_t *)&h->seq, 4);
+    for (at = 0; at < h->len; at += n) {
+        n = h->len - at > sizeof chunk ? (uint32_t)sizeof chunk : h->len - at;
+        if (io->read(off + PAT_HEAD + at, chunk, n))
+            return 0;
+        c = store_crc(c, chunk, n);
+    }
+    return h->crc == ~c;
+}
+// the sector holding the newer good record of slot s, or 0 if none
+static uint32_t pat_find(const flash_io_t *io, int slot, pat_head_t *h) {
+    pat_head_t a, b;
+    uint32_t sa, sb;
+    int ga, gb;
+    if (slot < 0 || slot >= PAT_SLOTS)
+        return 0;
+    sa = pat_sector(slot, 0);
+    ga = pat_check(io, sa, &a);
+    if (slot) {
+        if (ga)
+            *h = a;
+        return ga ? sa : 0;
+    }
+    sb = pat_sector(0, 1);
+    gb = pat_check(io, sb, &b);
+    if (ga && (!gb || (int32_t)(a.seq - b.seq) > 0)) {
+        *h = a;
+        return sa;
+    }
+    if (!gb)
+        return 0;
+    *h = b;
+    return sb;
+}
+
+// The packed pattern's length, 0 if the slot is empty or damaged or out holds less than it.
+static int pat_read(const flash_io_t *io, int slot, uint8_t *out, int max) {
+    pat_head_t h;
+    uint32_t off = pat_find(io, slot, &h);
+    if (!off || !out || max < (int)h.len || io->read(off + PAT_HEAD, out, h.len))
+        return 0;
+    return (int)h.len;
+}
+
+// 0 = written and read back. The buffer is in RAM (the flash driver programs from there).
+static int pat_write(const flash_io_t *io, int slot, const uint8_t *packed, int len) {
+    pat_head_t h = {PAT_MAGIC, (uint16_t)len, 0, 1, 0}, now, back;
+    uint32_t off;
+    if (slot < 0 || slot >= PAT_SLOTS || len < 1 || len > (int)PAT_PAYLOAD || !packed)
+        return -1;
+    if (slot == 0) {
+        const uint32_t cur = pat_find(io, 0, &now);
+        if (cur) {
+            h.seq = now.seq + 1u;
+            off = cur == pat_sector(0, 0) ? pat_sector(0, 1) : pat_sector(0, 0);
+        } else {
+            off = pat_sector(0, 0);
+        }
+    } else {
+        off = pat_sector(slot, 0);
+    }
+    h.crc = pat_crc(&h, packed);
+    if (io->erase(off) || io->prog(off + PAT_HEAD, packed, (uint32_t)len) || io->prog(off, &h, PAT_HEAD))
+        return -2;
+    return pat_check(io, off, &back) && back.crc == h.crc ? 0 : -3;
+}
+
+// 0 = the slot is empty now (both sectors of slot 0)
+static int pat_clear(const flash_io_t *io, int slot) {
+    if (slot < 0 || slot >= PAT_SLOTS)
+        return -1;
+    if (io->erase(pat_sector(slot, 0)))
+        return -2;
+    return slot == 0 && io->erase(pat_sector(0, 1)) ? -2 : 0;
+}
+
+#endif
