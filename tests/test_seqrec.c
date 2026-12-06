@@ -84,7 +84,21 @@ static void motion_lock_refused_on_an_empty_lane_or_full_slots(void) {
     assert(sr_lock(&pat, SQ_DRUMS, 0, 0, 5) == 1 && sr_lock(&pat, SQ_DRUMS, 0, 1, 5) == 1 && sr_lock(&pat, SQ_DRUMS, 0, 2, 5) == 0);
     assert(sr_lock(&pat, 99, 0, 1, 1) == 0 && sr_lock(&pat, 0, 0, 255, 1) == 0 && sr_lock(&pat, -1, 0, 1, 1) == 0);
 }
+static void a_recorded_note_remembers_its_step_and_takes_its_length_from_the_key(void) {
+    fresh(0);
+    assert(sr_note(&rec, &pat, 1, 50, 60, 100) == 2);              // the nearest step: 2 (tick 50 is 2.08 steps in)
+    assert(sr_length(&pat, 1, 2, 30) == 1 && pat.synth[1][2].length == 30);
+    assert(sr_length(&pat, 1, 2, 0) == 1 && pat.synth[1][2].length == 1);          // at least one tick
+    assert(sr_length(&pat, 1, 2, 5000) == 1 && pat.synth[1][2].length == 192);     // and no more than the step detail allows
+    assert(sr_length(&pat, 1, 7, 30) == 0 && pat.synth[1][7].length == 12);        // an empty step takes none
+    assert(sr_length(&pat, 1, -1, 30) == 0 && sr_length(&pat, 9, 2, 30) == 0 && sr_length(&pat, 1, 99, 30) == 0);
+    pat.length[1] = 2;
+    assert(sr_length(&pat, 1, 2, 30) == 0);                        // the lane was shortened meanwhile
+    sr_hit(&rec, &pat, 0, 0, 90);                                  // a drum hit has no length
+    pat.length[0] = 0; assert(sr_note(&rec, &pat, 0, 5, 60, 100) == -1);
+}
 int main(void) {
+    a_recorded_note_remembers_its_step_and_takes_its_length_from_the_key();
     snap_rounds_to_the_nearest_step(); snap_wraps_at_the_loop_end(); free_keeps_the_timing_as_nudge();
     free_at_the_wrap_is_a_negative_nudge_on_step_zero(); recording_over_a_note_replaces_it_and_keeps_detail();
     step_record_writes_advances_and_wraps(); rest_advances_without_writing(); a_lane_shorter_than_the_cursor_wraps_it();

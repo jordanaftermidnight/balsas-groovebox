@@ -10,7 +10,7 @@ static void velocity_length_chance_clamp(void) {
     sq_hit_t *h = &p.drum[0][0];
     sd_step_adjust(x, SD_VELOCITY, 100); assert(x->velocity == 127);
     sd_step_adjust(x, SD_VELOCITY, -100); assert(x->velocity == 1);
-    sd_step_adjust(x, SD_LENGTH, 500); assert(x->length == 96);
+    sd_step_adjust(x, SD_LENGTH, 500); assert(x->length == 192);
     sd_step_adjust(x, SD_LENGTH, -500); assert(x->length == 1);
     sd_step_adjust(x, SD_CHANCE, 100); assert(x->chance == 100);
     sd_step_adjust(x, SD_CHANCE, -100); assert(x->chance == 0);

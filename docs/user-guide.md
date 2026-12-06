@@ -111,7 +111,7 @@ that is playing flips as it passes. The black keys do not play.
 | Drums: choose the lane | Press one of the first eight black keys (the lit one is chosen). |
 | Drums: switch a hit on or off | Tap a step key; it belongs to the chosen lane. |
 | Choose the part | EDIT + OP2 to OP6, or OP1 for the drums, as always. Each part has its own steps. |
-| Change page | OCT- and OCT+ (pages of 16 steps, up to 4). |
+| Change page | **SELECT** (pages of 16 steps, up to 4). OCT- and OCT+ keep moving the octave of the notes you set, in the step view too. |
 | Length of this lane | K1 (1 to 64 steps). The parts may differ in length; the drums have one length for all eight sounds. |
 | Swing | K2 (50 to 75): every second step later. |
 
@@ -136,7 +136,7 @@ returns to the sound's own when the next step of that lane plays without that lo
 **Recording.** **REC** arms recording (it is red). The setting for how it keeps your timing is **K3** in the step view:
 SNAP puts a note on the nearest step; FREE keeps your timing as nudge. It is not saved yet.
 - **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
-  the drums lane). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
+  the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
 - **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor
   blinks in the step view. **ARP** is a rest. A stop puts the cursor back at step 1. Ties are not there yet.
 

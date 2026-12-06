@@ -154,7 +154,9 @@ static int seq_edit_step(int kind, int id, int steps)
 }
 
 // REC: a key played, or a knob turned, goes into the pattern. Pos and write in one stretch, so the tick cannot move between.
-static void rec_key(int drum, int lane, int note)
+static struct { uint8_t live; int8_t track; uint8_t step; uint32_t t0; } rec_hold[27];   // the recorded note of each key down
+
+static void rec_key(int key, int drum, int lane, int note)
 {
     uint32_t f;
     if (!seqrec.armed || panel.page == PG_SEQ)
@@ -163,14 +165,33 @@ static void rec_key(int drum, int lane, int note)
     if (seq_running) {
         if (drum)
             sr_hit(&seqrec, &pattern, lane, player.pos[SQ_DRUMS] - 1, 100);
-        else
-            sr_note(&seqrec, &pattern, selected, player.pos[selected] - 1, note, 100);
+        else {
+            const int step = sr_note(&seqrec, &pattern, selected, player.pos[selected] - 1, note, 100);
+            if (step >= 0 && key >= 0 && key < 27) {
+                rec_hold[key].live = 1;
+                rec_hold[key].track = (int8_t)selected;
+                rec_hold[key].step = (uint8_t)step;
+                rec_hold[key].t0 = player.tick;
+            }
+        }
     } else if (drum) {
         sr_hit_step(&seqrec, &pattern, lane, 100);
     } else {
         sr_step_note(&seqrec, &pattern, selected, note);
     }
     pattern_touched();
+    irq_restore(f);
+}
+// A key is let go: the note it recorded lasts as long as it was held
+static void rec_release(int key)
+{
+    uint32_t f;
+    if (key < 0 || key >= 27 || !rec_hold[key].live)
+        return;
+    rec_hold[key].live = 0;
+    f = irq_save();
+    if (seq_running && sr_length(&pattern, rec_hold[key].track, rec_hold[key].step, (int)(player.tick - rec_hold[key].t0)))
+        pattern_touched();
     irq_restore(f);
 }
 static void rec_knob(int track, int id, int value)   // motion record: a lock on the step under the playhead
@@ -815,6 +836,9 @@ static int turn_apply(int encoder, int steps, int sel)
         seq_sync = (uint8_t)(seq_sync + dir < 0 ? 0 : seq_sync + dir > SYNC_START ? SYNC_START : seq_sync + dir);
         state_changed = 1;
         break;
+    case R_SEQPAGE:                                  // SELECT in the step view
+        se_page(&stepedit, dir, seq_length());
+        break;
     case R_RECMODE:
         seqrec.free = steps > 0;
         state_changed = 1;
@@ -874,7 +898,7 @@ static int knob_turned(int encoder, int steps, int sel, uint32_t now)
     r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
     kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS;
     if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION
-        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC)   // the pattern has no undo yet
+        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE)   // the pattern has no undo yet
         return turn_apply(encoder, steps, sel);
     fresh = turn_begin(kind, now);
     drawn = turn_apply(encoder, steps, sel);
@@ -960,6 +984,7 @@ static void controls_poll(uint32_t now)
             int n = notemap_off(&key_map, (int)i);
             if (n >= 0)
                 part_off(selected, n);
+            rec_release((int)i);
             if (panel.page == PG_SEQ)
                 seq_key(0, (int)i, 0);               // the step view: a key let go
         }
@@ -987,7 +1012,7 @@ static void controls_poll(uint32_t now)
                 uint32_t f = irq_save();
                 gb_drum_hit(lane, 100);
                 irq_restore(f);
-                rec_key(1, lane, 0);
+                rec_key((int)i, 1, lane, 0);
                 last_lane = (uint32_t)lane;
                 changed = 1;
             }
@@ -995,17 +1020,11 @@ static void controls_poll(uint32_t now)
             int n = notemap_on(&key_map, (int)i, scale_key(&scaling, (int)i, oct.octave));
             if (n >= 0) {                            // FOLD: a black key plays nothing
                 part_on(selected, n, 100);
-                rec_key(0, 0, n);
+                rec_key((int)i, 0, 0, n);
             }
         }
     }
-    if (panel.page == PG_SEQ) {                      // the step view: OCT- and OCT+ turn its pages
-        const uint32_t both = (1u << BT_OCT_DOWN) | (1u << BT_OCT_UP);
-        if ((hit & both) && (buttons & both) != both) {
-            se_page(&stepedit, (hit & (1u << BT_OCT_UP)) ? 1 : -1, seq_length());
-            changed = 1;
-        }
-    } else if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u))) {
+    if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u))) {
         changed = 1;
     }
     if (buttons & (1u << BT_HOME)) {

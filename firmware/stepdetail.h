@@ -7,7 +7,7 @@
 #include "seq.h"
 
 enum { SD_VELOCITY, SD_LENGTH, SD_CHANCE, SD_RATCHET, SD_NUDGE };
-#define SD_MAX_LENGTH 96                           // ticks: one beat
+#define SD_MAX_LENGTH 192                          // ticks: two beats
 
 static int sd_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 

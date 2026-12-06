@@ -291,12 +291,12 @@ static void glo_shows_the_tempo(void) {
 static void seq_view(void) {
     view_t v; defaults();
     view_seq(&v, 3, 1, 120, 0, 0, 4, 64, 50, "", -1);
-    assert(has(&v, "SEQ PLAY 120 BPM") && has(&v, "TRACK P4") && has(&v, "PAGE 1/4  LEN 64") && has(&v, "SWING 50")
-           && has(&v, "K1 LENGTH K2 SWING") && !has(&v, "STEP") && v.row[0].mark_from == 9);
+    assert(has(&v, "SEQ PLAY 120 BPM") && has(&v, "TRACK P4") && has(&v, "PAGE 1/4") && has(&v, "K1 LENGTH 64")
+           && has(&v, "K2 SWING  50") && has(&v, "SELECT: STEP PAGE") && !has(&v, "STEP 0") && v.row[0].mark_from == 9);
     view_seq(&v, 3, 0, 87, 0, 2, 3, 40, 62, "C3", 4);
-    assert(has(&v, "SEQ STOP 87 BPM") && has(&v, "PAGE 3/3  LEN 40") && has(&v, "SWING 62") && has(&v, "STEP 05 C3"));
+    assert(has(&v, "SEQ STOP 87 BPM") && has(&v, "PAGE 3/3") && has(&v, "STEP 05 C3") && !has(&v, "K1 LENGTH"));
     view_seq(&v, 0, 1, 240, 3, 0, 1, 16, 50, "ON", 0);
-    assert(has(&v, "LANE OP HAT") && has(&v, "STEP 01 ON") && !has(&v, "TRACK"));
+    assert(has(&v, "LANE OP HAT") && has(&v, "PAGE 1/1") && has(&v, "STEP 01 ON") && !has(&v, "TRACK"));
     char t[5];
     view_note_name(60, t); assert(!strcmp(t, "C3"));
     view_note_name(61, t); assert(!strcmp(t, "C#3"));
@@ -306,6 +306,7 @@ static void seq_view(void) {
     for (int place = 0; place < 6; place++)
         for (int step = -1; step < 64; step += 9) {
             view_seq(&v, place, place & 1, 40 + place * 40, place, place % 4, 4, 1 + step * 3, 75, "C#8", step);
+            view_seq_rec(&v, place & 1, place % 3, place % 3);
             for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
         }
 }
@@ -314,24 +315,24 @@ static void seq_view_detail(void) {
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4);
     int id[2] = {SP_CUTOFF, SP_RESONANCE}, val[2] = {90, 12};
     view_seq_step(&v, 0, 100, 12, 100, 1, 0, 2, id, val);
-    assert(has(&v, "VEL 100 LEN 12") && has(&v, "CUTOFF 90") && has(&v, "R1 N0"));
+    assert(has(&v, "VEL 100 LEN 12") && has(&v, "CUTOFF 90") && has(&v, "R1 N0") && has(&v, "SELECT LEN") && has(&v, "K1-4 LOCK SEQ RESET"));
     view_seq_step(&v, 0, 7, 96, 30, 4, -11, 0, id, val);
     assert(has(&v, "VEL 7 LEN 96 P30") && has(&v, "R4 N-11") && !has(&v, "CUTOFF"));
     view_seq_step(&v, 1, 90, 0, 100, 2, 5, 1, (int[]){D_TUNE}, (int[]){70});
-    assert(has(&v, "VEL 90 P100") && !strstr(v.row[6].text, "LEN") && has(&v, "R2 N5") && has(&v, "TUNE 70"));
+    assert(has(&v, "VEL 90 P100") && !strstr(v.row[4].text, "LEN") && !strstr(v.row[6].text, "LEN") && has(&v, "R2 N5") && has(&v, "TUNE 70"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
 static void seq_view_rec(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
-    view_seq_rec(&v, 0, 0, 1); assert(has(&v, "SWING 50  REC SNAP") && has(&v, "K1-4 LEN SW REC SYNC") && has(&v, "SYNC CLOCK"));
-    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 0); assert(has(&v, "SYNC OWN"));
-    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 2); assert(has(&v, "SYNC CLOCK+START"));
-    view_seq_rec(&v, 1, 0, 1); assert(has(&v, "REC FREE"));
-    view_seq_rec(&v, 0, 1, 1); assert(has(&v, "SNAP LIVE"));
-    view_seq_rec(&v, 1, 2, 1); assert(has(&v, "FREE STEP"));
+    view_seq_rec(&v, 0, 0, 1); assert(has(&v, "K3 REC SNAP") && has(&v, "K4 SYNC CLOCK") && !has(&v, "LIVE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 0); assert(has(&v, "K4 SYNC OWN"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 2); assert(has(&v, "K4 SYNC CLOCK+START"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 1, 0, 1); assert(has(&v, "K3 REC FREE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 1, 1); assert(has(&v, "K3 REC SNAP LIVE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 1, 2, 1); assert(has(&v, "K3 REC FREE STEP"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_rec(&v, 0, 0, 1);
-    assert(has(&v, "STEP 05 C3") && !has(&v, "SYNC CLOCK"));        /* a held step keeps its row */
+    assert(has(&v, "STEP 05 C3") && !has(&v, "K4 SYNC"));        /* a held step keeps the view */
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
 int main(void) {

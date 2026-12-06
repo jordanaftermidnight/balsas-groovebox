@@ -128,7 +128,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -183,7 +183,9 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             }
             return r;
         }
-        if (k == 0 || k == 1) {
+        if (encoder == EN_SELECT) {                  // the page of steps; OCT keeps the octave
+            r.kind = R_SEQPAGE;
+        } else if (k == 0 || k == 1) {
             r.kind = R_SEQ;
             r.id = (int8_t)(k == 0 ? SQK_LENGTH : SQK_SWING);
         } else if (k == 2) {

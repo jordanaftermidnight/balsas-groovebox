@@ -302,13 +302,14 @@ static void play_press_is_play_on_any_page_and_changes_none(void) {
             assert(panel_press(&p, BT_PLAY, drums) == PA_PLAY && p.page == page && p.place == 3 && p.set == 1 && p.action == 2);
         }
 }
+/* the step view: SELECT turns the page, OCT keeps its job as the octave */
 static void seq_page_knobs(void) {
     panel_t p = home();
     panel_press(&p, BT_SEQ, 0);
     for (int drums = 0; drums < 2; drums++) {
         assert(is(panel_route(&p, 2, drums, 0), R_SEQ, SQK_LENGTH) && is(panel_route(&p, 3, drums, 0), R_SEQ, SQK_SWING));
         assert(is(panel_route(&p, 4, drums, 0), R_RECMODE, 0) && is(panel_route(&p, 5, drums, 0), R_SYNC, 0));
-        assert(panel_route(&p, 0, drums, 0).kind == R_NONE && panel_route(&p, 1, drums, 0).kind == R_NONE);
+        assert(is(panel_route(&p, 0, drums, 0), R_SEQPAGE, 0) && panel_route(&p, 1, drums, 0).kind == R_NONE);   /* SELECT turns the step page */
         assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
     }
 }

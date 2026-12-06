@@ -31,18 +31,30 @@ static int sr_nearest(int len, int pos, int *offset) {
 
 static int sr_nudge(const seqrec_t *r, int offset) { return r->free ? sd_clamp(offset, -SQ_NUDGE, SQ_NUDGE) : 0; }
 
-static void sr_note(const seqrec_t *r, sq_pattern_t *p, int track, int pos, int note, int velocity) {
+// the step it went to, -1 none
+static int sr_note(const seqrec_t *r, sq_pattern_t *p, int track, int pos, int note, int velocity) {
     const int len = sr_len(p, track);
     int step, off;
     sq_step_t *x;
     if (!len || track < 0 || track >= SQ_SYNTHS)
-        return;
+        return -1;
     step = sr_nearest(len, pos, &off);
     x = &p->synth[track][step];
     x->note[0] = (uint8_t)(note & 127);
     x->count = 1;
     x->velocity = (uint8_t)sd_clamp(velocity, 1, 127);
     x->nudge = (int8_t)sr_nudge(r, off);
+    return step;
+}
+
+// The key was let go: the note it recorded lasts as long as the key was held (ticks). 1 = set; an empty step, or one
+// beyond the lane's length now, takes nothing.
+static int sr_length(sq_pattern_t *p, int track, int step, int ticks) {
+    const int len = sr_len(p, track);
+    if (track < 0 || track >= SQ_SYNTHS || step < 0 || step >= len || !p->synth[track][step].count)
+        return 0;
+    p->synth[track][step].length = (uint8_t)sd_clamp(ticks, 1, SD_MAX_LENGTH);
+    return 1;
 }
 
 static void sr_hit(const seqrec_t *r, sq_pattern_t *p, int lane, int pos, int velocity) {

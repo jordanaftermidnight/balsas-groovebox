@@ -252,7 +252,8 @@ static int view_num(view_t *v, int row, int col, int n) {
 }
 
 // The step view. list_place as the part list (0 drums); note: the held step's note ("C3", or "ON" / "OFF" for a drum
-// hit); held_step: its number from 0, -1 none.
+// hit); held_step: its number from 0, -1 none. Without a held step: what K1 and K2 are and the page; with one, its
+// number (view_seq_step adds the rest, view_seq_rec the record mode and sync when no step is held).
 static void view_seq(view_t *v, int list_place, int running, int bpm, int lane, int page, int pages, int length,
                      int swing, const char *note, int held_step) {
     int c;
@@ -261,62 +262,66 @@ static void view_seq(view_t *v, int list_place, int running, int bpm, int lane, 
     c = view_text(v, 1, 0, running ? "SEQ PLAY " : "SEQ STOP ");
     view_text(v, 1, view_num(v, 1, c, bpm), " BPM");
     if (list_place)
-        view_text(v, 2, view_text(v, 2, 0, "TRACK P"), (char[]){(char)('1' + list_place), 0});
+        c = view_text(v, 2, view_text(v, 2, 0, "TRACK P"), (char[]){(char)('1' + list_place), 0});
     else
-        view_text(v, 2, view_text(v, 2, 0, "LANE "), view_lane_name(lane));
-    c = view_num(v, 3, view_text(v, 3, 0, "PAGE "), page + 1);
-    c = view_num(v, 3, view_text(v, 3, c, "/"), pages);
-    view_num(v, 3, view_text(v, 3, c, "  LEN "), length);
-    view_num(v, 4, view_text(v, 4, 0, "SWING "), swing);
+        c = view_text(v, 2, view_text(v, 2, 0, "LANE "), view_lane_name(lane));
+    c = view_num(v, 2, view_text(v, 2, c < 12 ? 12 : c + 1, "PAGE "), page + 1);
+    view_num(v, 2, view_text(v, 2, c, "/"), pages);
     if (held_step >= 0) {
-        c = view_text(v, 5, 0, "STEP ");
+        c = view_text(v, 3, 0, "STEP ");
         if (held_step + 1 < 10)
-            c = view_text(v, 5, c, "0");
-        view_text(v, 5, view_text(v, 5, view_num(v, 5, c, held_step + 1), " "), note);
+            c = view_text(v, 3, c, "0");
+        view_text(v, 3, view_text(v, 3, view_num(v, 3, c, held_step + 1), " "), note);
+        return;
     }
-    view_text(v, 6, 0, "K1 LENGTH K2 SWING");
+    view_num(v, 3, view_text(v, 3, 0, "K1 LENGTH "), length);
+    view_num(v, 4, view_text(v, 4, 0, "K2 SWING  "), swing);
+    view_text(v, 7, 0, "SELECT: STEP PAGE");
 }
 
-// The held step's detail, under view_seq (rows 6 and 7). lock ids: SP_* on a synth part, D_* on the drums.
+// The held step's detail, under view_seq (rows 4 to 7). lock ids: SP_* on a synth part, D_* on the drums.
 static void view_seq_step(view_t *v, int hit, int velocity, int length, int chance, int ratchet, int nudge, int nlocks,
                           const int *lock_id, const int *lock_value) {
     static const char *const dname[8] = {"LEVEL", "TUNE", "DECAY", "SWEEP", "FILTER", "DRIVE", "CRUNCH", "SEND"};
     int c, i;
-    for (i = 6; i < 8; i++)
+    for (i = 4; i < 8; i++)
         view_text(v, i, 0, "                    ");
-    c = view_num(v, 6, view_text(v, 6, 0, "VEL "), velocity);
+    c = view_num(v, 4, view_text(v, 4, 0, "VEL "), velocity);
     if (!hit)
-        c = view_num(v, 6, view_text(v, 6, c, " LEN "), length);
-    c = view_num(v, 6, view_text(v, 6, c, " P"), chance);
-    c = view_num(v, 7, view_text(v, 7, 0, "R"), ratchet);
-    c = view_text(v, 7, c, " N");
+        c = view_num(v, 4, view_text(v, 4, c, " LEN "), length);
+    c = view_num(v, 4, view_text(v, 4, c, " P"), chance);
+    c = view_num(v, 5, view_text(v, 5, 0, "R"), ratchet);
+    c = view_text(v, 5, c, " N");
     if (nudge < 0) {
-        c = view_text(v, 7, c, "-");
+        c = view_text(v, 5, c, "-");
         nudge = -nudge;
     }
-    c = view_num(v, 7, c, nudge);
+    c = view_num(v, 5, c, nudge);
     if (nlocks > 0) {
         char t[8];
         const int id = lock_id[0];
-        c = view_text(v, 7, c + 1, hit ? dname[id & 7] : PARAMS[id < SP_COUNT ? id : 0].name);
+        c = view_text(v, 5, c + 1, hit ? dname[id & 7] : PARAMS[id < SP_COUNT ? id : 0].name);
         if (hit) {
-            view_num(v, 7, c + 1, lock_value[0]);
+            view_num(v, 5, c + 1, lock_value[0]);
         } else {
             param_text(id < SP_COUNT ? id : 0, lock_value[0], t);
-            view_text(v, 7, c + 1, t);
+            view_text(v, 5, c + 1, t);
         }
     }
+    view_text(v, 6, 0, hit ? "ALGO VEL  PRESETS P" : "ALGO VEL  SELECT LEN");
+    view_text(v, 7, 0, "K1-4 LOCK SEQ RESET");
 }
-// The record mode: free = keeps your timing, else snapped; state 0 off, 1 live, 2 step.
+// The record mode and sync, for a view_seq without a held step. free = keeps your timing, else snapped; state 0 off,
+// 1 live, 2 step; sync 0 own, 1 clock, 2 clock and start.
 static void view_seq_rec(view_t *v, int free, int state, int sync) {
     static const char *const word[3] = {"OWN", "CLOCK", "CLOCK+START"};
-    view_text(v, 6, 0, "K1-4 LEN SW REC SYNC");
-    if (v->row[5].text[0] == ' ')                    // no step held: its row shows the sync
-        view_text(v, 5, view_text(v, 5, 0, "SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);
-    if (state == 0)
-        view_text(v, 4, 10, free ? "REC FREE" : "REC SNAP");
-    else
-        view_text(v, 4, 10, state == 1 ? (free ? "FREE LIVE" : "SNAP LIVE") : (free ? "FREE STEP" : "SNAP STEP"));
+    int c;
+    if (v->row[3].text[0] == 'S')                    // a step is held: its settings fill the view
+        return;
+    c = view_text(v, 5, 0, free ? "K3 REC FREE" : "K3 REC SNAP");
+    if (state)
+        view_text(v, 5, c, state == 1 ? " LIVE" : " STEP");
+    view_text(v, 6, view_text(v, 6, 0, "K4 SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);
 }
 
 // knob: the four values of the lane's layer on show
