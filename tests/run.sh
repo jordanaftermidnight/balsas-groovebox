@@ -47,5 +47,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o b
 build/test_lockmix
 cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_seqrec tests/test_seqrec.c
 build/test_seqrec
+cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_patpack tests/test_patpack.c
+build/test_patpack
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
