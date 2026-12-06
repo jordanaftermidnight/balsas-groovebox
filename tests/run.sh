@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Mac tests of the pure logic.
 set -e
 cd "$(dirname "$0")/.."
@@ -39,6 +40,7 @@ c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -Ibalsas/core/src -o
 build/test_drums
 c++ -std=c++17 -Wall -Werror -Iengine -Ibuild -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
+python3 -I tests/test_console_gate.py
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_tempo tests/test_tempo.c -lm
 build/test_tempo
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_undo tests/test_undo.c

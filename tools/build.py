@@ -261,6 +261,7 @@ def main():
     ap.add_argument("source", nargs="?", default="firmware/main.c")
     ap.add_argument("--ota", type=Path, help="package this loader instead of building the BSP's")
     ap.add_argument("--product", default=PRODUCT)
+    ap.add_argument("--debug", action="store_true", help="a developer build: the console answers its test commands too")
     a = ap.parse_args()
     source = (ROOT / a.source).resolve()
     if not source.exists():
@@ -268,7 +269,7 @@ def main():
     defines = []
     if source.parent == ROOT / "firmware":
         check_names(a.product, USB_PRODUCT)
-        defines = [f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
+        defines = [f"-DFM1_DEBUG={1 if a.debug else 0}", f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
                    '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
     kits = b""
     if source.parent == ROOT / "firmware":

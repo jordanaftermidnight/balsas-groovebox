@@ -22,7 +22,8 @@ Six parts (drums and five synths), a shared delay, reverb and chorus, played fro
 | **OCT-, OCT+** | Octave down and up, three each way. Press both together for no shift. Hold both 5 s: update mode. |
 | **SEQ** | The step view of the sequencer. |
 | **PLAY/STOP** | Starts and stops the sequencer; its light is green while it runs. |
-| **ARP, REC** | Nothing yet. |
+| **ARP** | The arpeggiator's pages (the REST button while step record is on). |
+| **REC** | Arms recording; red while armed. |
 
 A knob turned past the middle (64) of its range rests there on the way: it is neutral for several settings. A quick
 spin goes straight past.
@@ -138,6 +139,13 @@ returns to the sound's own when the next step of that lane plays without that lo
 step, 1/4 every fourth) with no nudge. FREE keeps your timing as nudge. **EDIT + REC quantizes** the selected part (or
 all the drum lanes): the nudge of every step is taken out, so the pattern sits on the grid. **EDIT + SEQ** undoes it.
 
+- **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
+  the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
+- **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor
+  blinks in the step view. **ARP** is a rest. A stop puts the cursor back at step 1. Ties are not there yet.
+
+Recording over a step replaces its note; its other settings stay.
+
 **Randomise (the pattern).** **ALGORITHM** in the step view, with no step held, sets how much chance moves the pattern, 0
 to 100: an on step drops out now and then, and an empty step now and then plays one of that lane's own notes (a drum lane
 plays an extra hit). The pattern itself is never changed, the amount is saved with it, and 0 plays it exactly as written.
@@ -145,12 +153,6 @@ plays an extra hit). The pattern itself is never changed, the amount is saved wi
 **Clearing.** **EDIT + PLAY** clears the selected part's steps (or all eight drum lanes): empty steps, lengths and swing
 stay, the screen says TRACK CLEARED, and **EDIT + SEQ** brings it back. To empty the whole pattern, use **SAVE**, SELECT
 on PATTERN, ALGORITHM on INIT, **SAVE**.
-- **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
-  the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
-- **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor
-  blinks in the step view. **ARP** is a rest. A stop puts the cursor back at step 1. Ties are not there yet.
-
-Recording over a step replaces its note; its other settings stay.
 
 The screen shows the tempo, the part or lane, the page and length, the record mode and the held step.
 
@@ -357,4 +359,5 @@ off and, when busy, drum hits and then the quietest synth notes are dropped. Pow
 - **Install** a build over USB: `tools/flash.sh build/main.fwsc`. Your sounds and sets stay.
 - **Update mode:** hold OCT- and OCT+ for 5 seconds. Power off and on to leave it.
 - If the firmware crashes during two starts in a row, the unit goes to update mode by itself.
-- `./restore-stock.sh` puts M-VAVE's own firmware back. It replaces this one, and needs update mode.
+- To go back to M-VAVE's own firmware you need M-VAVE's firmware file (this project does not provide it) and the rescue
+  tool in `bsp/tools` (`fm1_rescue.py`, with the unit in update mode). Back up the unit before you flash anything.

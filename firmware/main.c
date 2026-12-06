@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // Derived from felucca-bsp examples/hwtest/hwtest.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments.
 //
-// Two mono parts and a 4-voice poly part (Balsas through our filter) and sample drums, played from the keys and MIDI
-// (audio.inc, midi.inc, controls.inc), on a platform that can always be replaced:
+// Six synth parts (two mono, a 4-voice poly, a wavetable, Bytebeat; Balsas through our filter), sample drums, effects, a
+// sequencer and an arpeggiator, played from the keys and MIDI (audio.inc, midi.inc, controls.inc, seq.inc, arp.inc), on a
+// platform that can always be replaced:
 //   boot-loop guard   two boots in a row that never reach HEALTHY_MS end in update mode
 //   update entry      the installer replaces it over USB-MIDI
 //   key hold          OCT- and OCT+ held 5 s enter update mode
-//   console           p status, c crash record, u update mode, r reboot, X crash test, h help
+//   console           p status, c crash record, h help (a --debug build adds the test commands, console.inc)
 // One translation unit: the BSP's headers are all static.
 #include <stdint.h>
 #define FELUCCA_CDC 1

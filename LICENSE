@@ -1,0 +1,19 @@
+FM-1 groovebox firmware: licensing
+
+This repository combines files under two licences. Every source file carries an SPDX line saying which.
+
+  GPL-3.0-or-later   the firmware's own files: firmware/, engine/, tools/, tests/ and the documents. Full text:
+                     LICENSES/GPL-3.0-or-later.txt
+  MPL-2.0            the few files derived from the felucca-bsp and fm1-base projects (firmware/main.c, console.inc,
+                     screen.inc, update.inc, firmware/app.ld, tools/build.py, tools/lz4blk.py). Full text:
+                     LICENSES/MPL-2.0.txt. These files keep their notices and may be combined with the GPL files
+                     (MPL-2.0 section 3.3: they carry no "Incompatible With Secondary Licenses" notice).
+
+Two projects come in as submodules and keep their own licences: bsp/ (felucca-bsp, MPL-2.0, with two Apache-2.0 files:
+see bsp/LICENSING.md and bsp/NOTICE) and balsas/ (the Balsas oscillator library, GPL-3.0). Neither is modified here.
+
+No drum samples are in this repository or in any build made from it: the drum kits are made from samples that you supply
+(see docs/user-guide.md, "Drum kits"), and the samples are never published.
+
+M-VAVE and FM-1 are names of M-VAVE's product, used here only to say which hardware this firmware is for. This project is
+not made, approved or supported by M-VAVE.

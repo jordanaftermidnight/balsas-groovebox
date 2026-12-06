@@ -1,0 +1,46 @@
+# FM-1 groovebox firmware
+
+Your own firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes, delay, reverb and
+chorus, a step sequencer with parameter locks and recording, an arpeggiator and chords, sets and sounds that are kept, and
+a companion to a Push 3 (MIDI clock and start/stop, over USB or the TRS jack).
+
+**Status:** in development; it runs on one unit, the author's. It replaces the firmware that M-VAVE ships. Read the warning
+below before you install it.
+
+## What it does
+
+See [docs/user-guide.md](docs/user-guide.md): the panel, parts and pages, drums, effects, tempo, sounds and sets, the SAVE
+menu and undo, the sequencer, the arpeggiator, MIDI, installing and recovery. [docs/panel.md](docs/panel.md) lists the
+buttons, knobs and lights as found on the unit. [docs/device-tests.md](docs/device-tests.md) is the log of every test that
+was run on the unit.
+
+## Before you install
+
+- **It replaces M-VAVE's firmware.** Back up your unit first, and know how to go back: the installer and rescue tools are
+  in `bsp/tools` (see `bsp/README.md`); the unit can always be put into update mode with OCT- and OCT+ held for 5 seconds.
+  To return to M-VAVE's firmware you need M-VAVE's own firmware file, which this project does not provide.
+- A build that crashes twice in a row at start puts the unit into update mode by itself.
+- No warranty (see the licences). Flashing can in principle brick a device.
+
+## Build and install
+
+```
+git clone --recurse-submodules <this repository>
+python3 -m venv venv                                                # and what the installer needs: see bsp/README.md
+python3 tools/build.py            # a release build -> build/main.fwsc ; --debug adds the console's test commands
+tools/flash.sh build/main.fwsc    # asks before it writes
+```
+
+Building needs Docker (the JieLi compiler runs in a container) and the toolchain described in `bsp/README.md`.
+The drum kits are built from samples that you supply in `samples/` (none are included).
+
+## Tests
+
+`sh tests/run.sh` runs everything that does not need the unit, including a host harness that runs the firmware's own
+wiring against a stand-in for the hardware (`tests/harness`), with a power cut at every flash operation of every save.
+
+## Licences
+
+GPL-3.0-or-later for the firmware's own files, MPL-2.0 for the few derived from felucca-bsp and fm1-base; see
+[LICENSE](LICENSE). The BSP (felucca-bsp) and Balsas are submodules with their own licences. Thanks to Leo Kuroshita
+(felucca-bsp) and the contributors named in `bsp/LICENSING.md`.

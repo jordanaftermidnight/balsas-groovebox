@@ -70,10 +70,10 @@ static void pages_show_their_names(void) {
 }
 static void menu_rows(void) {
     view_t v; defaults();
-    view_menu(&v, 1, 2, AC_SAVE, 4, "USED", 0);
-    assert(has(&v, "WHAT   PATTERN") && has(&v, "PLACE  BANK 05") && has(&v, "REPLACES USED"));
-    view_menu(&v, 0, 2, AC_LOAD, 15, "USED", 0);
-    assert(has(&v, "PLACE  BANK 16") && has(&v, "LOADS USED") && !has(&v, "DRUMS"));
+    view_menu(&v, 1, 2, AC_SAVE, 4, "A PATTERN", 0);
+    assert(has(&v, "WHAT   PATTERN") && has(&v, "PLACE  BANK 05") && has(&v, "REPLACES A PATTERN"));
+    view_menu(&v, 0, 2, AC_LOAD, 15, "A PATTERN", 0);
+    assert(has(&v, "PLACE  BANK 16") && has(&v, "LOADS A PATTERN") && !has(&v, "DRUMS"));
     view_menu(&v, 1, 2, AC_SAVE, 0, "", 0);
     assert(has(&v, "EMPTY"));
     view_menu(&v, 1, 2, AC_INIT, 0, "", 0);
@@ -91,11 +91,11 @@ static void menu_rows(void) {
     assert(has(&v, "LOADS SOFT PAD"));
     view_menu(&v, 1, 0, AC_INIT, 4, "SOFT PAD", 0);
     assert(has(&v, "PLACE  -") && has(&v, "TO DEFAULTS") && !has(&v, "SOFT PAD"));
-    view_menu(&v, 1, 1, AC_LOAD, 2, "SET IN USE", 0);
-    assert(has(&v, "WHAT   SET") && has(&v, "PLACE  SET 3") && has(&v, "LOADS SET IN USE"));
+    view_menu(&v, 1, 1, AC_LOAD, 2, "A SET", 0);
+    assert(has(&v, "WHAT   SET") && has(&v, "PLACE  SET 3") && has(&v, "LOADS A SET"));
     view_menu(&v, 0, 0, AC_INIT, 0, "", 0);
     assert(has(&v, "WHAT   DRUMS") && has(&v, "TO DEFAULTS"));
-    view_menu(&v, 1, 1, AC_CLEAR, 2, "SET IN USE", 1);
+    view_menu(&v, 1, 1, AC_CLEAR, 2, "A SET", 1);
     assert(has(&v, "WAIT: STILL SAVING"));
     for (int action = AC_SAVE; action <= AC_INIT; action++)
         for (int set = 0; set < 2; set++)

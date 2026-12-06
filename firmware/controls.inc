@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The panel (panel.h says what everything means; this applies it). Home: K1..K4 cutoff, resonance, timbre, colour,
 // SELECT filter envelope, PRESETS the part's sound. ENV, LFO and FX open their pages, HOME goes back. EDIT held turns
-// the black keys into functions (part, pitch page, voice mode). SAVE twice keeps a sound. OCT- / OCT+ shift the keys.
-// HOME held shows the sets: the first eight white keys load them. SAVE does all saving (a sound, or a set). On the drums the first
+// the black keys into functions (part, pitch page, voice mode). OCT- / OCT+ shift the keys.
+// HOME held shows the sets: the first eight white keys load them. SAVE opens the menu: save, load, clear or init a sound, a
+// set or a pattern. ARP, SEQ and PLAY/STOP are the arpeggiator and the sequencer. On the drums the first
 // eight white keys hit the lanes, K1..K4 shape the lane last hit (a second layer with SEL), PRESETS picks the kit.
 #define FLASH_MS 600u                              // how long a slot shows what happened
 #define NOTE_MS 1500u                              // how long the screen says a sound was not saved
@@ -277,13 +278,13 @@ static void view_build(view_t *v)
         int i = 0;
         held[0] = 0;
         if (panel.pat) {
-            const char *from = "USED";
+            const char *from = "A PATTERN";
             if ((bankpat_used >> (panel.place & 15)) & 1u)
                 for (; (held[i] = from[i]) != 0; i++)
                     ;
         } else if (panel.set) {
             if (set_used(panel.place % 8 + 1))
-                for (const char *from = "SET IN USE"; (held[i] = from[i]) != 0; i++)
+                for (const char *from = "A SET"; (held[i] = from[i]) != 0; i++)
                     ;
         } else if (selected != MIDI_DRUMS) {
             const soundlist_t list = sound_list(&bank, selected);

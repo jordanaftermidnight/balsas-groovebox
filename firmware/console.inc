@@ -84,8 +84,13 @@ static void status(void)
     puts_("\r\n");
 }
 
+#ifndef FM1_DEBUG
+#define FM1_DEBUG 0                                   // a release build: only p, c and h answer (tools/build.py --debug for the rest)
+#endif
+
 static void command(char c)
 {
+#if FM1_DEBUG
     if (c >= '0' && c <= '4') {                       // 0..4 extra voices, to measure the load
         bench_set(c - '0');
         return;
@@ -164,9 +169,14 @@ static void command(char c)
         puts_("second core: memory check spoiled\r\n");
         return;
     }
+#endif
     switch (c) {
     case 'h':
+#if FM1_DEBUG
         puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, D dense pattern on, E off, A arpeggiators on, a off, 0-4 test voices\r\n");
+#else
+        puts_("p status, c crash record\r\n");
+#endif
         break;
     case 'p':
         status();
@@ -180,6 +190,7 @@ static void command(char c)
         puthex("pc=", fm1_crash.pc); puthex("rets=", fm1_crash.rets); puthex("emu=", fm1_crash.emu);
         puts_("\r\n");
         break;
+#if FM1_DEBUG
     case 'u':
         puts_("UBOOT\r\n");
         go_update_mode();
@@ -197,6 +208,9 @@ static void command(char c)
         puts_("late crash test: two boots crash after 3 s, then update mode\r\n");
         guard_arm_crash(&guard, 1);
         go_reboot();
+        break;
+#endif
+    default:
         break;
     }
 }

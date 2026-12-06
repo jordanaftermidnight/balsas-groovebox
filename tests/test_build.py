@@ -10,7 +10,10 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "bsp" / "tools")]
 import build  # noqa: E402
 import fm1_install  # noqa: E402
 
-REF = ROOT / "felucca" / "build" / "loader"          # the loader built and installed on this unit
+REF = ROOT / "felucca" / "build" / "loader"          # the loader built and installed on this unit (not in the repository)
+if not REF.exists():
+    print("test_build: skipped: the reference loader (felucca/build/loader) is not here")
+    sys.exit(0)
 
 
 def test_wrap_matches_known_good():
