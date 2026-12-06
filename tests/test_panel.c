@@ -343,7 +343,24 @@ static void drums_lock_ids_follow_sel(void) {
     assert(is(panel_route(&p, 1, 1, 0), R_STEP, SD_VELOCITY));
     p.held = 0; assert(is(panel_route(&p, 2, 1, 0), R_SEQ, SQK_LENGTH));
 }
+static void rec_press_is_pa_rec_on_every_page(void) {
+    for (int drums = 0; drums < 2; drums++)
+        for (int page = PG_HOME; page <= PG_SEQ; page++) {
+            panel_t p = {(uint8_t)page, 3, 1, 2, 0, 0};
+            assert(panel_press(&p, BT_REC, drums) == PA_REC && p.page == page && p.place == 3 && p.set == 1 && p.action == 2);
+        }
+}
+static void arp_is_rest_only_in_step_record(void) {
+    for (int drums = 0; drums < 2; drums++) {
+        panel_t p = home();
+        assert(panel_press(&p, BT_ARP, drums) == PA_NONE);
+        p.rec_step = 1;
+        assert(panel_press(&p, BT_ARP, drums) == PA_REST && p.page == PG_HOME);
+    }
+}
 int main(void) {
+    rec_press_is_pa_rec_on_every_page();
+    arp_is_rest_only_in_step_record();
     seq_knobs_with_a_step_held();
     drums_lock_ids_follow_sel();
     seq_opens_and_closes_its_page();

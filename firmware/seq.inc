@@ -10,7 +10,7 @@ static void seq_apply_locks(void);
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
 static volatile uint8_t seq_running;
-static uint8_t rec_free;                              // record mode: 0 snapped to steps, 1 keeping your timing
+static seqrec_t seqrec;                               // REC: armed, step record cursor, the record mode (free: keeping your timing)
 static volatile uint32_t seq_ticks;
 
 static void seq_init(void)
@@ -18,6 +18,7 @@ static void seq_init(void)
     sq_clear(&pattern);
     se_init(&stepedit);
     seq_running = seq_request = 0;
+    seqrec.cursor = seqrec.armed = seqrec.step_mode = seqrec.free = 0;
 }
 
 static void seq_play(const sq_event_t *e)             // in the audio interrupt, as MIDI notes are
@@ -92,4 +93,5 @@ static void seq_panic(void)
 {
     gb_panic();
     seq_request = 2;
+    seqrec.cursor = 0;
 }

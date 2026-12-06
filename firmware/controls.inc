@@ -91,6 +91,35 @@ static int seq_edit_step(int kind, int id, int steps)
     return done;
 }
 
+// REC: a key played, or a knob turned, goes into the pattern. Pos and write in one stretch, so the tick cannot move between.
+static void rec_key(int drum, int lane, int note)
+{
+    uint32_t f;
+    if (!seqrec.armed || panel.page == PG_SEQ)
+        return;
+    f = irq_save();
+    if (seq_running) {
+        if (drum)
+            sr_hit(&seqrec, &pattern, lane, player.pos[SQ_DRUMS], 100);
+        else
+            sr_note(&seqrec, &pattern, selected, player.pos[selected], note, 100);
+    } else if (drum) {
+        sr_hit_step(&seqrec, &pattern, lane, 100);
+    } else {
+        sr_step_note(&seqrec, &pattern, selected, note);
+    }
+    irq_restore(f);
+}
+static void rec_knob(int track, int id, int value)   // motion record: a lock on the step under the playhead
+{
+    uint32_t f;
+    if (!seqrec.armed || !seq_running || panel.page == PG_SEQ)
+        return;
+    f = irq_save();
+    sr_lock(&pattern, track, player.pos[track >= SQ_DRUMS ? SQ_DRUMS : track], id, value);
+    irq_restore(f);
+}
+
 // hold a step and press SEQ: its detail and locks go back to the defaults
 static void seq_reset_step(void)
 {
@@ -198,7 +227,7 @@ static void view_build(view_t *v)
         }
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
-        view_seq_rec(v, rec_free, 0);
+        view_seq_rec(v, seqrec.free, seqrec.armed ? (seq_running ? 1 : 2) : 0);
         if (held >= 0) {
             int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
             if (track == SQ_DRUMS) {
@@ -325,6 +354,7 @@ static void select_part(int part)
     if ((part == MIDI_DRUMS && panel.page != PG_SEQ) || panel.page == PG_SAVE)
         panel_home(&panel);
     stepedit.held = stepedit.acted = 0;               // what was held belonged to the other part
+    seqrec.cursor = 0;
     se_page(&stepedit, 0, pattern.length[part == MIDI_DRUMS ? SQ_DRUMS : part]);   // and its page may not exist here
     screen_dirty = 1;
 }
@@ -551,6 +581,13 @@ static int button_pressed(int button, uint32_t now)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
     } else if (r == PA_PLAY) {
         seq_request = seq_running ? 2 : 1;           // the audio interrupt starts or stops it
+    } else if (r == PA_REC) {
+        seqrec.armed = !seqrec.armed;
+        seqrec.cursor = 0;
+    } else if (r == PA_REST) {
+        uint32_t f = irq_save();
+        sr_rest(&seqrec, &pattern, seq_track());
+        irq_restore(f);
     } else if (r == PA_UNDO || r == PA_REDO) {
         if (history_move(r == PA_REDO) < 0)
             undo_wait_until = now + NOTE_MS;
@@ -566,9 +603,12 @@ static int turn_apply(int encoder, int steps, int sel)
     r = panel_route(&panel, encoder, drums, sel);
     int dir = steps > 0 ? 1 : -1, n;
     switch (r.kind) {
-    case R_PARAM:
-        patch_change(selected, r.id, param_apply(r.id, *patch_field(selected, r.id), steps));
+    case R_PARAM: {
+        const int v = param_apply(r.id, *patch_field(selected, r.id), steps);
+        patch_change(selected, r.id, v);
+        rec_knob(selected, r.id, v);
         break;
+    }
     case R_PAGE:
         panel_turn_page(&panel, dir);
         break;
@@ -581,6 +621,7 @@ static int turn_apply(int encoder, int steps, int sel)
         break;
     case R_DRUM:
         drum_change(last_lane, r.id, knob_apply(*drum_value(last_lane, r.id), steps));
+        rec_knob(SQ_DRUMS + (int)last_lane, r.id, *drum_value(last_lane, r.id));
         break;
     case R_PLACE:
         if (!panel.set && drums)
@@ -608,7 +649,7 @@ static int turn_apply(int encoder, int steps, int sel)
     case R_LOCK:
         return seq_edit_step(r.kind, r.id, steps);
     case R_RECMODE:
-        rec_free = steps > 0;
+        seqrec.free = steps > 0;
         break;
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))
@@ -700,6 +741,12 @@ static void leds_poll(void)
     in.running = seq_running;
     in.steps = se_lights(&stepedit, &pattern, seq_track());
     in.valid = se_valid(&stepedit, &pattern, seq_track());
+    in.rec = seqrec.armed ? (uint8_t)(seq_running ? 1 : 2) : 0;
+    in.cursor_plus1 = 0;
+    if (in.rec == 2) {
+        const int at = (int)seqrec.cursor - stepedit.page * 16;
+        in.cursor_plus1 = (uint8_t)(at >= 0 && at < 16 ? at + 1 : 0);
+    }
     in.lane_plus1 = selected == MIDI_DRUMS ? (uint8_t)(stepedit.lane + 1) : 0;
     in.playhead = -1;
     if (seq_running) {                               // the step key of the page that is playing
@@ -772,13 +819,16 @@ static void controls_poll(uint32_t now)
                 uint32_t f = irq_save();
                 gb_drum_hit(lane, 100);
                 irq_restore(f);
+                rec_key(1, lane, 0);
                 last_lane = (uint32_t)lane;
                 changed = 1;
             }
         } else {
             int n = notemap_on(&key_map, (int)i, scale_key(&scaling, (int)i, oct.octave));
-            if (n >= 0)                              // FOLD: a black key plays nothing
+            if (n >= 0) {                            // FOLD: a black key plays nothing
                 part_on(selected, n, 100);
+                rec_key(0, 0, n);
+            }
         }
     }
     if (panel.page == PG_SEQ) {                      // the step view: OCT- and OCT+ turn its pages
@@ -794,7 +844,7 @@ static void controls_poll(uint32_t now)
         changed |= panel_home_held(&panel);          // HOME cancels SAVE, however long it is held
         hit &= ~(1u << BT_SAVE);                     // and SAVE does nothing meanwhile
     }
-    for (w = BT_FX; w <= BT_PLAY; w++)
+    for (w = BT_FX; w <= BT_REC; w++)
         if ((hit & (1u << w)) && w != BT_HOME)
             changed |= button_pressed(w, now);
     for (i = 0; i < FM1_NENC; i++) {
@@ -833,6 +883,13 @@ static void controls_poll(uint32_t now)
             if (panel.page == PG_GLO || panel.page == PG_DELAY || panel.page == PG_SEQ)
                 changed = 1;
         }
+    }
+    panel.rec_step = seqrec.armed && !seq_running;
+    {
+        static uint8_t was_running;
+        if (was_running && !seq_running)
+            seqrec.cursor = 0;                       // a stop puts step record's cursor back
+        was_running = seq_running;
     }
     if (panel.page != PG_SEQ)
         stepedit.held = stepedit.acted = 0;          // leaving the view lets go of what was held

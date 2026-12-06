@@ -125,7 +125,21 @@ static void play_is_green_while_running(void) {
     in.running = 1; run(); assert(lit(LED_PLAY_GREEN) && dark(12));
     fresh(); in.page = PG_SEQ; run(); assert(lit(11));                              /* SEQ lit while its page is open */
 }
+static void rec_is_red_while_armed_and_blinks_in_step_record(void) {
+    fresh(); run(); assert(glow(BT_REC) && !lit(BT_REC));
+    in.rec = 1; in.blink = 0; run(); assert(lit(BT_REC)); in.blink = 1; run(); assert(lit(BT_REC));
+    in.rec = 2; in.blink = 1; run(); assert(lit(BT_REC)); in.blink = 0; run(); assert(!lit(BT_REC) && glow(BT_REC));
+}
+static void cursor_shows_on_the_step_row_in_step_record(void) {
+    const int white[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+    fresh(); in.seq = 1; in.valid = 0xFFFF; in.playhead = -1; in.steps = 0x0001; in.rec = 2; in.cursor_plus1 = 4; in.blink = 1; run();
+    assert(lit(KEY(white[3])) && glow(KEY(white[1])) && !lit(KEY(white[1])));
+    in.blink = 0; run(); assert(!lit(KEY(white[3])) && glow(KEY(white[3])) && lit(KEY(white[0])));
+    in.rec = 1; in.blink = 1; run(); assert(!lit(KEY(white[3])));                                  /* only in step record */
+}
 int main(void) {
+    rec_is_red_while_armed_and_blinks_in_step_record();
+    cursor_shows_on_the_step_row_in_step_record();
     step_view_shows_the_steps();
     play_is_green_while_running();
     effect_and_filter_pages_light_their_buttons();

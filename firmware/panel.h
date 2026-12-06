@@ -18,10 +18,10 @@ enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM, GL_WAIT };            // GL_WAIT: on S
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 // the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
-// back: the page open before SEQ (its knobs are what a held step locks); held: a step key is down in the step view
-typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held; } panel_t;
+// rec_step: step record is on (ARP is REST then); back: the page open before SEQ (its knobs are what a held step locks); held: a step key is down in the step view
+typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held, rec_step; } panel_t;
 enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
-enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY };
+enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY, PA_REC, PA_REST };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
 static int panel_fx_page(int page) { return page >= PG_SENDS && page <= PG_CHORUS; }
@@ -41,6 +41,10 @@ static int panel_press(panel_t *p, int button, int drums) {
         return button == BT_SEL ? PA_UNDO : PA_REDO;
     if (button == BT_PLAY)                           // start or stop: whatever page is open
         return PA_PLAY;
+    if (button == BT_REC)
+        return PA_REC;
+    if (button == BT_ARP)                            // REST in step record, else nothing yet
+        return p->rec_step ? PA_REST : PA_NONE;
     if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX && button != BT_SEQ)
         return PA_NONE;
     switch (button) {

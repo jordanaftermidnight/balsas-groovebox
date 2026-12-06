@@ -22,6 +22,7 @@ typedef struct {
     uint16_t steps, valid;                       // the step view: bit i = step key i is on; is inside the length
     int8_t playhead;                             // the playing step key, -1 none
     uint8_t seq, running, lane_plus1;            // the step view is open; the sequencer runs; the drum lane + 1
+    uint8_t rec, cursor_plus1;                   // REC: 0 off, 1 armed while running, 2 step record; its cursor step key + 1
 } led_in_t;
 typedef struct { uint64_t lit, glow; } leds_t;
 
@@ -41,7 +42,7 @@ static void leds_work(const led_in_t *in, leds_t *out) {
             const int step = se_step_of_key(n);
             if (step >= 0) {
                 int on = (in->steps >> step) & 1;
-                if (in->playhead == step)
+                if (in->playhead == step || (in->rec == 2 && in->cursor_plus1 == step + 1 && in->blink))
                     on = !on;                    // the playing step shows the opposite of its state
                 if (!((in->valid >> step) & 1))
                     ;                            // past the lane's length: dark
@@ -92,6 +93,8 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_GLO;
     else if (in->page == PG_SEQ)
         lit |= (uint64_t)1 << BT_SEQ;
+    if (in->rec == 1 || (in->rec == 2 && in->blink))      // REC is red while armed, and blinks in step record
+        lit |= (uint64_t)1 << BT_REC;
     if (in->octave < 0)
         lit |= (uint64_t)1 << BT_OCT_DOWN;
     else if (in->octave > 0)
