@@ -115,7 +115,34 @@ that is playing flips as it passes. The black keys do not play.
 | Length of this lane | K1 (1 to 64 steps). The parts may differ in length; the drums have one length for all eight sounds. |
 | Swing | K2 (50 to 75): every second step later. |
 
-The screen shows the tempo, the part or lane, the page and length, and the held step's number and note.
+**Hold a step to shape it.** The step must be on. While you hold it, the screen shows its settings (VEL, LEN, P for
+probability, R for ratchet, N for nudge, and its first lock).
+
+| Hold the step and | To set |
+|---|---|
+| turn ALGORITHM | velocity |
+| turn SELECT | length (not on drums: a hit has none) |
+| turn PRESETS | probability: how often the step plays (100 always) |
+| hold SEL and turn ALGORITHM | ratchet: 1 to 4 hits in the step |
+| hold SEL and turn SELECT | nudge: the step plays a little early or late (up to 11 ticks) |
+| turn K1 to K4 | **lock** that setting for this step |
+| press SEQ | put the step's settings and locks back to the defaults |
+
+A **lock** gives a setting a different value on that step only: a cutoff, a decay, a drum's tune. K1 to K4 lock what they
+do on the page you came from (HOME's cutoff, resonance, timbre and colour; the envelope page's four; FX sends; on the
+drums the lane's knobs, with SEL for the second layer). A synth step holds up to 4 locks, a drum hit 2. The value
+returns to the sound's own when the next step of that lane plays without that lock, and when you stop.
+
+**Recording.** **REC** arms recording (it is red). The setting for how it keeps your timing is **K3** in the step view:
+SNAP puts a note on the nearest step; FREE keeps your timing as nudge. It is not saved yet.
+- **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
+  the drums lane). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
+- **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor
+  blinks in the step view. **ARP** is a rest. A stop puts the cursor back at step 1. Ties are not there yet.
+
+Recording over a step replaces its note; its other settings stay.
+
+The screen shows the tempo, the part or lane, the page and length, the record mode and the held step.
 
 Following a clock: the sequencer ticks stay locked to MIDI clock, not only to its tempo, so it does not drift.
 
@@ -123,8 +150,8 @@ While the sequencer runs, **nothing is written to memory** (saves, the autosave,
 pattern. They wait for STOP. A note you play on a part the pattern also plays shares its voice: the same pitch from both
 ends each other, and the sustain pedal holds the pattern's notes too.
 
-For now the pattern lives in working memory only: **it is lost at power off**. Locks, ratchets, probability, nudge,
-recording and saving come in the next builds. CC 120 (all sound off) stops the sequencer; CC 123 and a USB unplug only
+For now the pattern lives in working memory only: **it is lost at power off**. Saving, patterns per set and following
+Push's start and stop come in the next build. CC 120 (all sound off) stops the sequencer; CC 123 and a USB unplug only
 let the notes go.
 
 ## Effects

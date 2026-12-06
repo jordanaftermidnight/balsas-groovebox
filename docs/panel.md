@@ -16,10 +16,10 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 | 7 | GLO | no |
 | 8 | HOME | tap: view; hold: slots |
 | 9 | SAVE | no |
-| 10 | ARP | no |
+| 10 | ARP | REST while step record is on, else nothing yet |
 | 11 | SEQ | the step view (page PG_SEQ) |
 | 12 | PLAY/STOP | starts and stops the sequencer |
-| 13 | REC | no |
+| 13 | REC | arms recording (red); blinks in step record |
 
 Bits 0 to 3 and 8 identified 2026-12-03/04; the other nine 2026-12-05.
 
