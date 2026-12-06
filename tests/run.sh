@@ -41,5 +41,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_seq tests/test_seq.
 build/test_seq
 cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_stepedit tests/test_stepedit.c
 build/test_stepedit
+cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_stepdetail tests/test_stepdetail.c
+build/test_stepdetail
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
