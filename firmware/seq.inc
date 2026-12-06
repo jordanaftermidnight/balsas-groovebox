@@ -15,6 +15,12 @@ static void seq_release_locked(int track) { seq_unlock |= track >= SQ_DRUMS ? 0x
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
 static volatile uint8_t seq_running;
+static uint8_t pat_buf[PAT_PAYLOAD];                  // packed patterns on their way to or from the flash (main loop only)
+static pu_t pat_undo;                                 // the pattern before the last load, init or clear
+static volatile uint32_t pattern_edits;               // counts every change to the pattern, for the autosave
+static uint8_t pattern_unsaved;
+static uint8_t seq_sync = SYNC_CLOCK;                 // SYNC_OWN, SYNC_CLOCK or SYNC_START
+static void pattern_touched(void) { pattern_edits++; pattern_unsaved = 1; }
 static seqrec_t seqrec;                               // REC: armed, step record cursor, the record mode (free: keeping your timing)
 static volatile uint32_t seq_ticks;
 

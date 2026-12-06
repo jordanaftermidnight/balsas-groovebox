@@ -36,10 +36,68 @@ static void seq_key(int down, int key, int note)      // main loop
     else
         se_key_up(&stepedit, &pattern, seq_track(), key);
     seq_release_locked(seq_track());                  // a step may have gone: no lock stays on for it
+    pattern_touched();
     irq_restore(f);
 }
 
 static int seq_length(void) { return pattern.length[seq_track()]; }
+
+// The pattern is replaced (a set loaded, the bank, init, undo): the notes and locks of the old one go with it.
+// Call inside an irq_save stretch.
+static void pattern_replaced_locked(void)
+{
+    seq_unlock = 0x1FFFu;
+    stepedit.held = stepedit.acted = 0;
+    se_page(&stepedit, 0, pattern.length[seq_track()]);
+    seqrec.cursor = 0;
+}
+
+// len > 0: unpack that; 0: an empty pattern. The old one is kept for undo. 1 = done, 0 = the bytes were no pattern
+// (then the old one stays).
+static int pattern_load_packed(const uint8_t *p, int len)
+{
+    uint32_t f;
+    int ok = 1;
+    pu_keep(&pat_undo, &pattern);
+    f = irq_save();
+    if (len > 0)
+        ok = pp_unpack(&pattern, p, len);
+    else
+        sq_clear(&pattern);
+    if (!ok && pat_undo.len > 0)
+        pp_unpack(&pattern, pat_undo.data, pat_undo.len);
+    pattern_replaced_locked();
+    irq_restore(f);
+    pattern_touched();
+    return ok;
+}
+
+// the previous pattern back, or (pressed again) the one it replaced. 1 = something changed
+static int pattern_undo(void)
+{
+    uint32_t f = irq_save();
+    const int ok = pu_swap(&pat_undo, &pattern, pat_buf);
+    if (ok)
+        pattern_replaced_locked();
+    irq_restore(f);
+    if (ok)
+        pattern_touched();
+    return ok;
+}
+
+// a set's pattern, from where its write still waits or from the flash; none stored: the pattern stays as it is
+static void pattern_load_set(int slot)
+{
+    if (pending.slot == slot && !pending.clear && pending_patlen > 0) {
+        pattern_load_packed(pending_pat, pending_patlen);
+        return;
+    }
+    if (flash_ok) {
+        const int n = pat_read(&st_io, PAT_SET1 + slot - 1, pat_buf, (int)sizeof pat_buf);
+        if (n > 0)
+            pattern_load_packed(pat_buf, n);
+    }
+}
 
 // the step held in the step view (its number in the lane), -1 if none or beyond the lane
 static int seq_held_step(void)
@@ -86,8 +144,10 @@ static int seq_edit_step(int kind, int id, int steps)
             }
         }
     }
-    if (done)
+    if (done) {
         stepedit.acted |= stepedit.held;
+        pattern_touched();
+    }
     irq_restore(f);
     return done;
 }
@@ -109,6 +169,7 @@ static void rec_key(int drum, int lane, int note)
     } else {
         sr_step_note(&seqrec, &pattern, selected, note);
     }
+    pattern_touched();
     irq_restore(f);
 }
 static void rec_knob(int track, int id, int value)   // motion record: a lock on the step under the playhead
@@ -117,7 +178,8 @@ static void rec_knob(int track, int id, int value)   // motion record: a lock on
     if (!seqrec.armed || !seq_running || panel.page == PG_SEQ)
         return;
     f = irq_save();
-    sr_lock(&pattern, track, player.pos[track >= SQ_DRUMS ? SQ_DRUMS : track] - 1, id, value);
+    if (sr_lock(&pattern, track, player.pos[track >= SQ_DRUMS ? SQ_DRUMS : track] - 1, id, value))
+        pattern_touched();
     irq_restore(f);
 }
 
@@ -135,6 +197,7 @@ static void seq_reset_step(void)
         sd_step_reset(&pattern.synth[track][step]);
     stepedit.acted |= stepedit.held;
     seq_release_locked(track);
+    pattern_touched();
     irq_restore(f);
 }
 
@@ -383,6 +446,7 @@ static void slot_load(int slot, uint32_t now)
     state_from_slot(&s, &current);
     select_part(s.selected);                         // releases keys held on the old part
     state_apply(&s);
+    pattern_load_set(slot);
     current_slot = (uint8_t)slot;
     state_changed = 1;
     step_if_changed(ST_LOAD);
@@ -409,12 +473,19 @@ static int home_poll(uint32_t now)
         state_t s;
         int o = pending_take(&pending, save_held(music_on(), gb_fx_ringing(), save_wait), &s);
         if (o && pending.clear) {
-            slot_flash(o, state_erase(o) ? RED : GRN, ms);
+            const int bad = state_erase(o);
+            pattern_flash_clear(PAT_SET1 + o - 1);
+            slot_flash(o, bad ? RED : GRN, ms);
             redraw = 1;
         } else if (o) {
             if (state_write(o, &s)) {
                 slot_flash(o, RED, ms);
             } else {
+                if (pending_patlen > 0 && !pending.restore) {
+                    if (pattern_flash_write(PAT_SET1 + o - 1, pending_pat, pending_patlen))
+                        slot_flash(o, RED, ms);
+                    pending_patlen = 0;
+                }
                 if (pending_makes_current(&pending)) {
                     current_slot = (uint8_t)o;
                     state_changed = 1;               // the autosave remembers the slot in use
@@ -496,6 +567,7 @@ static int set_action(int action, int slot, uint32_t now)
         state_capture(&current);
         state_init(&s, &current, &bank);
         state_apply(&s);
+        pattern_load_packed(0, 0);
         current_slot = 0;
         step_if_changed(ST_INIT);
     } else if (pending_blocks(&pending, slot) || (action != AC_SAVE && !set_used(slot))) {
@@ -508,12 +580,17 @@ static int set_action(int action, int slot, uint32_t now)
     } else if (action == AC_CLEAR) {
         step_take(ST_CLEAR, 2, 0, slot);
         pending_clear_request(&pending, slot);
+        pending_patlen = 0;
         if (current_slot == slot)
             current_slot = 0;
     } else {
         step_take(ST_SAVE, 2, 0, slot);
+        const int n = pp_pack(&pattern, pending_pat, PP_MAX);
+        if (n < 0)
+            return 0;                                // too full to keep: nothing is saved, the menu stays
         state_capture(&s);                           // as it is now; written when nothing sounds
         pending_request(&pending, slot, &s);
+        pending_patlen = n;
         return 1;
     }
     state_changed = 1;
@@ -572,6 +649,10 @@ static int button_pressed(int button, uint32_t now)
     int r;
     if (button == BT_SEQ && panel.page == PG_SEQ && seq_held_step() >= 0) {
         seq_reset_step();                            // a step is held: SEQ resets it, the view stays
+        return 1;
+    }
+    if (button == BT_SEQ && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
+        pattern_undo();                              // EDIT + SEQ: the pattern before the last load, init or clear; again: redo
         return 1;
     }
     r = panel_press(&panel, button, selected == MIDI_DRUMS);
@@ -641,9 +722,11 @@ static int turn_apply(int encoder, int steps, int sel)
             pattern.length[seq_track()] = (uint8_t)(len < 1 ? 1 : len > SQ_STEPS ? SQ_STEPS : len);
             se_page(&stepedit, 0, pattern.length[seq_track()]);
             seq_release_locked(seq_track());
+            pattern_touched();
         } else {
             int sw = pattern.swing + steps;
             pattern.swing = (uint8_t)(sw < 50 ? 50 : sw > 75 ? 75 : sw);
+            pattern_touched();
         }
         irq_restore(f);
         break;
@@ -653,6 +736,7 @@ static int turn_apply(int encoder, int steps, int sel)
         return seq_edit_step(r.kind, r.id, steps);
     case R_RECMODE:
         seqrec.free = steps > 0;
+        state_changed = 1;
         break;
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))

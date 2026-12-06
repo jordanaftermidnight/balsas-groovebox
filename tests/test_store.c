@@ -656,7 +656,24 @@ static void a_restoring_write_does_not_become_the_set_in_use(void) {
     assert(pending_makes_current(&q));
 }
 
+static void version_7_records_load_with_snap_and_clock(void) {
+    blank();
+    state_t a = sample(2), out;
+    a.save_wait = 1;
+    assert(store_write_record(&io, STORE_BASE + 3 * 2 * 4096, 0, 7, 7, (const uint8_t *)&a, offsetof(state_t, rec_free)) == 0);
+    assert(store_load(&io, 3, &out) && out.rec_free == 0 && out.seq_sync == SYNC_CLOCK && out.save_wait == 1);
+}
+static void state_record_carries_record_mode_and_sync(void) {
+    blank();
+    state_t a = sample(1), out;
+    a.rec_free = 1; a.seq_sync = SYNC_START;
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 1 && out.seq_sync == SYNC_START);
+    a.rec_free = 9; a.seq_sync = 77;                              // junk is brought into range
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 1 && out.seq_sync == SYNC_CLOCK);
+}
 int main(void) {
+    version_7_records_load_with_snap_and_clock();
+    state_record_carries_record_mode_and_sync();
     a_restoring_write_does_not_become_the_set_in_use();
     init_set_is_the_first_power_on();
     init_drums_keeps_the_kit_and_the_rest();

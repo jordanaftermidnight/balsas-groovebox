@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Saving on the unit (store.h): the state the panel and MIDI change, kept as an autosave and eight slots. A write
 // mutes the audio: the flash cannot be read while it is written, and the sound's code runs from it.
-static int st_inside(uint32_t off, uint32_t n) { return FL_IN(off, n, SOUNDS_BASE, STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR); }
+static int st_inside(uint32_t off, uint32_t n) { return FL_IN(off, n, PAT_BASE, STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR); }
 static int st_read(uint32_t off, void *dst, uint32_t n)
 {
     return st_inside(off, n) ? ota_fread(off, dst, n) : -1;   // update.inc: 256-byte windows, interrupts off
@@ -29,6 +29,37 @@ static uint32_t saves, store_err;
 static uint8_t bank_dirty;                            // own sounds changed in RAM, not yet written
 static uint8_t save_wait;                             // GLO: a SAVE press waits for echoes too
 
+// The patterns in the flash (patstore.h). Like every write these mute the audio and run only while nothing sounds.
+static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
+static int pending_patlen;                            // its length; 0: none to write
+
+static int pattern_flash_write(int slot, const uint8_t *packed, int len)   // 0 = written
+{
+    int rc = -1;
+    if (flash_ok) {
+        audio_mute();
+        rc = pat_write(&st_io, slot, packed, len);
+        audio_unmute();
+    }
+    if (rc)
+        store_err++;
+    else
+        saves++;
+    return rc;
+}
+static int pattern_flash_clear(int slot)
+{
+    int rc = -1;
+    if (flash_ok) {
+        audio_mute();
+        rc = pat_clear(&st_io, slot);
+        audio_unmute();
+    }
+    if (rc)
+        store_err++;
+    return rc;
+}
+
 static void state_capture(state_t *s)
 {
     uint32_t p, f;
@@ -44,6 +75,8 @@ static void state_capture(state_t *s)
     st_copy(s->fx, fx_now, FX_COUNT);
     s->bpm = tempo.manual;                            // the knob's: a clocked tempo is never saved
     s->save_wait = save_wait;
+    s->rec_free = seqrec.free;
+    s->seq_sync = seq_sync;
     for (p = 0; p < GB_PARTS; p++) {
         patch_values_locked((int)p, v);
         state_set_part(s, (int)p, v, &browse[p]);
@@ -67,6 +100,8 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     drums_apply(s);
     st_copy(fx_now, s->fx, FX_COUNT);
     save_wait = s->save_wait;
+    seqrec.free = s->rec_free;
+    seq_sync = s->seq_sync;
     {
         uint32_t f = irq_save();
         tempo_set(&tempo, s->bpm);
@@ -149,12 +184,26 @@ static void store_boot(void)                          // after midi_init (the de
         current_slot = s.slot;
     }
     state_capture(&autosaved);
+    {
+        const int n = pat_read(&st_io, PAT_CURRENT, pat_buf, (int)sizeof pat_buf);
+        if (n > 0)
+            pp_unpack(&pattern, pat_buf, n);          // a damaged one reads as empty
+    }
 }
 
 // Every pass of the main loop: write the autosave once the changes have settled and it is quiet.
 static void store_autosave(int changed, uint32_t now)
 {
+    static autosave_t pautos;
+    static uint32_t seen_edits;
     state_t s;
+    const int edited = pattern_edits != seen_edits;
+    seen_edits = pattern_edits;
+    if (autosave_due(&pautos, edited, music_on(), gb_fx_ringing(), now) && pattern_unsaved) {
+        const int n = pp_pack(&pattern, pat_buf, PP_MAX);
+        if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n))
+            pattern_unsaved = 0;
+    }
     if (!autosave_due(&autos, changed, music_on(), gb_fx_ringing(), now))
         return;
     state_capture(&s);

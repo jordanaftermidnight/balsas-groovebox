@@ -14,7 +14,7 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 7u
+#define STORE_VERSION 8u
 #define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
 #define STORE_EXT (SP_STORED - 11)                 // the sound settings added after version 3
@@ -25,6 +25,9 @@
 // Version 1 ends after rsv; version 2 adds the drums, version 3 their shaping, version 4 the newer sound settings and
 // each part's place in the sound list with its EDITED sound, version 5 parts 5 and 6, version 6 shapes and the scale, version 7 sends, effects and tempo. Later versions only append: older firmware reads the part
 // it knows.
+// the sequencer's sync: its own clock, locked to MIDI clock, or that and Push's start and stop
+enum { SYNC_OWN, SYNC_CLOCK, SYNC_START };
+
 typedef struct {
     uint8_t selected, slot;
     uint8_t patch[3][11];                         // gb_patch_t's fields in order
@@ -45,6 +48,7 @@ typedef struct {
     uint8_t send[5][SENDS], edit_send[5][SENDS];  // each synth part's sends, and its EDITED sound's
     uint8_t fx[FX_COUNT], bpm;                    // the shared effects and the knob's tempo
     uint8_t save_wait;                            // a SAVE press waits for: 0 notes, 1 the effects' echoes too
+    uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (0 snap, 1 free) and sync
 } state_t;
 
 typedef struct {
@@ -103,6 +107,7 @@ static void state_defaults(state_t *s) {
     state_drum_defaults(s);
     st_copy(s->fx, FX_DEFAULT, FX_COUNT);
     s->bpm = BPM_DEFAULT;
+    s->seq_sync = SYNC_CLOCK;
 }
 
 static void state_clamp(state_t *s) {
@@ -172,6 +177,9 @@ static void state_clamp(state_t *s) {
         s->shape3[p] = param_clamp(SP_SHAPE, s->shape3[p]);
         s->edit_shape[p] = param_clamp(SP_SHAPE, s->edit_shape[p]);
     }
+    s->rec_free = s->rec_free != 0;
+    if (s->seq_sync > SYNC_START)
+        s->seq_sync = SYNC_CLOCK;
 }
 
 static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) { return kit_crc_add(c, p, n); }   // CRC-32
@@ -343,6 +351,8 @@ static void state_from_slot(state_t *loaded, const state_t *current) {
     int p;
     st_copy(loaded->edit_send, current->edit_send, sizeof loaded->edit_send);
     loaded->save_wait = current->save_wait;     // how the instrument saves, not part of a set
+    loaded->rec_free = current->rec_free;       // nor how it records and syncs
+    loaded->seq_sync = current->seq_sync;
     for (p = 0; p < 3; p++) {
         loaded->changed[p] = 0;
         loaded->has_edit[p] = current->has_edit[p];
@@ -431,6 +441,8 @@ static void state_init(state_t *s, const state_t *current, const soundbank_t *ba
     }
     s->selected = current->selected;
     s->save_wait = current->save_wait;
+    s->rec_free = current->rec_free;
+    s->seq_sync = current->seq_sync;
     state_clamp(s);
 }
 

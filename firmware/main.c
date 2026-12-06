@@ -49,6 +49,9 @@
 #include "tempo.h"
 #include "lockmix.h"
 #include "seqrec.h"
+#include "patpack.h"
+#include "patundo.h"
+#include "patstore.h"
 #include "cores.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
