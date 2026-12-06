@@ -214,10 +214,67 @@ static void view_glo(view_t *v, int list_place, const scaling_t *s, int bpm, int
     view_text(v, 7, 0, "SEL UNDO   ENV REDO");
 }
 
+static const char *view_lane_name(int lane) {
+    static const char *const lanes[8] = {"KICK", "SNARE", "CL HAT", "OP HAT", "CLAP", "TOM", "CYMBAL", "RIM"};
+    return lanes[lane & 7];
+}
+
+// "C3" (60), "C#3": middle C is C3. out holds 5.
+static void view_note_name(int note, char out[5]) {
+    static const char *const pc[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    int n = 0, o, i;
+    const char *name;
+    note = note < 0 ? 0 : note > 127 ? 127 : note;
+    name = pc[note % 12];
+    for (i = 0; name[i]; i++)
+        out[n++] = name[i];
+    o = note / 12 - 2;
+    if (o < 0)
+        out[n++] = '-';
+    out[n++] = (char)('0' + (o < 0 ? -o : o));
+    out[n] = 0;
+}
+
+static int view_num(view_t *v, int row, int col, int n) {
+    char t[6];
+    int k = 0;
+    if (n < 0)
+        n = 0;
+    do { t[k++] = (char)('0' + n % 10); n /= 10; } while (n && k < 5);
+    while (k)
+        col = view_text(v, row, col, (char[]){t[--k], 0});
+    return col;
+}
+
+// The step view. list_place as the part list (0 drums); note: the held step's note ("C3", or "ON" / "OFF" for a drum
+// hit); held_step: its number from 0, -1 none.
+static void view_seq(view_t *v, int list_place, int running, int bpm, int lane, int page, int pages, int length,
+                     int swing, const char *note, int held_step) {
+    int c;
+    view_clear(v);
+    view_parts(v, list_place);
+    c = view_text(v, 1, 0, running ? "SEQ PLAY " : "SEQ STOP ");
+    view_text(v, 1, view_num(v, 1, c, bpm), " BPM");
+    if (list_place)
+        view_text(v, 2, view_text(v, 2, 0, "TRACK P"), (char[]){(char)('1' + list_place), 0});
+    else
+        view_text(v, 2, view_text(v, 2, 0, "LANE "), view_lane_name(lane));
+    c = view_num(v, 3, view_text(v, 3, 0, "PAGE "), page + 1);
+    c = view_num(v, 3, view_text(v, 3, c, "/"), pages);
+    view_num(v, 3, view_text(v, 3, c, "  LEN "), length);
+    view_num(v, 4, view_text(v, 4, 0, "SWING "), swing);
+    if (held_step >= 0) {
+        c = view_text(v, 5, 0, "STEP ");
+        if (held_step + 1 < 10)
+            c = view_text(v, 5, c, "0");
+        view_text(v, 5, view_text(v, 5, view_num(v, 5, c, held_step + 1), " "), note);
+    }
+    view_text(v, 6, 0, "K1 LENGTH K2 SWING");
+}
+
 // knob: the four values of the lane's layer on show
 static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *kit, int sel) {
     static const char *const name[2][4] = {{"LEVEL", "TUNE", "DECAY", "FILTER"}, {"DRIVE", "SWEEP", "CRUNCH", "SEND"}};
-    static const char *const lanes[8] = {"KICK", "SNARE", "CL HAT", "OP HAT", "CLAP", "TOM", "CYMBAL", "RIM"};
     int i;
     view_clear(v);
     view_parts(v, 0);
@@ -234,7 +291,7 @@ static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *k
         r->bar = knob[i];
         r->colour = sel ? COL_GREEN : COL_WHITE;
     }
-    view_text(v, 7, view_text(v, 7, 0, "LANE    "), lanes[lane & 7]);
+    view_text(v, 7, view_text(v, 7, 0, "LANE    "), view_lane_name(lane));
 }
 
 static void view_char_at(uint32_t px_x, uint32_t y, char c, uint16_t fg, uint16_t bg, blit_fn blit) {

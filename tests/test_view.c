@@ -280,7 +280,29 @@ static void glo_shows_the_tempo(void) {
     assert(has(&v, "BPM     98") && has(&v, "EXT") && has(&v, "SAVE WAITS ECHOES"));
     assert(has(&v, "SEL:KNOBS  ENV:SOUND"));
 }
+static void seq_view(void) {
+    view_t v; defaults();
+    view_seq(&v, 3, 1, 120, 0, 0, 4, 64, 50, "", -1);
+    assert(has(&v, "SEQ PLAY 120 BPM") && has(&v, "TRACK P4") && has(&v, "PAGE 1/4  LEN 64") && has(&v, "SWING 50")
+           && has(&v, "K1 LENGTH K2 SWING") && !has(&v, "STEP") && v.row[0].mark_from == 9);
+    view_seq(&v, 3, 0, 87, 0, 2, 3, 40, 62, "C3", 4);
+    assert(has(&v, "SEQ STOP 87 BPM") && has(&v, "PAGE 3/3  LEN 40") && has(&v, "SWING 62") && has(&v, "STEP 05 C3"));
+    view_seq(&v, 0, 1, 240, 3, 0, 1, 16, 50, "ON", 0);
+    assert(has(&v, "LANE OP HAT") && has(&v, "STEP 01 ON") && !has(&v, "TRACK"));
+    char t[5];
+    view_note_name(60, t); assert(!strcmp(t, "C3"));
+    view_note_name(61, t); assert(!strcmp(t, "C#3"));
+    view_note_name(0, t); assert(!strcmp(t, "C-2"));
+    view_note_name(127, t); assert(!strcmp(t, "G8"));
+    view_note_name(-5, t); view_note_name(500, t); known(t);
+    for (int place = 0; place < 6; place++)
+        for (int step = -1; step < 64; step += 9) {
+            view_seq(&v, place, place & 1, 40 + place * 40, place, place % 4, 4, 1 + step * 3, 75, "C#8", step);
+            for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+        }
+}
 int main(void) {
+    seq_view();
     effect_pages();
     glo_shows_the_tempo();
     shape_names_the_knobs();

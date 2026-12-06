@@ -278,7 +278,42 @@ static void presets_rests_on_init(void) {
     assert(panel_route(&p, 1, 0, 0).kind == R_ACTION && panel_route(&p, 0, 0, 0).kind == R_KIND);
 }
 
+static void seq_opens_and_closes_its_page(void) {
+    for (int drums = 0; drums < 2; drums++) {
+        panel_t p = home();
+        assert(panel_press(&p, BT_SEQ, drums) == PA_DRAW && p.page == PG_SEQ);
+        assert(panel_press(&p, BT_SEQ, drums) == PA_DRAW && p.page == PG_HOME);
+        panel_press(&p, BT_SEQ, drums); panel_home(&p); assert(p.page == PG_HOME);
+        panel_press(&p, BT_SEQ, drums);
+        assert(panel_press(&p, BT_GLO, drums) == PA_DRAW && p.page == PG_GLO);          /* straight to another page */
+    }
+    panel_t p = home();
+    panel_press(&p, BT_SEQ, 0);
+    assert(panel_press(&p, BT_ENV, 0) == PA_DRAW && p.page == PG_ENV_AMP);
+    panel_press(&p, BT_SEQ, 0);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.page == PG_SAVE);
+}
+static void play_press_is_play_on_any_page_and_changes_none(void) {
+    for (int drums = 0; drums < 2; drums++)
+        for (int page = PG_HOME; page <= PG_SEQ; page++) {
+            panel_t p = {(uint8_t)page, 3, 1, 2};
+            assert(panel_press(&p, BT_PLAY, drums) == PA_PLAY && p.page == page && p.place == 3 && p.set == 1 && p.action == 2);
+        }
+}
+static void seq_page_knobs(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SEQ, 0);
+    for (int drums = 0; drums < 2; drums++) {
+        assert(is(panel_route(&p, 2, drums, 0), R_SEQ, SQK_LENGTH) && is(panel_route(&p, 3, drums, 0), R_SEQ, SQK_SWING));
+        assert(panel_route(&p, 4, drums, 0).kind == R_NONE && panel_route(&p, 5, drums, 0).kind == R_NONE);
+        assert(panel_route(&p, 0, drums, 0).kind == R_NONE && panel_route(&p, 1, drums, 0).kind == R_NONE);
+        assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
+    }
+}
 int main(void) {
+    seq_opens_and_closes_its_page();
+    play_press_is_play_on_any_page_and_changes_none();
+    seq_page_knobs();
     presets_rests_on_init();
     sel_opens_the_filter_page();
     fx_opens_the_sends_and_select_walks_the_pages();

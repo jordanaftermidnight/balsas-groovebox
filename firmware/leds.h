@@ -5,6 +5,7 @@
 #ifndef LEDS_H
 #define LEDS_H
 #include <stdint.h>
+#include "stepedit.h"
 
 #define LED_COUNT 42                             // 0..13 the buttons, 14..40 the keys from the lowest F, then:
 #define LED_PLAY_GREEN 41                        // PLAY/STOP's second light (row PA5, column 8; found on the unit)
@@ -18,6 +19,9 @@ typedef struct {
     int home, current, blink;                    // HOME held; the set in use (1..8, 0 none); its blink phase
     uint8_t sets;                                // one bit a set that holds something
     scaling_t scaling;
+    uint16_t steps;                              // the step view: bit i = step key i is on
+    int8_t playhead;                             // the playing step key, -1 none
+    uint8_t seq, running, lane_plus1;            // the step view is open; the sequencer runs; the drum lane + 1
 } led_in_t;
 typedef struct { uint64_t lit, glow; } leds_t;
 
@@ -30,6 +34,23 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         if (in->home) {                          // the first eight white keys: the sets; the rest dark
             int set = slot_of_key(n);
             if (set >= 0 && (in->sets >> set & 1u) && (set + 1 != in->current || in->blink))
+                lit |= (uint64_t)1 << LED_KEY(n);
+            continue;
+        }
+        if (in->seq) {                           // the step view: the white keys are the steps
+            const int step = se_step_of_key(n);
+            if (step >= 0) {
+                int on = (in->steps >> step) & 1;
+                if (in->playhead == step && in->blink)
+                    on = !on;                    // the playing step flips
+                if (on)
+                    lit |= (uint64_t)1 << LED_KEY(n);
+                else
+                    glow |= (uint64_t)1 << LED_KEY(n);
+            } else if (in->lane_plus1 && se_lane_of_key(n) == in->lane_plus1 - 1) {
+                lit |= (uint64_t)1 << LED_KEY(n);
+            }
+            if (in->keys & (1u << n))
                 lit |= (uint64_t)1 << LED_KEY(n);
             continue;
         }
@@ -67,6 +88,8 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_SAVE;
     else if (in->page == PG_GLO)
         lit |= (uint64_t)1 << BT_GLO;
+    else if (in->page == PG_SEQ)
+        lit |= (uint64_t)1 << BT_SEQ;
     if (in->octave < 0)
         lit |= (uint64_t)1 << BT_OCT_DOWN;
     else if (in->octave > 0)
@@ -86,7 +109,7 @@ static void leds_work(const led_in_t *in, leds_t *out) {
             lit |= (uint64_t)1 << LED_KEY(in->mono ? 20 : 22);
     }
     // PLAY/STOP rests and answers in green
-    if (lit & ((uint64_t)1 << LED_PLAY_RED))
+    if ((lit & ((uint64_t)1 << LED_PLAY_RED)) || in->running)       // pressed, or the sequencer runs
         lit |= (uint64_t)1 << LED_PLAY_GREEN;
     glow |= (uint64_t)1 << LED_PLAY_GREEN;
     lit &= ~((uint64_t)1 << LED_PLAY_RED);

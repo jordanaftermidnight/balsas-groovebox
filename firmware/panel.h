@@ -8,17 +8,18 @@
 
 // PG_SENDS .. PG_CHORUS: the four FX pages, in SELECT's order
 enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS, PG_DELAY, PG_REVERB, PG_CHORUS,
-       PG_SAVE, PG_GLO };
+       PG_SAVE, PG_GLO, PG_SEQ };
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
-       BT_HOME = 8, BT_SAVE = 9 };
+       BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
+enum { SQK_LENGTH, SQK_SWING };                                  // the step view's knobs, K1 and K2
 enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM, GL_WAIT };            // GL_WAIT: on SELECT                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 // the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
 typedef struct { uint8_t page; int8_t place; uint8_t set, action; } panel_t;
 enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
-enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO };
+enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
 static int panel_fx_page(int page) { return page >= PG_SENDS && page <= PG_CHORUS; }
@@ -36,7 +37,9 @@ static int panel_press(panel_t *p, int button, int drums) {
     int page;
     if (p->page == PG_GLO && (button == BT_SEL || button == BT_ENV))
         return button == BT_SEL ? PA_UNDO : PA_REDO;
-    if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX)
+    if (button == BT_PLAY)                           // start or stop: whatever page is open
+        return PA_PLAY;
+    if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX && button != BT_SEQ)
         return PA_NONE;
     switch (button) {
     case BT_GLO:
@@ -47,6 +50,9 @@ static int panel_press(panel_t *p, int button, int drums) {
         return PA_DRAW;
     case BT_FX:
         p->page = (uint8_t)(panel_fx_page(p->page) ? PG_HOME : PG_SENDS);
+        return PA_DRAW;
+    case BT_SEQ:
+        p->page = (uint8_t)(p->page == PG_SEQ ? PG_HOME : PG_SEQ);
         return PA_DRAW;
     case BT_LFO:
     case BT_SEL:
@@ -112,7 +118,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -150,6 +156,13 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_KIND;
         else if (encoder == EN_ALGORITHM)
             r.kind = R_ACTION;
+        return r;
+    }
+    if (p->page == PG_SEQ) {                         // the step view: length and swing
+        if (k == 0 || k == 1) {
+            r.kind = R_SEQ;
+            r.id = (int8_t)(k == 0 ? SQK_LENGTH : SQK_SWING);
+        }
         return r;
     }
     if (p->page == PG_GLO && encoder != EN_PRESETS) {
