@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <assert.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -303,6 +304,24 @@ static void every_step_reads_zero_words(void) {
         assert(zeros >= CHECK_STEP / 2);
     }
 }
+// When a slice loses the second core's work, the output must not jump: it glides to silence and fades back in
+static void a_lost_slice_is_mended_without_a_click(void) {
+    static float out[32], all[32 * 40];
+    mend_t m = {0};
+    float usual = 0.f, worst = 0.f;
+    for (int s = 0; s < 40; s++) {
+        for (int i = 0; i < 32; i++) out[i] = 0.5f * (float)sin((s * 32 + i) * 0.0627);
+        const float was = out[7];
+        if (s == 10) for (int i = 0; i < 32; i++) out[i] *= 0.3f;   // what is left without the lost work
+        mend_slice(&m, out, 32, s == 10);
+        if (s < 10 || s > 10 + MEND_SLICES) assert(out[7] == was);   // untouched before and after
+        for (int i = 0; i < 32; i++) all[s * 32 + i] = out[i];
+    }
+    for (int i = 1; i < 32 * 10; i++) usual = fabsf(all[i] - all[i - 1]) > usual ? fabsf(all[i] - all[i - 1]) : usual;
+    for (int i = 1; i < 32 * 40; i++) worst = fabsf(all[i] - all[i - 1]) > worst ? fabsf(all[i] - all[i - 1]) : worst;
+    assert(worst <= usual + 0.5f / 32.f + 1e-4f);
+    assert(all[32 * 11 - 1] == 0.f);                                  // the lost slice ends in silence
+}
 // a new build must get both cores again even if the last one gave one up
 static void a_new_build_has_a_new_id(void) {
     uint32_t a = cores_build_id("Dec  5 2026 22:10:01"), b = cores_build_id("Dec  5 2026 22:10:02");
@@ -322,6 +341,7 @@ int main(void) {
     check_passes_a_whole_pattern_and_covers_it_in_16_steps();
     one_wrong_word_is_found_within_16_steps();
     every_step_reads_zero_words();
+    a_lost_slice_is_mended_without_a_click();
     channels_13_and_14_reach_the_new_parts();
     drum_knobs_and_their_sel_layer();
     midi_channel_10_plays_drum_lanes();

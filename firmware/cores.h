@@ -26,6 +26,23 @@ static uint32_t check_step(const uint32_t *pattern, uint32_t *at) {
     return wrong;
 }
 
+// A slice that lost the second core's work (its voices and the effects) would click. Instead that slice glides from
+// the last sample to silence, and the sound fades back over the next MEND_SLICES. Call for every slice; all zero: idle.
+#define MEND_SLICES 16                              // about 12 ms
+typedef struct { float last; uint32_t left, total; } mend_t;
+static void mend_slice(mend_t *m, float *out, int n, int lost) {
+    int i;
+    if (lost) {
+        for (i = 0; i < n; i++)
+            out[i] = m->last * (float)(n - 1 - i) / (float)n;
+        m->left = m->total = (uint32_t)(MEND_SLICES * n);
+    } else {
+        for (i = 0; i < n && m->left; i++, m->left--)
+            out[i] *= 1.f - (float)m->left / (float)m->total;
+    }
+    m->last = out[n - 1];
+}
+
 // An id for this build, from its date and time: the board code keeps a given-up second core off until power-off,
 // but only for the build that gave it up.
 static uint32_t cores_build_id(const char *stamp) {

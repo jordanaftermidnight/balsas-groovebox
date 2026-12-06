@@ -7,6 +7,7 @@ static float core1_out[GB_BLOCK] __attribute__((aligned(32)));
 static float core1_wet[GB_BLOCK] __attribute__((aligned(32)));    // the effects' sound of this slice
 static uint32_t core_pattern[CHECK_WORDS] __attribute__((aligned(32)));
 static volatile uint32_t core_mem_errors;
+static mend_t mend;
 static uint8_t cores_started;                      // cores_boot has run: only then can the second core be missing
 
 static void core1_job(uint32_t arg)                // on the second core
@@ -35,10 +36,11 @@ static void cores_off(void)
 
 static void cores_render(float *mono)              // one slice, in the audio interrupt
 {
-    int handed;
+    int handed, lost = 0;
     const float *wet = core1_wet;
     if (!fm1_cpu1_on) {
         gb_render(mono, GB_BLOCK);
+        mend_slice(&mend, mono, GB_BLOCK, 0);
         return;
     }
     gb_render_lfo();                               // also deals the voices out
@@ -53,13 +55,16 @@ static void cores_render(float *mono)              // one slice, in the audio in
         if (fm1_cpu1_wait()) {                     // retired (and held): this slice goes without its work
             handed = 0;
             wet = 0;
+            lost = 1;
         } else if (core_mem_errors) {
             fm1_cpu1_retire(FM1_CPU1_MISREAD);
             handed = 0;
             wet = 0;
+            lost = 1;
         }
     }
     gb_render_finish(mono, handed ? core1_out : 0, wet, GB_BLOCK);
+    mend_slice(&mend, mono, GB_BLOCK, lost);
     if (!fm1_cpu1_on)
         screen_dirty = 1;                          // the screen says so
 }
