@@ -65,20 +65,8 @@ static void a_lock_that_changes_nothing_is_not_dirty(void) {
     lm_lock(&m, 3, 5, 41); assert(lm_dirty(&m, 3)); lm_take(&m, 3);
     lm_unlock(&m, 3, 5); assert(lm_dirty(&m, 3));
 }
-static void a_few_lanes_are_served_at_a_time(void) {
-    lockmix_t m = {{0}}; lm_clear(&m);
-    for (int l = 0; l < LM_LANES; l++) lm_lock(&m, l, 1, 9);
-    int seen[LM_LANES] = {0}, rounds = 0, at = 0;
-    while (m.dirty) {
-        const int served = lm_next(&m, &at, 4, seen);
-        assert(served >= 1 && served <= 4 && ++rounds <= 4);
-    }
-    assert(rounds == 4);
-    for (int l = 0; l < LM_LANES; l++) assert(seen[l] == 1);       // each lane once
-    int none[LM_LANES] = {0}; assert(lm_next(&m, &at, 4, none) == 0);
-}
 int main(void) {
-    a_lock_that_changes_nothing_is_not_dirty(); a_few_lanes_are_served_at_a_time();
+    a_lock_that_changes_nothing_is_not_dirty();
     lock_replaces_only_the_locked_id(); unlock_returns_the_base(); two_locks_one_slice_one_dirty_flag();
     clear_unlocks_everything_and_marks_the_lanes(); base_change_while_locked_keeps_the_lock(); junk_is_ignored();
     puts("lockmix: ok");

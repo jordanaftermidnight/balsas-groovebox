@@ -13,7 +13,6 @@ typedef struct {
     uint32_t mask[LM_LANES];                       // bit id: that setting is locked
     uint8_t value[LM_LANES][LM_IDS];
     uint16_t dirty;                                // bit lane: changed since lm_take
-    uint8_t taken[LM_LANES];                       // the lanes the last lm_next gave
 } lockmix_t;
 
 static void lm_clear(lockmix_t *m) {
@@ -47,23 +46,6 @@ static int lm_dirty(const lockmix_t *m, int lane) { return lane >= 0 && lane < L
 static void lm_take(lockmix_t *m, int lane) {
     if (lane >= 0 && lane < LM_LANES)
         m->dirty &= (uint16_t)~(1u << lane);
-}
-// Take up to max dirty lanes, going round from *at, so one slice never rebuilds them all. seen[lane] counts each taken
-// lane (for the test, may be 0). Returns how many; the lanes are in lane_out order of the loop below.
-static int lm_next(lockmix_t *m, int *at, int max, int *seen) {
-    int n = 0, i;
-    for (i = 0; i < LM_LANES && n < max; i++) {
-        const int lane = (*at + i) % LM_LANES;
-        if (lm_dirty(m, lane)) {
-            lm_take(m, lane);
-            if (seen)
-                seen[lane]++;
-            m->taken[n++] = (uint8_t)lane;
-        }
-    }
-    if (n)
-        *at = (m->taken[n - 1] + 1) % LM_LANES;
-    return n;
 }
 // out[0..count): base with the locked ids replaced
 static void lm_values(const lockmix_t *m, int lane, const uint8_t *base, uint8_t *out, int count) {
