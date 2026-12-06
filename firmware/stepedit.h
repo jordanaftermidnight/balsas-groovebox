@@ -78,8 +78,10 @@ static void se_key_down(stepedit_t *se, sq_pattern_t *p, int track, int key, int
     if (track == SQ_DRUMS) {
         if (s < 0) {
             const int lane = se_lane_of_key(key);
-            if (lane >= 0)
+            if (lane >= 0) {
                 se->lane = (uint8_t)lane;
+                se->acted |= se->held;             // a step held meanwhile is not toggled: it was another lane's
+            }
         } else if (se->page * 16 + s < len) {
             se->held |= (uint16_t)(1u << s);
         }
@@ -163,6 +165,17 @@ static uint16_t se_lights(const stepedit_t *se, const sq_pattern_t *p, int track
         if (track == SQ_DRUMS ? p->drum[step][se->lane & 7].velocity : p->synth[track][step].count)
             bits |= (uint16_t)(1u << i);
     }
+    return bits;
+}
+
+// bit i: step key i of this page is inside the lane's length
+static uint16_t se_valid(const stepedit_t *se, const sq_pattern_t *p, int track) {
+    uint16_t bits = 0;
+    int i;
+    if (track < 0 || track > SQ_DRUMS)
+        return 0;
+    for (i = 0; i < 16 && se->page * 16 + i < se_length(p, track); i++)
+        bits |= (uint16_t)(1u << i);
     return bits;
 }
 

@@ -147,7 +147,26 @@ static void junk_keys_do_no_harm(void) {
     se_lights(&se, &pat, 0);
 }
 
+static void a_lane_change_under_a_held_step_toggles_nothing(void) {
+    fresh();
+    se_key_down(&se, &pat, SQ_DRUMS, STEPKEY(3), 0);
+    se_key_down(&se, &pat, SQ_DRUMS, BLACK[4], 0);
+    assert(se.lane == 4);
+    se_key_up(&se, &pat, SQ_DRUMS, BLACK[4]); se_key_up(&se, &pat, SQ_DRUMS, STEPKEY(3));
+    assert(pat.drum[3][4].velocity == 0 && pat.drum[3][0].velocity == 0 && !se.held && !se.acted);
+}
+static void valid_steps(void) {
+    fresh(); pat.length[0] = 10; pat.length[SQ_DRUMS] = 40;
+    assert(se_valid(&se, &pat, 0) == 0x03FF);
+    se_page(&se, 1, 40);
+    assert(se_valid(&se, &pat, SQ_DRUMS) == 0xFFFF);
+    se_page(&se, 1, 40);
+    assert(se_valid(&se, &pat, SQ_DRUMS) == 0x00FF);
+    assert(se_valid(&se, &pat, 99) == 0);
+}
 int main(void) {
+    a_lane_change_under_a_held_step_toggles_nothing();
+    valid_steps();
     keys_map_to_steps_and_lanes();
     tap_toggles_a_step_on_and_off();
     hold_a_step_and_play_a_key_sets_the_note();

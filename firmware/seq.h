@@ -279,4 +279,20 @@ static int sq_clock_ticks(sq_clock_t *c, float bpm, int samples) {
     return n;
 }
 
+// Following MIDI clock (24 a beat, so 4 ticks a clock): the free-running ticks may stay at most 3 ahead of the clocks
+// and are made up when behind, so the pattern cannot drift from the clock whatever the tempo estimate says.
+typedef struct { uint32_t base, done; } sq_follow_t;
+static void sq_follow_reset(sq_follow_t *f, uint32_t clocks) { f->base = clocks; f->done = 0; }
+static int sq_follow(sq_follow_t *f, uint32_t clocks, int free_ticks) {
+    const long long target = 4ll * (long long)(uint32_t)(clocks - f->base), done = (long long)f->done;
+    long long n = free_ticks;
+    if (done + n > target + 3)
+        n = done > target + 3 ? 0 : target + 3 - done;
+    else if (done + n < target)
+        n = target - done;
+    n = n > 16 ? 16 : n < 0 ? 0 : n;
+    f->done = (uint32_t)(done + n);
+    return (int)n;
+}
+
 #endif

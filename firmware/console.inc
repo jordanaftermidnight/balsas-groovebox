@@ -100,6 +100,30 @@ static void command(char c)
         puts_("\r\n");
         return;
     }
+    if (c == 'D' || c == 'E') {                      // test: D fills every step of every lane and starts; E empties and stops
+        uint32_t f = irq_save();
+        int t, s, l;
+        sq_clear(&pattern);
+        if (c == 'D') {
+            for (t = 0; t < SQ_SYNTHS; t++)
+                for (s = 0; s < SQ_STEPS; s++) {
+                    sq_step_t *x = &pattern.synth[t][s];
+                    x->count = t == SE_CHORD_TRACK ? SQ_NOTES : 1;
+                    x->note[0] = (uint8_t)(36 + 7 * t + s % 12);
+                    x->note[1] = (uint8_t)(x->note[0] + 4); x->note[2] = (uint8_t)(x->note[0] + 7); x->note[3] = (uint8_t)(x->note[0] + 11);
+                    x->length = 20;
+                }
+            for (s = 0; s < SQ_STEPS; s++)
+                for (l = 0; l < SQ_LANES; l++)
+                    pattern.drum[s][l].velocity = (uint8_t)(70 + l * 5);
+            for (t = 0; t < SQ_TRACKS; t++)
+                pattern.length[t] = 16;
+        }
+        irq_restore(f);
+        seq_request = c == 'D' ? 1 : 2;
+        puts_(c == 'D' ? "dense pattern, running\r\n" : "pattern empty, stopped\r\n");
+        return;
+    }
     if (c == 'W') {                                  // test: start the slowest-block figure again
         worst_us = 0;
         puts_("worst reset\r\n");
@@ -112,7 +136,7 @@ static void command(char c)
     }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, 0-4 test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, D dense pattern on, E off, 0-4 test voices\r\n");
         break;
     case 'p':
         status();

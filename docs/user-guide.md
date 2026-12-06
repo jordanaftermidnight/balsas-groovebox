@@ -97,7 +97,8 @@ The knobs change the lane you hit last. **PRESETS** picks the kit.
 ## Sequencer
 
 **PLAY/STOP** runs the pattern, from any page. It follows the tempo of GLO (or of MIDI clock). **SEQ** opens the step
-view, and **SEQ**, **HOME** or another page button leaves it. The pattern keeps playing, and the keys play notes again.
+view, and **SEQ**, **HOME** or another page button leaves it (on the drums only SEQ, HOME, GLO, FX and SAVE do). The
+pattern keeps playing, and the keys play notes again.
 
 **In the step view the 16 white keys are the 16 steps** of a page. A lit key is a step that is on; the key of the step
 that is playing flips as it passes. The black keys do not play.
@@ -111,13 +112,20 @@ that is playing flips as it passes. The black keys do not play.
 | Drums: switch a hit on or off | Tap a step key; it belongs to the chosen lane. |
 | Choose the part | EDIT + OP2 to OP6, or OP1 for the drums, as always. Each part has its own steps. |
 | Change page | OCT- and OCT+ (pages of 16 steps, up to 4). |
-| Length of this lane | K1 (1 to 64 steps). Lanes may differ in length. |
+| Length of this lane | K1 (1 to 64 steps). The parts may differ in length; the drums have one length for all eight sounds. |
 | Swing | K2 (50 to 75): every second step later. |
 
 The screen shows the tempo, the part or lane, the page and length, and the held step's number and note.
 
+Following a clock: the sequencer ticks stay locked to MIDI clock, not only to its tempo, so it does not drift.
+
+While the sequencer runs, **nothing is written to memory** (saves, the autosave, kit uploads): the pause would stall the
+pattern. They wait for STOP. A note you play on a part the pattern also plays shares its voice: the same pitch from both
+ends each other, and the sustain pedal holds the pattern's notes too.
+
 For now the pattern lives in working memory only: **it is lost at power off**. Locks, ratchets, probability, nudge,
-recording and saving come in the next builds. All sound off (CC 120) and a MIDI panic stop the sequencer.
+recording and saving come in the next builds. CC 120 (all sound off) stops the sequencer; CC 123 and a USB unplug only
+let the notes go.
 
 ## Effects
 

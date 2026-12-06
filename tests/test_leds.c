@@ -101,21 +101,23 @@ static void effect_and_filter_pages_light_their_buttons(void) {
 static void step_view_shows_the_steps(void) {
     const int white[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
     const int blk[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
-    fresh(); in.seq = 1; in.steps = 0x8005; in.playhead = -1; run();
+    fresh(); in.seq = 1; in.steps = 0x8005; in.valid = 0xFFFF; in.playhead = -1; run();
     for (int i = 0; i < 16; i++) assert((in.steps >> i & 1) ? lit(KEY(white[i])) : (glow(KEY(white[i])) && !lit(KEY(white[i]))));
     for (int i = 0; i < 10; i++) assert(dark(KEY(blk[i])));
     in.playhead = 2; in.blink = 0; run();                                          /* the playing step: the opposite of its state */
-    assert(lit(KEY(white[2])) && !lit(KEY(white[3])));
-    in.blink = 1; run();
+    assert(!lit(KEY(white[2])) && glow(KEY(white[2])) && !lit(KEY(white[3])));
+    in.blink = 1; run();                                                            /* whatever the blink phase */
     assert(!lit(KEY(white[2])) && glow(KEY(white[2])));
     in.playhead = 3; run();
     assert(lit(KEY(white[3])) && lit(KEY(white[0])));
     in.keys = 1u << 4; in.blink = 0; run(); assert(lit(KEY(4)));                   /* a held key is lit as always */
-    fresh(); in.seq = 1; in.playhead = -1; in.lane_plus1 = 3; run();               /* the drum lane: its black key */
+    fresh(); in.seq = 1; in.playhead = -1; in.steps = 0xFFFF; in.valid = 0x00FF; run();      /* steps past the length are dark */
+    for (int i = 0; i < 16; i++) assert(i < 8 ? lit(KEY(white[i])) : dark(KEY(white[i])));
+    fresh(); in.seq = 1; in.valid = 0xFFFF; in.playhead = -1; in.lane_plus1 = 3; run();               /* the drum lane: its black key */
     assert(lit(KEY(blk[2])) && dark(KEY(blk[1])) && dark(KEY(blk[8])));
     fresh(); in.steps = 0xFFFF; run();                                              /* not in the step view: as ever */
     for (int i = 0; i < 16; i++) assert(!lit(KEY(white[i])));
-    fresh(); in.seq = 1; in.home = 1; in.buttons = 1u << BT_HOME; in.sets = 0x01; in.steps = 0xFFFF; in.playhead = -1; run();
+    fresh(); in.seq = 1; in.home = 1; in.buttons = 1u << BT_HOME; in.sets = 0x01; in.steps = 0xFFFF; in.valid = 0xFFFF; in.playhead = -1; run();
     assert(dark(KEY(white[5])) && lit(KEY(0)));                                     /* HOME held: the sets */
 }
 static void play_is_green_while_running(void) {

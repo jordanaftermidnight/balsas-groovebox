@@ -167,7 +167,19 @@ static void clock_bytes_are_reported_and_break_nothing(void) {
     assert(midi_usb_clock(0x0000F80Fu) && !midi_usb_clock(0x0000FA0Fu) && !midi_usb_clock(0x64003C09u | 0x9000u));
 }
 
+// every clock of the leading input is counted, whatever the tempo window does with it; the other input's are not
+static void clocks_are_counted(void) {
+    fresh();
+    for (int i = 0; i < 10; i++) { tempo_clock(&t, now, 1); tempo_clock(&t, now + 500, 2); now += 20833; }
+    assert(t.clocks == 10);
+    for (int i = 0; i < 10; i++) { tempo_clock(&t, now, 1); now += 100; }            /* a bunch: odd for the tempo, still counted */
+    assert(t.clocks == 20);
+    now += 700000;                                                                    /* the other input takes over */
+    tempo_clock(&t, now, 2); tempo_clock(&t, now + 20000, 2);
+    assert(t.clocks == 22);
+}
 int main(void) {
+    clocks_are_counted();
     follows_120_with_jitter();
     follows_a_tempo_change();
     one_source_only();

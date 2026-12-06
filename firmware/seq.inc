@@ -27,6 +27,14 @@ static void seq_play(const sq_event_t *e)             // in the audio interrupt,
     }
 }
 
+// Notes, drum hits, or a running sequencer: nothing is written to the flash meanwhile (the mute stops the pattern too)
+static int music_on(void) { return gb_active() || seq_running; }
+// ... and effect tails: a kit upload waits for all of them (saves have their own rules, store.h)
+static int sound_busy(void) { return music_on() || gb_fx_ringing(); }
+
+static sq_follow_t seq_follow;                        // following MIDI clock: the ticks held to its clocks
+static uint8_t seq_following;
+
 // Once for each 32 samples, before they are rendered
 static void seq_slice(void)
 {
@@ -38,6 +46,7 @@ static void seq_slice(void)
         if (r == 1 && !seq_running) {
             sq_start(&player, audio_us | 1u);
             sq_clock_reset(&seq_clock);
+            seq_following = 0;
             seq_running = 1;
         } else if (r == 2 && seq_running) {
             n = sq_stop(&player, ev, SQ_MAX_EVENTS);
@@ -48,7 +57,17 @@ static void seq_slice(void)
     }
     if (!seq_running)
         return;
-    for (ticks = sq_clock_ticks(&seq_clock, tempo_bpm(&tempo), GB_BLOCK); ticks > 0; ticks--) {
+    ticks = sq_clock_ticks(&seq_clock, tempo_bpm(&tempo), GB_BLOCK);
+    if (tempo_external(&tempo, audio_us)) {           // MIDI clock leads: never drift from it
+        if (!seq_following) {
+            sq_follow_reset(&seq_follow, tempo.clocks);
+            seq_following = 1;
+        }
+        ticks = sq_follow(&seq_follow, tempo.clocks, ticks);
+    } else {
+        seq_following = 0;
+    }
+    for (; ticks > 0; ticks--) {
         n = sq_tick(&player, &pattern, ev, SQ_MAX_EVENTS);
         for (i = 0; i < n; i++)
             seq_play(&ev[i]);

@@ -16,6 +16,7 @@ typedef struct {
     uint32_t at[TEMPO_WINDOW], last;
     uint8_t count, head;                         // entries held, and where the next goes
     uint8_t source;                              // which input leads (1 USB, 2 TRS), 0 none yet
+    uint32_t clocks;                             // every clock of the leading input, counted whatever the window does
     uint8_t held;                                // started again: the tempo stays until the window is full
     uint8_t manual;                              // the knob's tempo: the one that is saved
     float bpm;                                   // the tempo in use
@@ -24,6 +25,7 @@ typedef struct {
 static void tempo_init(tempo_t *t, int bpm) {
     t->count = t->head = t->source = t->held = 0;
     t->last = 0;
+    t->clocks = 0;
     t->manual = (uint8_t)bpm;
     t->bpm = (float)bpm;
 }
@@ -86,9 +88,11 @@ static void tempo_clock(tempo_t *t, uint32_t now_us, int source) {
         t->source = (uint8_t)source;
         t->count = t->held = 0;                  // a new clock: follow it as soon as there is a beat of it
         t->last = now_us;
+        t->clocks++;
         return;
     }
     t->last = now_us;
+    t->clocks++;
     // a tick lost or extra, a bunch (a muted moment) or a big change of tempo: start the window again, without this
     // clock, and hold the tempo until the window is whole
     odd = gap < TEMPO_BURST_US || gap > TEMPO_QUIET_US;

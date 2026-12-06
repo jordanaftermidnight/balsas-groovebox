@@ -237,6 +237,7 @@ static void select_part(int part)
     if ((part == MIDI_DRUMS && panel.page != PG_SEQ) || panel.page == PG_SAVE)
         panel_home(&panel);
     stepedit.held = stepedit.acted = 0;               // what was held belonged to the other part
+    se_page(&stepedit, 0, pattern.length[part == MIDI_DRUMS ? SQ_DRUMS : part]);   // and its page may not exist here
     screen_dirty = 1;
 }
 
@@ -286,7 +287,7 @@ static int home_poll(uint32_t now)
     }
     {
         state_t s;
-        int o = pending_take(&pending, save_held(gb_active(), gb_fx_ringing(), save_wait), &s);
+        int o = pending_take(&pending, save_held(music_on(), gb_fx_ringing(), save_wait), &s);
         if (o && pending.clear) {
             slot_flash(o, state_erase(o) ? RED : GRN, ms);
             redraw = 1;
@@ -313,7 +314,7 @@ static int home_poll(uint32_t now)
     }
     // a save waiting for notes shows the sets; one waiting only for the effects leaves the page, so that the
     // feedback it waits for can be turned down
-    shown = slots_visible(home_showing(&home, now), gb_active() ? pending.slot : 0, flash_slot);
+    shown = slots_visible(home_showing(&home, now), music_on() ? pending.slot : 0, flash_slot);
     if (shown != view_shown) {
         view_shown = shown;
         redraw = 1;
@@ -593,6 +594,7 @@ static void leds_poll(void)
     in.seq = panel.page == PG_SEQ;
     in.running = seq_running;
     in.steps = se_lights(&stepedit, &pattern, seq_track());
+    in.valid = se_valid(&stepedit, &pattern, seq_track());
     in.lane_plus1 = selected == MIDI_DRUMS ? (uint8_t)(stepedit.lane + 1) : 0;
     in.playhead = -1;
     if (seq_running) {                               // the step key of the page that is playing
@@ -642,8 +644,12 @@ static void controls_poll(uint32_t now)
                 seq_key(0, (int)i, 0);               // the step view: a key let go
         }
     if (buttons & (1u << BT_HOME)) {
+        if (pressed)
+            stepedit.acted |= stepedit.held;         // a key used for something else: the held step is not a tap
         pressed = 0;                                 // with HOME held the keys choose slots, they do not play
     } else if (buttons & (1u << BT_EDIT)) {
+        if (pressed)
+            stepedit.acted |= stepedit.held;
         for (i = 0; i < 27u; i++)
             if (pressed & (1u << i))
                 changed |= edit_function((int)i, now);
@@ -716,13 +722,15 @@ static void controls_poll(uint32_t now)
     {                                                // what the clock changes on the GLO and delay pages
         static uint16_t was;
         uint16_t is = (uint16_t)((int)(tempo_bpm(&tempo) + 0.5f) | (tempo_external(&tempo, audio_us) << 10)
-                                 | (delay_playing << 11));
+                                 | (delay_playing << 11) | (seq_running << 15));
         if (is != was) {
             was = is;
-            if (panel.page == PG_GLO || panel.page == PG_DELAY)
+            if (panel.page == PG_GLO || panel.page == PG_DELAY || panel.page == PG_SEQ)
                 changed = 1;
         }
     }
+    if (panel.page != PG_SEQ)
+        stepedit.held = stepedit.acted = 0;          // leaving the view lets go of what was held
     if (changed || screen_dirty) {                   // screen_dirty: MIDI changed the sound on show
         screen_dirty = 0;
         controls_draw();

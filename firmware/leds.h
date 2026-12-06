@@ -19,7 +19,7 @@ typedef struct {
     int home, current, blink;                    // HOME held; the set in use (1..8, 0 none); its blink phase
     uint8_t sets;                                // one bit a set that holds something
     scaling_t scaling;
-    uint16_t steps;                              // the step view: bit i = step key i is on
+    uint16_t steps, valid;                       // the step view: bit i = step key i is on; is inside the length
     int8_t playhead;                             // the playing step key, -1 none
     uint8_t seq, running, lane_plus1;            // the step view is open; the sequencer runs; the drum lane + 1
 } led_in_t;
@@ -41,9 +41,11 @@ static void leds_work(const led_in_t *in, leds_t *out) {
             const int step = se_step_of_key(n);
             if (step >= 0) {
                 int on = (in->steps >> step) & 1;
-                if (in->playhead == step && in->blink)
-                    on = !on;                    // the playing step flips
-                if (on)
+                if (in->playhead == step)
+                    on = !on;                    // the playing step shows the opposite of its state
+                if (!((in->valid >> step) & 1))
+                    ;                            // past the lane's length: dark
+                else if (on)
                     lit |= (uint64_t)1 << LED_KEY(n);
                 else
                     glow |= (uint64_t)1 << LED_KEY(n);

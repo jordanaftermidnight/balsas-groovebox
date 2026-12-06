@@ -45,5 +45,3 @@ static void fx_tick(void)
     gb_fx_reverb_allow(fm1_cpu1_on || FX_REVERB_ON_ONE_CORE);
 }
 
-// Notes, drum hits or effect tails: a kit upload waits for all of them (saves have their own rules, store.h).
-static int sound_busy(void) { return gb_active() || gb_fx_ringing(); }

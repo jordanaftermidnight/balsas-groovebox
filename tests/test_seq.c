@@ -199,7 +199,44 @@ static void clock_bad_tempo_is_clamped(void) {
     }
 }
 
+// following MIDI clock: ticks stay within 3 of four a clock, whatever the tempo estimate says
+static void following_a_clock_holds_the_ticks_to_the_clocks(void) {
+    const float guess[3] = {0.995f, 1.005f, 1.0f};
+    for (int g = 0; g < 3; g++) {
+        sq_clock_t c; sq_follow_t f;
+        double clock_at = 0.0, now = 0.0;
+        uint32_t clocks = 0;
+        const double per_clock = 44100.0 * 60.0 / (120.0 * 24.0);                 // samples
+        sq_clock_reset(&c);
+        sq_follow_reset(&f, 0);
+        int worst = 0;
+        for (long slice = 0; slice < 44100L * 300 / 32; slice++) {
+            while (clock_at <= now) { clocks++; clock_at += per_clock; }
+            const int free_run = sq_clock_ticks(&c, 120.f * guess[g], 32);
+            const int n = sq_follow(&f, clocks, free_run);
+            assert(n >= 0 && n <= 8);
+            const int off = (int)f.done - (int)(4u * clocks);
+            worst = off > worst ? off : -off > worst ? -off : worst;
+            now += 32;
+        }
+        assert(worst <= 4);
+    }
+}
+static void following_catches_up_after_a_stall_and_waits_for_a_late_clock(void) {
+    sq_follow_t f;
+    sq_follow_reset(&f, 100);
+    assert(sq_follow(&f, 100, 1) == 1);
+    assert(sq_follow(&f, 100, 1) == 1 && sq_follow(&f, 100, 1) == 1);                                 /* up to three ahead */
+    assert(sq_follow(&f, 100, 1) == 0 && sq_follow(&f, 100, 1) == 0);                                 /* then it waits */
+    assert(sq_follow(&f, 110, 0) == 16 && sq_follow(&f, 110, 0) == 16 && sq_follow(&f, 110, 0) == 5 && f.done == 40);   /* 10 clocks at once: made up, 16 a slice at most */
+    assert(sq_follow(&f, 110, 0) == 0);
+    sq_follow_reset(&f, 5000);
+    assert(sq_follow(&f, 5000, 0) == 0);
+}
+
 int main(void) {
+    following_a_clock_holds_the_ticks_to_the_clocks();
+    following_catches_up_after_a_stall_and_waits_for_a_late_clock();
     an_empty_pattern_is_silent();
     a_note_starts_on_its_step_and_ends_after_its_length();
     lanes_loop_at_their_own_length();
