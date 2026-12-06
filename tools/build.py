@@ -202,7 +202,7 @@ def build_app(source: Path, defines, engine=False, kits=b""):
     cc(*CFLAGS, *FPU, *inc, *defines, "-c", source, "-o", obj)
     elf = out / "app.elf"
     libs = build_engine(out) if engine else []
-    tc("pi32v2/bin/ld", "-T", ld, *objs, obj, *libs, "-o", elf)
+    tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", "-T", ld, *objs, obj, *libs, "-o", elf)
 
     (out / "app.sym").write_text(tc("common/bin/objdump", "-t", elf))
     (out / "app.sections").write_text(tc("common/bin/objdump", "-h", elf))
