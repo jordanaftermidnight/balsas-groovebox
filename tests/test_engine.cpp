@@ -762,6 +762,9 @@ static void dealing_leaves_room_for_the_effects() {
     assert(dealt(0) == 3 && dealt(1) == 3);                          // nothing sent: even
     part_sends(0, 127, 0, 0);
     gb_render_lfo();
+    assert(dealt(0) == 4 && dealt(1) == 2);                          // the usual weight, 1
+    gb_fx_weight(3);
+    gb_render_lfo();
     assert(dealt(0) >= 4 && dealt(0) <= 5 && dealt(0) + dealt(1) == 6);
     gb_fx_weight(0);
     gb_render_lfo();

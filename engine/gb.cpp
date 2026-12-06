@@ -243,7 +243,7 @@ extern "C" void gb_init(void) {
     for (Part &q : parts) q = Part();
     sending = false;
     forgetHeld();
-    fxWeight = 3;
+    fxWeight = 1;                            // measured on the unit: 1.94 ms in the busy jam, 3 gave 2.11
     drumReverb = drumChorus = drumReverbNow = drumChorusNow = 0.f;
     gb_fx_reset();
     gb_patch_t p;

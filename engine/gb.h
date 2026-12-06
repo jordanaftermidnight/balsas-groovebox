@@ -47,7 +47,7 @@ void gb_render_lfo(void);
 void gb_render_effects(float *wet, int n);                  // replaces wet
 void gb_render_voices(float *out, int n, int share);        // -1 every voice, else that share; replaces out
 void gb_render_finish(float *out, const float *other, const float *wet, int n);   // adds other and wet (may be 0), drums, clip
-void gb_fx_weight(int voices);                              // 0..8 (3): the effects count as so many voices when dealing
+void gb_fx_weight(int voices);                              // 0..8 (1): the effects count as so many voices when dealing
 int gb_fx_weight_now(void);
 void gb_effects_silence(void);                              // every tail, and what was still to be processed
 void gb_render(float *out, int n);           // mono, n <= GB_BLOCK, replaces out; within -1..1
