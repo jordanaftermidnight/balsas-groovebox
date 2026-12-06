@@ -30,10 +30,14 @@ static uint8_t bank_dirty;                            // own sounds changed in R
 static uint8_t save_wait;                             // GLO: a SAVE press waits for echoes too
 
 // The patterns in the flash (patstore.h). Like every write these mute the audio and run only while nothing sounds.
+#define AUTOSAVE_RETRIES 5u                           // a refused autosave is tried again this many times
+static int factory_shown;                             // the reset gesture's count on screen (reset_gesture.h)
+static uint32_t autosave_failed_until;                // the screen says the autosave failed
 static uint32_t clear_note_until;                     // the screen says a track was cleared
 static uint32_t pat_full_until;                        // the screen says a pattern was too full to keep
 static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
 static int pending_patlen;                            // its length; 0: none to write
+static uint8_t pending_patclear;                      // no pattern to keep (too full): the set's old one is erased
 static uint8_t bankpat_buf[PAT_PAYLOAD];              // the bank: a pattern waiting to be written when nothing sounds
 static int bankpat_len;
 static uint8_t bankpat_slot, bankpat_clear;           // 1..16 waiting (0 none); clear it instead
@@ -188,12 +192,30 @@ static int bank_write(void)
     return 1;
 }
 
+// FACTORY RESET (reset_gesture.h): the patterns, the owner's sounds and the saved state go, silently. The kits and the code are
+// never inside this range. 0 = every sector erased.
+static int factory_reset(void)
+{
+    uint32_t off;
+    int rc = flash_ok ? 0 : -1;
+    if (rc)
+        return rc;
+    audio_mute();
+    for (off = PAT_BASE; off < STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR; off += STORE_SECTOR)
+        rc |= st_erase(off);
+    audio_unmute();
+    if (rc)
+        store_err++;
+    return rc;
+}
+
 static void store_boot(void)                          // after midi_init (the defaults) and the flash check
 {
     state_t s;
     int o;
     if (!flash_ok)
         return;
+    pat_heal(&st_io, pat_buf);                        // a pattern write that a power cut left half done is finished
     bank_load(&st_io, &bank);
     for (o = 1; o < STORE_OBJECTS; o++)
         slot_used[o] = (uint8_t)store_load(&st_io, o, &s);
@@ -224,18 +246,34 @@ static void store_autosave(int changed, uint32_t now)
     state_t s;
     const int edited = pattern_edits != seen_edits;
     seen_edits = pattern_edits;
+    static uint8_t pfails, sfails;                    // writes that failed in a row: tried again, a few times
     if (autosave_due(&pautos, edited, music_on(), gb_fx_ringing(), now) && pattern_unsaved) {
         const int n = pp_pack(&pattern, pat_buf, PP_MAX);
         if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n)) {
             pattern_unsaved = 0;
+            pfails = 0;
         } else if (n < 0) {
             pat_full_until = now + 1500u;
+            screen_dirty = 1;
+        } else if (++pfails <= AUTOSAVE_RETRIES) {
+            pautos.pending = 1;                       // the chip refused: again after the usual wait
+            pautos.since = now;
+            autosave_failed_until = now + 1500u;
             screen_dirty = 1;
         }
     }
     if (!autosave_due(&autos, changed, music_on(), gb_fx_ringing(), now))
         return;
     state_capture(&s);
-    if (!st_same(&s, &autosaved, sizeof s) && !state_write(0, &s))
+    if (st_same(&s, &autosaved, sizeof s))
+        return;
+    if (!state_write(0, &s)) {
         st_copy(&autosaved, &s, sizeof s);
+        sfails = 0;
+    } else if (++sfails <= AUTOSAVE_RETRIES) {
+        autos.pending = 1;
+        autos.since = now;
+        autosave_failed_until = now + 1500u;
+        screen_dirty = 1;
+    }
 }

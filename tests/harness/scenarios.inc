@@ -364,10 +364,38 @@ static void sc_a_record_from_a_newer_firmware_is_refused(int phase)
     state_t s;
     state_defaults(&s);
     s.patch[2][SP_CUTOFF] = 50;
-    CHECK(store_write_record(&st_io, store_pair(0), 0, STORE_VERSION + 1, 1, (const uint8_t *)&s, sizeof s) == 0);
+    store_write_record(&st_io, store_pair(0), 0, STORE_VERSION + 1, 1, (const uint8_t *)&s, sizeof s);   // written; read back it is refused (-3)
+    CHECK(h_flash[store_pair(0)] != 0xFF);
     h_boot();
     CHECK(patches[2].cutoff == 90);               // the record's 50 is not taken
     h_clean();
+}
+
+static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
+{
+    if (phase == 2) {
+        h_load_flash();
+        h_boot();
+        CHECK(patches[2].cutoff == 90 && !slot_used[1] && !(bankpat_used & 1u) && pattern.synth[2][0].count == 0);
+        h_clean();
+        return;
+    }
+    memset(h_flash, 0x5A, sizeof h_flash);        // anything outside the saved area: kits, code, whatever
+    for (uint32_t i = PAT_BASE; i < STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR; i++) h_flash[i] = 0xFF;
+    h_boot();
+    h_make_pattern(62);
+    h_turn(EN_K1, 3);
+    h_save_menu_do(1, 0);
+    h_save_menu_do(2, 0);
+    h_poll(9000);
+    CHECK(slot_used[1] && (bankpat_used & 1u));
+    CHECK(factory_reset() == 0);
+    for (uint32_t i = 0; i < sizeof h_flash; i++) {
+        const int inside = i >= PAT_BASE && i < STORE_BASE + STORE_OBJECTS * 2u * STORE_SECTOR;
+        CHECK(h_flash[i] == (inside ? 0xFF : 0x5A));
+    }
+    h_clean();
+    h_power_cycle(2);                             // and the unit starts again from the defaults
 }
 
 typedef struct { const char *name; void (*fn)(int phase); int sweep; int red; } sc_t;
@@ -379,11 +407,12 @@ static const sc_t SC[] = {
     {"power_cut_at_every_operation_of_the_autosave", sc_power_cut_at_every_operation_of_the_autosave, 1, 0},
     {"power_cut_at_every_operation_of_a_bank_pattern_save", sc_power_cut_at_every_operation_of_a_bank_pattern_save, 1, 0},
     {"power_cut_at_every_operation_of_a_set_save", sc_power_cut_at_every_operation_of_a_set_save, 1, 0},
-    {"a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern", sc_a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern, 0, 1},
-    {"clear_and_undo_of_a_set_leave_its_pattern", sc_clear_and_undo_of_a_set_leave_its_pattern, 0, 1},
-    {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 1},
-    {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 1},
-    {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 1},
+    {"a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern", sc_a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern, 0, 0},
+    {"clear_and_undo_of_a_set_leave_its_pattern", sc_clear_and_undo_of_a_set_leave_its_pattern, 0, 0},
+    {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 0},
+    {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
+    {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 0},
+    {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 0},
 };
 
 static int run_child(const char *name, int phase, int param, const char *file)

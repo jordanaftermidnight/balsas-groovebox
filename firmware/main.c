@@ -48,6 +48,7 @@
 #include "undo.h"
 #include "tempo.h"
 #include "lockmix.h"
+#include "reset_gesture.h"
 #include "seqrec.h"
 #include "patpack.h"
 #include "patundo.h"
@@ -143,6 +144,7 @@ static void fm1_fault(const fm1_crash_t *c)
 static void app_main(void)
 {
     hold_t hold = {0, 0};
+    factory_t factory = {0, 0};
     uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
     int crash;
     {
@@ -223,6 +225,18 @@ static void app_main(void)
         if (!healthy && now >= HEALTHY_MS) {
             healthy = 1;
             guard_ok(&guard);
+        }
+        {                                             // EDIT + HOME + SAVE held from power on: factory reset
+            const int fr = factory_step(&factory, fm1_in.buttons, now);
+            if (fr != factory_shown) {
+                factory_shown = fr;
+                screen_dirty = 1;
+            }
+            if (fr == FR_GO && !music_on()) {
+                lcd_rect(0, 0, 240, 240, BLK);
+                factory_reset();
+                go_reboot();
+            }
         }
         midi_watch();
         controls_poll(now);

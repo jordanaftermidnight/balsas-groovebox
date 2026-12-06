@@ -101,6 +101,7 @@ static int history_move(int redo)
     } else if (stored == 2) {
         pending_restore_request(&pending, place, step_out.used ? &step_out.set : 0);
         pending_patlen = 0;                           // undo of a set's SAVE or CLEAR puts back its state, not its pattern
+        pending_patclear = 0;
         if (!step_out.used && current_slot == place)
             current_slot = 0;
     }

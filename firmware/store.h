@@ -210,6 +210,8 @@ static int store_check(const flash_io_t *io, uint32_t pair, int copy, store_head
     uint32_t at, n, c, off = pair + (uint32_t)copy * STORE_SECTOR;
     if (io->read(off, h, STORE_HEAD) || h->magic != STORE_MAGIC || h->len > STORE_PAYLOAD_MAX)
         return 0;
+    if (h->version > STORE_VERSION)                // written by a newer firmware: its layout is not ours to guess
+        return 0;
     c = store_crc(0xFFFFFFFFu, (const uint8_t *)&h->version, 8);        // version, len, seq
     for (at = 0; at < h->len; at += n) {
         n = h->len - at > sizeof chunk ? (uint32_t)sizeof chunk : h->len - at;

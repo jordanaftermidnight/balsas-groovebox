@@ -397,7 +397,11 @@ static void view_build(view_t *v)
             view_text(v, 0, 18, t);
         }
     }
-    if (clear_note_until)
+    if (factory_shown > 0 && factory_shown < FR_GO)
+        view_num(v, 7, view_text(v, 7, 0, "ERASE ALL SAVED IN "), factory_shown);
+    else if (autosave_failed_until)
+        view_text(v, 7, 0, "SAVE FAILED         ");
+    else if (clear_note_until)
         view_text(v, 7, 0, "TRACK CLEARED       ");
     else if (pat_full_until)
         view_text(v, 7, 0, "PATTERN TOO FULL    ");
@@ -528,19 +532,22 @@ static int home_poll(uint32_t now)
         state_t s;
         int o = pending_take(&pending, save_held(music_on(), gb_fx_ringing(), save_wait), &s);
         if (o && pending.clear) {
-            const int bad = state_erase(o);
-            pattern_flash_clear(PAT_SET1 + o - 1);
+            const int bad = state_erase(o);                  // the set's pattern slot stays: undo may bring the set back
             slot_flash(o, bad ? RED : GRN, ms);
             redraw = 1;
         } else if (o) {
-            if (state_write(o, &s)) {
+            int pbad = 0;
+            if (!pending.restore) {                          // the pattern first: a cut between the two leaves the old
+                if (pending_patlen > 0)                      // sounds with the new pattern, and the set still loads
+                    pbad = pattern_flash_write(PAT_SET1 + o - 1, pending_pat, pending_patlen);
+                else if (pending_patclear)
+                    pbad = pattern_flash_clear(PAT_SET1 + o - 1);
+            }
+            pending_patlen = 0;
+            pending_patclear = 0;
+            if (state_write(o, &s) || pbad) {
                 slot_flash(o, RED, ms);
             } else {
-                if (pending_patlen > 0 && !pending.restore) {
-                    if (pattern_flash_write(PAT_SET1 + o - 1, pending_pat, pending_patlen))
-                        slot_flash(o, RED, ms);
-                    pending_patlen = 0;
-                }
                 if (pending_makes_current(&pending)) {
                     current_slot = (uint8_t)o;
                     state_changed = 1;               // the autosave remembers the slot in use
@@ -654,6 +661,7 @@ static int set_action(int action, int slot, uint32_t now)
         step_take(ST_CLEAR, 2, 0, slot);
         pending_clear_request(&pending, slot);
         pending_patlen = 0;
+        pending_patclear = 0;
         if (current_slot == slot)
             current_slot = 0;
     } else {
@@ -662,12 +670,14 @@ static int set_action(int action, int slot, uint32_t now)
         state_capture(&s);                           // as it is now; written when nothing sounds
         pending_request(&pending, slot, &s);
         pending_patlen = 0;
+        pending_patclear = 0;
         if (n > 0) {
             int i;
             for (i = 0; i < n; i++)
                 pending_pat[i] = pat_buf[i];
             pending_patlen = n;
         } else {
+            pending_patclear = 1;                    // no pattern to keep: the set's old one must not stay under new sounds
             pat_full_until = ms + 1500u;             // the sounds are saved, the pattern too full to go with them
         }
         return 1;
@@ -1119,6 +1129,10 @@ static void controls_poll(uint32_t now)
         }
         if (waiting != bank_dirty) {
             waiting = bank_dirty;
+            changed = 1;
+        }
+        if (autosave_failed_until && (int32_t)(now - autosave_failed_until) >= 0) {
+            autosave_failed_until = 0;
             changed = 1;
         }
         if (clear_note_until && (int32_t)(now - clear_note_until) >= 0) {

@@ -11,13 +11,17 @@
 
 static uint8_t flash[0x100000];
 static long budget = -1;
+static long h_ops_left = -1;                      // whole erase or program operations that may still complete; -1 no limit
 static int fk_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, flash + off, n); return 0; }
+static int fk_op(void) { if (h_ops_left == 0) return -1; if (h_ops_left > 0) h_ops_left--; return 0; }
 static int fk_erase(uint32_t off) {
+    if (fk_op()) return -1;
     assert(!(off & 4095u) && off >= PAT_BASE && off + 4096 <= PAT_END);       // only the pattern area
     for (uint32_t i = 0; i < 4096; i++) { if (budget == 0) return -1; if (budget > 0) budget--; flash[off + i] = 0xFF; }
     return 0;
 }
 static int fk_prog(uint32_t off, const void *src, uint32_t n) {
+    if (fk_op()) return -1;
     assert(off >= PAT_BASE && off + n <= PAT_END);
     for (uint32_t i = 0; i < n; i++) { if (budget == 0) return -1; if (budget > 0) budget--; flash[off + i] &= ((const uint8_t *)src)[i]; }
     return 0;
@@ -106,7 +110,49 @@ static void out_of_range_slots_are_refused(void) {
     assert(pat_read(&io, 1, 0, 0) == 0);
     fill(a, 10, 1); assert(pat_write(&io, 1, a, 10) == 0 && pat_read(&io, 1, out, 5) == 0);       // the buffer is too small: nothing cut
 }
+static uint8_t heal_buf[PAT_PAYLOAD];
+// the old pattern or the new one, never neither, once the store has been healed (at every boot)
+static void a_power_cut_in_a_set_write_keeps_the_old_or_the_new_after_healing(void) {
+    uint8_t a[300], b[300], out[400];
+    fill(a, 300, 1); fill(b, 250, 2);
+    int cuts_that_mattered = 0;
+    for (long cut = 0; cut < 12; cut++) {
+        blank();
+        assert(pat_write(&io, 5, a, 300) == 0);
+        budget = -1;
+        h_ops_left = cut;
+        pat_write(&io, 5, b, 250);
+        h_ops_left = -1;
+        pat_heal(&io, heal_buf);
+        const int n = pat_read(&io, 5, out, sizeof out);
+        assert((n == 300 && !memcmp(out, a, 300)) || (n == 250 && !memcmp(out, b, 250)));
+        cuts_that_mattered += n == 300;
+        assert(pat_read(&io, 4, out, sizeof out) == 0 && pat_read(&io, 6, out, sizeof out) == 0);       // nothing leaked into a neighbour
+    }
+    assert(cuts_that_mattered > 0);                                              // some cuts did leave the old one
+}
+static void healing_a_clean_store_changes_nothing_and_clear_removes_the_journal_copy(void) {
+    uint8_t a[100], out[200]; fill(a, 100, 7);
+    blank();
+    assert(pat_write(&io, 3, a, 100) == 0 && pat_write(&io, 12, a, 90) == 0);
+    uint8_t before[0x100000]; memcpy(before, flash, sizeof flash);
+    assert(pat_heal(&io, heal_buf) == 0 && !memcmp(before, flash, sizeof flash));
+    assert(pat_clear(&io, 12) == 0);
+    pat_heal(&io, heal_buf);
+    assert(pat_read(&io, 12, out, sizeof out) == 0 && pat_read(&io, 3, out, sizeof out) == 100);      // a cleared slot stays cleared
+}
+static void the_journal_lies_inside_the_pattern_area_and_never_touches_the_sounds(void) {
+    uint8_t a[100]; fill(a, 100, 1);
+    blank();
+    memset(flash + SOUNDS_BASE, 0x5A, 0x1000);
+    for (int slot = 1; slot < PAT_SLOTS; slot++) assert(pat_write(&io, slot, a, 100) == 0);
+    for (int i = 0; i < 0x1000; i++) assert(flash[SOUNDS_BASE + i] == 0x5A);
+    assert(PAT_JOURNAL1 + 0x1000 == PAT_END && pat_sector(24, 0) + 0x1000 == PAT_JOURNAL0);
+}
 int main(void) {
+    a_power_cut_in_a_set_write_keeps_the_old_or_the_new_after_healing();
+    healing_a_clean_store_changes_nothing_and_clear_removes_the_journal_copy();
+    the_journal_lies_inside_the_pattern_area_and_never_touches_the_sounds();
     the_layout_fits_between_the_kit_and_the_sounds(); write_then_read_every_slot();
     slots_do_not_touch_each_other_or_what_lies_around(); power_cut_in_the_current_pattern_keeps_the_older_copy();
     power_cut_in_a_set_or_bank_slot_reads_as_empty_never_wrong(); a_flipped_bit_reads_as_empty();
