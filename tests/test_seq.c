@@ -234,7 +234,42 @@ static void following_catches_up_after_a_stall_and_waits_for_a_late_clock(void) 
     assert(sq_follow(&f, 5000, 0) == 0);
 }
 
+static void swung_and_nudged_steps_landing_together_never_overflow_a_tick(void) {
+    fresh();
+    pat.swing = 75;
+    for (int t = 0; t < SQ_SYNTHS; t++)
+        for (int i = 0; i < 16; i++) {
+            sq_step_t *s = &pat.synth[t][i];
+            s->count = SQ_NOTES; s->nudge = (int8_t)(i & 1 ? 1 : -11); s->ratchet = 4;
+            for (int l = 0; l < SQ_LOCKS; l++) { s->lock[l].id = (uint8_t)(l + (i & 1 ? 0 : 4)); s->lock[l].value = 1; }
+        }
+    for (int i = 0; i < 16; i++)
+        for (int l = 0; l < SQ_LANES; l++) {
+            sq_hit_t *h = &pat.drum[i][l];
+            h->velocity = 100; h->nudge = (int8_t)(i & 1 ? 1 : -11); h->ratchet = 4;
+            h->lock[0].id = (uint8_t)(i & 1 ? 0 : 2); h->lock[1].id = (uint8_t)(i & 1 ? 1 : 3);
+        }
+    run(0, 24 * 40);                               // run() asserts that no tick fills the event buffer
+}
+static void a_lane_can_let_go_of_its_locks(void) {
+    sq_event_t ev[SQ_MAX_EVENTS];
+    fresh();
+    note(1, 0, 60)->lock[0] = (sq_lock_t){2, 77};
+    run(0, 1);
+    assert(count(SQ_LOCK) == 1);
+    assert(sq_unlock_lane(&pl, 1, ev, SQ_MAX_EVENTS) == 1 && ev[0].kind == SQ_UNLOCK && ev[0].track == 1 && ev[0].a == 2);
+    assert(sq_unlock_lane(&pl, 1, ev, SQ_MAX_EVENTS) == 0);                       // nothing left to let go
+    note(1, 0, 60)->lock[0] = (sq_lock_t){3, 5};
+    run(1, 24 * 16);                                                              // the lane plays on; its lock comes back
+    assert(count(SQ_LOCK) == 2);
+    assert(sq_unlock_lane(&pl, SQ_SYNTHS + 2, ev, SQ_MAX_EVENTS) == 0 && sq_unlock_lane(&pl, 99, ev, SQ_MAX_EVENTS) == 0);
+    pat.drum[0][2].velocity = 90; pat.drum[0][2].lock[0] = (sq_lock_t){1, 9};
+    run(24 * 16 + 1, 24 * 16);
+    assert(sq_unlock_lane(&pl, SQ_SYNTHS + 2, ev, SQ_MAX_EVENTS) == 1 && ev[0].track == SQ_DRUMS + 2 && ev[0].a == 1);
+}
 int main(void) {
+    swung_and_nudged_steps_landing_together_never_overflow_a_tick();
+    a_lane_can_let_go_of_its_locks();
     following_a_clock_holds_the_ticks_to_the_clocks();
     following_catches_up_after_a_stall_and_waits_for_a_late_clock();
     an_empty_pattern_is_silent();

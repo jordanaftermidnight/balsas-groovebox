@@ -17,7 +17,7 @@
 #define SQ_HIT_LOCKS 2
 #define SQ_NUDGE 11                                // ticks either way
 #define SQ_NONE 0xFF                               // an unused lock
-#define SQ_MAX_EVENTS 128                          // one tick never needs more
+#define SQ_MAX_EVENTS 256                          // one tick never needs more (swung and nudged steps can land together)
 
 typedef struct { uint8_t id, value; } sq_lock_t;
 typedef struct {
@@ -243,6 +243,15 @@ static int sq_tick(sq_player_t *q, const sq_pattern_t *p, sq_event_t *out, int m
         q->pos[t] = (uint16_t)((pos + 1) % loop);
     }
     q->tick++;
+    return o.n;
+}
+
+// Let go of the locks a lane has in force (its steps changed under them): lane 0..4 a synth part, 5..12 a drum lane.
+static int sq_unlock_lane(sq_player_t *q, int lane, sq_event_t *out, int max) {
+    sq_out_t o = {out, 0, max};
+    if (lane < 0 || lane >= SQ_SYNTHS + SQ_LANES)
+        return 0;
+    sq_locks(q, lane, lane, 0, 0, &o);
     return o.n;
 }
 

@@ -35,6 +35,7 @@ static void seq_key(int down, int key, int note)      // main loop
         se_key_down(&stepedit, &pattern, seq_track(), key, note);
     else
         se_key_up(&stepedit, &pattern, seq_track(), key);
+    seq_release_locked(seq_track());                  // a step may have gone: no lock stays on for it
     irq_restore(f);
 }
 
@@ -100,9 +101,9 @@ static void rec_key(int drum, int lane, int note)
     f = irq_save();
     if (seq_running) {
         if (drum)
-            sr_hit(&seqrec, &pattern, lane, player.pos[SQ_DRUMS], 100);
+            sr_hit(&seqrec, &pattern, lane, player.pos[SQ_DRUMS] - 1, 100);
         else
-            sr_note(&seqrec, &pattern, selected, player.pos[selected], note, 100);
+            sr_note(&seqrec, &pattern, selected, player.pos[selected] - 1, note, 100);
     } else if (drum) {
         sr_hit_step(&seqrec, &pattern, lane, 100);
     } else {
@@ -116,7 +117,7 @@ static void rec_knob(int track, int id, int value)   // motion record: a lock on
     if (!seqrec.armed || !seq_running || panel.page == PG_SEQ)
         return;
     f = irq_save();
-    sr_lock(&pattern, track, player.pos[track >= SQ_DRUMS ? SQ_DRUMS : track], id, value);
+    sr_lock(&pattern, track, player.pos[track >= SQ_DRUMS ? SQ_DRUMS : track] - 1, id, value);
     irq_restore(f);
 }
 
@@ -133,6 +134,7 @@ static void seq_reset_step(void)
     else
         sd_step_reset(&pattern.synth[track][step]);
     stepedit.acted |= stepedit.held;
+    seq_release_locked(track);
     irq_restore(f);
 }
 
@@ -638,6 +640,7 @@ static int turn_apply(int encoder, int steps, int sel)
             int len = pattern.length[seq_track()] + steps;
             pattern.length[seq_track()] = (uint8_t)(len < 1 ? 1 : len > SQ_STEPS ? SQ_STEPS : len);
             se_page(&stepedit, 0, pattern.length[seq_track()]);
+            seq_release_locked(seq_track());
         } else {
             int sw = pattern.swing + steps;
             pattern.swing = (uint8_t)(sw < 50 ? 50 : sw > 75 ? 75 : sw);

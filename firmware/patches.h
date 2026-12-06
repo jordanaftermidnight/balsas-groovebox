@@ -10,6 +10,11 @@
 #include "parts.h"
 #include "sounds.h"
 
+// The sequencer's locks lie over a part's sound: whoever pushes the plain sound to the engine says so, and the locks are
+// laid over it again (seqlocks.inc).
+#ifndef PATCH_LOCKED
+#define PATCH_LOCKED(part) ((void)(part))
+#endif
 static gb_patch_t patches[GB_PARTS];
 static browse_t browse[GB_PARTS];
 
@@ -35,6 +40,7 @@ static void patch_apply_locked(int part, const uint8_t v[SP_COUNT]) {
     for (i = 0; i < SP_COUNT; i++)
         *patch_field(part, i) = v[i];
     gb_part_patch(part, &patches[part]);
+    PATCH_LOCKED(part);
 }
 // A knob or a CC moved a setting; a value that stays the same changes nothing. For the audio interrupt as it is.
 static void patch_set(int part, int id, int value) {
@@ -42,6 +48,7 @@ static void patch_set(int part, int id, int value) {
         return;
     *patch_field(part, id) = value;
     gb_part_patch(part, &patches[part]);
+    PATCH_LOCKED(part);
     sounds_changed(&browse[part]);
     state_changed = 1;
 }

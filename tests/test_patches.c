@@ -18,6 +18,8 @@ void gb_part_patch(int part, const gb_patch_t *p) {
     if (!off && !in_interrupt) applied_unprotected++;
 }
 #define state_changed changed_flag
+static int locked_marks;
+#define PATCH_LOCKED(part) (locked_marks |= 1 << (part))
 #include "../firmware/patches.h"
 
 static soundbank_t own;
@@ -111,7 +113,16 @@ static void parts_on_a_cleared_sound_are_marked(void) {
     assert(v[SP_CUTOFF] == 41);
 }
 
+static void a_changed_sound_asks_for_its_locks_to_be_laid_over_again(void) {
+    uint8_t v[SP_COUNT];
+    fresh(); locked_marks = 0;
+    patch_set(2, SP_CUTOFF, 33);
+    assert(locked_marks == 1 << 2);
+    locked_marks = 0; patch_set(2, SP_CUTOFF, 33); assert(!locked_marks);             // unchanged: nothing
+    patch_values_locked(1, v); patch_apply_locked(1, v); assert(locked_marks == 1 << 1);
+}
 int main(void) {
+    a_changed_sound_asks_for_its_locks_to_be_laid_over_again();
     parts_on_a_cleared_sound_are_marked();
     sends_belong_to_the_sound();
     turning_save_stash_and_load_are_each_one_protected_step();

@@ -51,6 +51,7 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
             gb_part_kill(a.part);
             gb_effects_silence();
             seq_request = 2;
+            seqrec.cursor = 0;
         } else {
             gb_part_all_off(a.part);
         }

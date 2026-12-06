@@ -16,6 +16,7 @@ static void lane_send(uint32_t lane)
     gb_drum_lane((int)lane, drum_lane[lane][0], drum_lane[lane][1], drum_lane[lane][2]);
     gb_drum_shape((int)lane, drum_shape_[lane][0], drum_shape_[lane][1], drum_shape_[lane][2], drum_shape_[lane][3]);
     gb_drum_send((int)lane, drum_shape_[lane][4]);
+    lockmix.dirty |= (uint16_t)(1u << (SQ_SYNTHS + (int)lane));       // the locks go back over it
     irq_restore(f);
 }
 

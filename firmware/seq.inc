@@ -7,6 +7,11 @@ static sq_player_t player;
 static sq_clock_t seq_clock;
 static lockmix_t lockmix;                             // the locks in force, laid over the sounds (seqlocks.inc)
 static void seq_apply_locks(void);
+// whoever sets a sound while locks are in force asks for them to be laid over it again (patches.h, drums.inc)
+#define PATCH_LOCKED(part) (lockmix.dirty |= (uint16_t)(1u << (part)))
+static volatile uint16_t seq_unlock;                  // lanes whose steps were edited: their locks are let go (set with interrupts off)
+// the track the main loop has edited (0..4, or SQ_DRUMS for the eight drum lanes); call inside an irq_save stretch
+static void seq_release_locked(int track) { seq_unlock |= track >= SQ_DRUMS ? 0x1FE0u : (uint16_t)(1u << track); }
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
 static volatile uint8_t seq_running;
@@ -60,6 +65,16 @@ static void seq_slice_run(void)
                 seq_play(&ev[i]);
             seq_running = 0;
         }
+    }
+    if (seq_unlock) {
+        const uint16_t lanes = seq_unlock;
+        seq_unlock = 0;
+        for (i = 0; i < SQ_SYNTHS + SQ_LANES; i++)
+            if ((lanes >> i) & 1u) {
+                n = sq_unlock_lane(&player, i, ev, SQ_MAX_EVENTS);
+                for (int k = 0; k < n; k++)
+                    seq_play(&ev[k]);
+            }
     }
     if (!seq_running)
         return;
