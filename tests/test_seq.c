@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The sequencer's timing: a pattern and ticks in, notes, hits and locks out.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "../firmware/seq.h"
+
+static sq_pattern_t pat;
+static sq_player_t pl;
+typedef struct { int tick, kind, track, a, b; } seen_t;
+static seen_t seen[40000];
+static int nseen;
+
+static void fresh(void) { sq_clear(&pat); sq_start(&pl, 1); nseen = 0; }
+static void run(int from, int ticks) {
+    sq_event_t ev[SQ_MAX_EVENTS];
+    for (int t = from; t < from + ticks; t++) {
+        const int n = sq_tick(&pl, &pat, ev, SQ_MAX_EVENTS);
+        assert(n >= 0 && n < SQ_MAX_EVENTS);
+        for (int i = 0; i < n; i++) {
+            assert(nseen < 40000);
+            seen[nseen++] = (seen_t){t, ev[i].kind, ev[i].track, ev[i].a, ev[i].b};
+        }
+    }
+}
+static int count(int kind) { int n = 0; for (int i = 0; i < nseen; i++) n += seen[i].kind == kind; return n; }
+// the tick of the n-th event of that kind (and track, -1 any), -1 none
+static int when(int kind, int track, int n) {
+    for (int i = 0; i < nseen; i++)
+        if (seen[i].kind == kind && (track < 0 || seen[i].track == track) && !n--) return seen[i].tick;
+    return -1;
+}
+static sq_step_t *note(int track, int step, int midi) {
+    sq_step_t *s = &pat.synth[track][step];
+    s->note[0] = (uint8_t)midi; s->count = 1;
+    return s;
+}
+
+static void an_empty_pattern_is_silent(void) {
+    fresh(); run(0, 2000);
+    assert(!nseen);
+}
+static void a_note_starts_on_its_step_and_ends_after_its_length(void) {
+    fresh(); note(0, 4, 60)->length = 10; note(0, 4, 60)->velocity = 90;
+    run(0, 384);
+    assert(count(SQ_ON) == 1 && when(SQ_ON, 0, 0) == 96 && when(SQ_OFF, 0, 0) == 106);
+    assert(seen[0].a == 60 && seen[0].b == 90);
+}
+static void lanes_loop_at_their_own_length(void) {
+    fresh(); pat.length[0] = 4; pat.length[1] = 6; note(0, 0, 40); note(1, 0, 50);
+    run(0, 4 * 6 * 24);
+    assert(when(SQ_ON, 0, 1) == 96 && when(SQ_ON, 1, 1) == 144);
+    int a = 0, b = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_ON) { a += seen[i].track == 0; b += seen[i].track == 1; }
+    assert(a == 6 && b == 4);
+}
+static void swing_delays_every_second_step(void) {
+    fresh(); pat.swing = 75; note(0, 0, 40); note(0, 1, 41); note(0, 2, 42); note(0, 3, 43);
+    run(0, 96);
+    assert(when(SQ_ON, 0, 0) == 0 && when(SQ_ON, 0, 1) == 36 && when(SQ_ON, 0, 2) == 48 && when(SQ_ON, 0, 3) == 84);
+    fresh(); pat.swing = 50; note(0, 1, 41); run(0, 96);
+    assert(when(SQ_ON, 0, 0) == 24);
+}
+static void nudge_moves_a_step_early_or_late(void) {
+    fresh(); note(0, 2, 40)->nudge = -5; note(1, 2, 40)->nudge = 7; run(0, 384);
+    assert(when(SQ_ON, 0, 0) == 43 && when(SQ_ON, 1, 0) == 55);
+    fresh(); pat.length[0] = 4; note(0, 0, 40)->nudge = -6; run(0, 200);
+    assert(when(SQ_ON, 0, 0) == 0);                                  // at the start it cannot be early
+    assert(when(SQ_ON, 0, 1) == 90 && when(SQ_ON, 0, 2) == 186);
+}
+static void ratchets_split_the_step(void) {
+    fresh(); sq_step_t *s = note(0, 0, 40); s->ratchet = 3; s->length = 100; run(0, 24);
+    assert(count(SQ_ON) == 3 && when(SQ_ON, 0, 1) == 8 && when(SQ_ON, 0, 2) == 16);
+    assert(count(SQ_OFF) == 3 && when(SQ_OFF, 0, 0) == 7);           // each ends before the next
+}
+static void chance_decides_once_a_pass_for_all_its_ratchets(void) {
+    fresh(); pat.length[0] = 1; sq_step_t *s = note(0, 0, 40); s->chance = 0; run(0, 2400);
+    assert(!nseen);
+    fresh(); pat.length[0] = 1; s = note(0, 0, 40); s->chance = 50; s->ratchet = 4;
+    run(0, 24 * 1000);
+    const int ons = count(SQ_ON);
+    assert(ons % 4 == 0 && ons > 1600 && ons < 2400);
+}
+static void locks_hold_until_the_lane_plays_again(void) {
+    fresh(); pat.length[0] = 4;
+    sq_step_t *s = note(0, 0, 40);
+    s->lock[0].id = 2; s->lock[0].value = 99;
+    note(0, 2, 41);
+    run(0, 96);
+    assert(count(SQ_LOCK) == 1 && count(SQ_UNLOCK) == 1);
+    assert(seen[0].kind == SQ_LOCK && seen[0].a == 2 && seen[0].b == 99 && seen[1].kind == SQ_ON);   // locked first
+    assert(when(SQ_UNLOCK, 0, 0) == 48);
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_UNLOCK) assert(seen[i].a == 2);
+}
+static void stopping_releases_notes_and_locks(void) {
+    sq_event_t ev[SQ_MAX_EVENTS];
+    fresh(); sq_step_t *s = note(0, 0, 40); s->length = 200; s->lock[0].id = 3; s->lock[0].value = 1;
+    pat.synth[2][0].count = 3; pat.synth[2][0].note[0] = 60; pat.synth[2][0].note[1] = 64; pat.synth[2][0].note[2] = 67;
+    pat.synth[2][0].length = 200;
+    run(0, 5);
+    assert(count(SQ_ON) == 4);
+    const int n = sq_stop(&pl, ev, SQ_MAX_EVENTS);
+    int offs = 0, unlocks = 0;
+    for (int i = 0; i < n; i++) { offs += ev[i].kind == SQ_OFF; unlocks += ev[i].kind == SQ_UNLOCK; }
+    assert(offs == 4 && unlocks == 1 && sq_stop(&pl, ev, SQ_MAX_EVENTS) == 0);
+    assert(sq_tick(&pl, &pat, ev, SQ_MAX_EVENTS) == 0);              // stopped: nothing more
+}
+static void a_new_step_ends_the_note_before_it(void) {
+    fresh(); note(0, 0, 40)->length = 200; note(0, 1, 40)->length = 4; run(0, 48);
+    assert(count(SQ_ON) == 2 && when(SQ_OFF, 0, 0) == 24 && when(SQ_OFF, 0, 1) == 28);
+}
+static void drum_lanes_hit_and_lock_on_their_own(void) {
+    fresh(); pat.length[SQ_DRUMS] = 4;
+    pat.drum[0][0].velocity = 100; pat.drum[0][0].lock[0].id = 1; pat.drum[0][0].lock[0].value = 80;
+    pat.drum[0][3].velocity = 60; pat.drum[2][3].velocity = 61; pat.drum[1][0].velocity = 0;
+    run(0, 96);
+    assert(count(SQ_HIT) == 3 && count(SQ_LOCK) == 1 && count(SQ_UNLOCK) == 0);   // lane 0 has not played again
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_LOCK) assert(seen[i].track == SQ_DRUMS + 0 && seen[i].a == 1);
+    run(96, 24);
+    assert(count(SQ_UNLOCK) == 0 && count(SQ_LOCK) == 2);            // the same step again: locked anew, not unlocked
+}
+static void a_full_pattern_never_overflows_a_tick(void) {
+    fresh();
+    for (int t = 0; t < SQ_SYNTHS; t++)
+        for (int i = 0; i < SQ_STEPS; i++) {
+            sq_step_t *s = &pat.synth[t][i];
+            s->count = SQ_NOTES; s->ratchet = 4; s->length = 255;
+            for (int n = 0; n < SQ_NOTES; n++) s->note[n] = (uint8_t)(40 + n);
+            for (int l = 0; l < SQ_LOCKS; l++) { s->lock[l].id = (uint8_t)l; s->lock[l].value = (uint8_t)i; }
+        }
+    for (int i = 0; i < SQ_STEPS; i++)
+        for (int l = 0; l < SQ_LANES; l++) {
+            pat.drum[i][l].velocity = 100; pat.drum[i][l].ratchet = 4;
+            pat.drum[i][l].lock[0].id = 0; pat.drum[i][l].lock[1].id = 1;
+        }
+    for (int t = 0; t < SQ_TRACKS; t++) pat.length[t] = SQ_STEPS;
+    run(0, 24 * 70);
+    assert(count(SQ_ON) > 1000 && count(SQ_HIT) > 1000);
+}
+static void junk_in_a_pattern_does_no_harm(void) {
+    sq_event_t ev[SQ_MAX_EVENTS];
+    memset(&pat, 0xFF, sizeof pat);
+    sq_start(&pl, 0);
+    for (int t = 0; t < 5000; t++) assert(sq_tick(&pl, &pat, ev, SQ_MAX_EVENTS) <= SQ_MAX_EVENTS);
+    memset(&pat, 0, sizeof pat);                                     // lengths 0
+    sq_start(&pl, 7);
+    for (int t = 0; t < 100; t++) assert(sq_tick(&pl, &pat, ev, SQ_MAX_EVENTS) == 0);
+}
+
+int main(void) {
+    an_empty_pattern_is_silent();
+    a_note_starts_on_its_step_and_ends_after_its_length();
+    lanes_loop_at_their_own_length();
+    swing_delays_every_second_step();
+    nudge_moves_a_step_early_or_late();
+    ratchets_split_the_step();
+    chance_decides_once_a_pass_for_all_its_ratchets();
+    locks_hold_until_the_lane_plays_again();
+    stopping_releases_notes_and_locks();
+    a_new_step_ends_the_note_before_it();
+    drum_lanes_hit_and_lock_on_their_own();
+    a_full_pattern_never_overflows_a_tick();
+    junk_in_a_pattern_does_no_harm();
+    puts("seq: ok");
+    return 0;
+}

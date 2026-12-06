@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The sequencer's timing (design draft: docs/superpowers/specs/2026-12-06-sequencer-design.md; not wired to the unit).
+// A pattern and a stream of ticks in; note ons and offs, drum hits, and parameter locks out. 96 ticks a beat, a step
+// (1/16) is 24. No hardware access, no C library.
+#ifndef SEQ_H
+#define SEQ_H
+#include <stdint.h>
+
+#define SQ_SYNTHS 5
+#define SQ_DRUMS SQ_SYNTHS                         // the drum lane's track number; lane n locks as SQ_DRUMS + n
+#define SQ_TRACKS (SQ_SYNTHS + 1)
+#define SQ_STEPS 64
+#define SQ_STEP_TICKS 24
+#define SQ_NOTES 4
+#define SQ_LOCKS 4
+#define SQ_LANES 8
+#define SQ_HIT_LOCKS 2
+#define SQ_NUDGE 11                                // ticks either way
+#define SQ_NONE 0xFF                               // an unused lock
+#define SQ_MAX_EVENTS 128                          // one tick never needs more
+
+typedef struct { uint8_t id, value; } sq_lock_t;
+typedef struct {
+    uint8_t note[SQ_NOTES], count;                 // count 0: an empty step
+    uint8_t velocity, length;                      // length in ticks
+    int8_t nudge;
+    uint8_t chance, ratchet;                       // chance 0..100 (more: always); ratchet 1..4 hits in the step
+    sq_lock_t lock[SQ_LOCKS];
+} sq_step_t;
+typedef struct {
+    uint8_t velocity;                              // 0: no hit
+    int8_t nudge;
+    uint8_t chance, ratchet;
+    sq_lock_t lock[SQ_HIT_LOCKS];
+} sq_hit_t;
+typedef struct {
+    sq_step_t synth[SQ_SYNTHS][SQ_STEPS];
+    sq_hit_t drum[SQ_STEPS][SQ_LANES];
+    uint8_t length[SQ_TRACKS];                     // steps, 1..64; 0: the lane is off
+    uint8_t swing;                                 // 50 (none) .. 75: every second step half a step late
+} sq_pattern_t;
+
+// SQ_ON: track, a note, b velocity. SQ_OFF: track, a note. SQ_HIT: track = lane 0..7, a velocity.
+// SQ_LOCK: track, a setting, b value. SQ_UNLOCK: track, a setting (its own value returns).
+enum { SQ_ON, SQ_OFF, SQ_HIT, SQ_LOCK, SQ_UNLOCK };
+typedef struct { uint8_t kind, track, a, b; } sq_event_t;
+
+typedef struct {
+    uint16_t pos[SQ_TRACKS];                       // ticks into the lane's loop
+    uint32_t tick, seed;
+    uint8_t playing;
+    uint8_t note[SQ_SYNTHS][SQ_NOTES];
+    uint16_t left[SQ_SYNTHS][SQ_NOTES];            // ticks until the off; 0: free
+    uint8_t held[SQ_SYNTHS + SQ_LANES][SQ_LOCKS];  // locks in force, SQ_NONE: none
+    uint8_t passed[SQ_SYNTHS + SQ_LANES];          // the last chance roll, for the ratchet hits after the first
+} sq_player_t;
+
+static void sq_clear(sq_pattern_t *p) {
+    uint32_t i;
+    int t, s, l;
+    for (i = 0; i < sizeof *p; i++)
+        ((uint8_t *)p)[i] = 0;
+    for (t = 0; t < SQ_SYNTHS; t++)
+        for (s = 0; s < SQ_STEPS; s++) {
+            sq_step_t *x = &p->synth[t][s];
+            x->velocity = 100;
+            x->length = SQ_STEP_TICKS / 2;
+            x->chance = 100;
+            x->ratchet = 1;
+            for (l = 0; l < SQ_LOCKS; l++)
+                x->lock[l].id = SQ_NONE;
+        }
+    for (s = 0; s < SQ_STEPS; s++)
+        for (t = 0; t < SQ_LANES; t++) {
+            sq_hit_t *x = &p->drum[s][t];
+            x->chance = 100;
+            x->ratchet = 1;
+            for (l = 0; l < SQ_HIT_LOCKS; l++)
+                x->lock[l].id = SQ_NONE;
+        }
+    for (t = 0; t < SQ_TRACKS; t++)
+        p->length[t] = 16;
+    p->swing = 50;
+}
+
+static void sq_start(sq_player_t *q, uint32_t seed) {
+    uint32_t i;
+    int t, l;
+    for (i = 0; i < sizeof *q; i++)
+        ((uint8_t *)q)[i] = 0;
+    for (t = 0; t < SQ_SYNTHS + SQ_LANES; t++)
+        for (l = 0; l < SQ_LOCKS; l++)
+            q->held[t][l] = SQ_NONE;
+    q->seed = seed ? seed : 1u;
+    q->playing = 1;
+}
+
+typedef struct { sq_event_t *out; int n, max; } sq_out_t;
+static void sq_emit(sq_out_t *o, int kind, int track, int a, int b) {
+    if (o->n < o->max) {
+        sq_event_t *e = &o->out[o->n++];
+        e->kind = (uint8_t)kind;
+        e->track = (uint8_t)track;
+        e->a = (uint8_t)a;
+        e->b = (uint8_t)b;
+    }
+}
+
+static int sq_roll(sq_player_t *q, int chance) {
+    q->seed ^= q->seed << 13;
+    q->seed ^= q->seed >> 17;
+    q->seed ^= q->seed << 5;
+    return chance >= 100 || (int)(q->seed % 100u) < chance;
+}
+
+static int sq_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+static void sq_release(sq_player_t *q, int t, sq_out_t *o) {
+    int n;
+    for (n = 0; n < SQ_NOTES; n++)
+        if (q->left[t][n]) {
+            q->left[t][n] = 0;
+            sq_emit(o, SQ_OFF, t, q->note[t][n], 0);
+        }
+}
+
+// lane: 0..4 synth tracks, 5.. drum lanes. A step that plays ends the locks before it, except those it sets again.
+static void sq_locks(sq_player_t *q, int lane, int track, const sq_lock_t *lock, int count, sq_out_t *o) {
+    int i, j;
+    for (i = 0; i < SQ_LOCKS; i++) {
+        const uint8_t was = q->held[lane][i];
+        if (was == SQ_NONE)
+            continue;
+        for (j = 0; j < count && lock[j].id != was; j++)
+            ;
+        if (j == count)
+            sq_emit(o, SQ_UNLOCK, track, was, 0);
+        q->held[lane][i] = SQ_NONE;
+    }
+    for (j = 0; j < count; j++)
+        if (lock[j].id != SQ_NONE) {
+            q->held[lane][j] = lock[j].id;
+            sq_emit(o, SQ_LOCK, track, lock[j].id, lock[j].value);
+        }
+}
+
+// Which ratchet hit of step s (offset off ticks) falls on this tick, -1 none. At the very start a first step nudged
+// early plays at once.
+static int sq_hit_now(const sq_player_t *q, int pos, int loop, int s, int off, int ratchet) {
+    int k;
+    for (k = 0; k < ratchet; k++) {
+        int at = (s * SQ_STEP_TICKS + off + k * SQ_STEP_TICKS / ratchet) % loop;
+        if (at < 0)
+            at += loop;
+        if (at == pos)
+            return k;
+    }
+    return q->tick == 0 && s == 0 && off < 0 ? 0 : -1;
+}
+
+static int sq_offset(const sq_pattern_t *p, int s, int nudge) {
+    const int swing = (s & 1) ? (sq_clamp(p->swing, 50, 75) - 50) * 2 * SQ_STEP_TICKS / 100 : 0;
+    return swing + sq_clamp(nudge, -SQ_NUDGE, SQ_NUDGE);
+}
+
+static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, int pos, int loop, sq_out_t *o) {
+    const sq_step_t *x = &p->synth[t][s];
+    const int count = sq_clamp(x->count, 0, SQ_NOTES), ratchet = sq_clamp(x->ratchet, 1, 4);
+    int k, n, len;
+    if (!count)
+        return;
+    k = sq_hit_now(q, pos, loop, s, sq_offset(p, s, x->nudge), ratchet);
+    if (k < 0)
+        return;
+    if (k == 0) {
+        q->passed[t] = (uint8_t)sq_roll(q, x->chance);
+        if (q->passed[t]) {
+            sq_release(q, t, o);
+            sq_locks(q, t, t, x->lock, SQ_LOCKS, o);
+        }
+    }
+    if (!q->passed[t])
+        return;
+    sq_release(q, t, o);
+    len = x->length ? x->length : 1;
+    if (ratchet > 1 && len > SQ_STEP_TICKS / ratchet - 1)
+        len = SQ_STEP_TICKS / ratchet - 1;
+    for (n = 0; n < count; n++) {
+        q->note[t][n] = x->note[n] & 127u;
+        q->left[t][n] = (uint16_t)len;
+        sq_emit(o, SQ_ON, t, q->note[t][n], sq_clamp(x->velocity, 1, 127));
+    }
+}
+
+static void sq_drum_step(sq_player_t *q, const sq_pattern_t *p, int s, int pos, int loop, sq_out_t *o) {
+    int l, k;
+    for (l = 0; l < SQ_LANES; l++) {
+        const sq_hit_t *x = &p->drum[s][l];
+        const int lane = SQ_SYNTHS + l;
+        if (!x->velocity)
+            continue;
+        k = sq_hit_now(q, pos, loop, s, sq_offset(p, s, x->nudge), sq_clamp(x->ratchet, 1, 4));
+        if (k < 0)
+            continue;
+        if (k == 0) {
+            q->passed[lane] = (uint8_t)sq_roll(q, x->chance);
+            if (q->passed[lane])
+                sq_locks(q, lane, SQ_DRUMS + l, x->lock, SQ_HIT_LOCKS, o);
+        }
+        if (q->passed[lane])
+            sq_emit(o, SQ_HIT, l, sq_clamp(x->velocity, 1, 127), 0);
+    }
+}
+
+// The events of this tick; then the player is at the next one. Returns how many.
+static int sq_tick(sq_player_t *q, const sq_pattern_t *p, sq_event_t *out, int max) {
+    sq_out_t o = {out, 0, max};
+    int t, n, i;
+    if (!q->playing)
+        return 0;
+    for (t = 0; t < SQ_SYNTHS; t++)                  // notes that end now
+        for (n = 0; n < SQ_NOTES; n++)
+            if (q->left[t][n] && !--q->left[t][n])
+                sq_emit(&o, SQ_OFF, t, q->note[t][n], 0);
+    for (t = 0; t < SQ_TRACKS; t++) {
+        const int steps = sq_clamp(p->length[t], 0, SQ_STEPS), loop = steps * SQ_STEP_TICKS;
+        int pos, here, near[3];
+        if (!steps)
+            continue;
+        pos = q->pos[t] % loop;                       // the length may have changed
+        here = pos / SQ_STEP_TICKS;
+        near[0] = (here + steps - 1) % steps;         // swung and nudged steps reach into their neighbours
+        near[1] = here;
+        near[2] = (here + 1) % steps;
+        for (i = 0; i < 3; i++) {
+            if ((i > 0 && near[i] == near[0]) || (i > 1 && near[i] == near[1]))
+                continue;                             // a loop shorter than three steps
+            if (t < SQ_SYNTHS)
+                sq_synth_step(q, p, t, near[i], pos, loop, &o);
+            else
+                sq_drum_step(q, p, near[i], pos, loop, &o);
+        }
+        q->pos[t] = (uint16_t)((pos + 1) % loop);
+    }
+    q->tick++;
+    return o.n;
+}
+
+// Stop: every note off, every lock gone.
+static int sq_stop(sq_player_t *q, sq_event_t *out, int max) {
+    sq_out_t o = {out, 0, max};
+    int t, l;
+    if (!q->playing)
+        return 0;
+    for (t = 0; t < SQ_SYNTHS; t++)
+        sq_release(q, t, &o);
+    for (t = 0; t < SQ_SYNTHS; t++)
+        sq_locks(q, t, t, 0, 0, &o);
+    for (l = 0; l < SQ_LANES; l++)
+        sq_locks(q, SQ_SYNTHS + l, SQ_DRUMS + l, 0, 0, &o);
+    q->playing = 0;
+    return o.n;
+}
+
+#endif
