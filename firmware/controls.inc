@@ -277,12 +277,12 @@ static void view_build(view_t *v)
         char held[12];
         int i = 0;
         held[0] = 0;
-        if (panel.pat) {
+        if (panel.what == WHAT_PATTERN) {
             const char *from = "A PATTERN";
             if ((bankpat_used >> (panel.place & 15)) & 1u)
                 for (; (held[i] = from[i]) != 0; i++)
                     ;
-        } else if (panel.set) {
+        } else if (panel.what == WHAT_SET) {
             if (set_used(panel.place % 8 + 1))
                 for (const char *from = "A SET"; (held[i] = from[i]) != 0; i++)
                     ;
@@ -295,11 +295,8 @@ static void view_build(view_t *v)
                 held[i] = 0;
             }
         }
-        view_menu(v, (int)part_place_of(selected), panel.pat ? 2 : panel.set, panel.action, panel.place, held,
-                  (panel.pat ? bankpat_slot && bankpat_slot != panel.place + 1 && panel.action != AC_INIT
-                             : panel.set && panel.action != AC_INIT
-                      && (pending_blocks(&pending, panel.place + 1)           // another set waits, or this one is
-                          || (panel.action == AC_LOAD && pending.slot == panel.place + 1))));   // not written yet
+        view_menu(v, (int)part_place_of(selected), panel.what, panel.action, panel.place, held,
+                  menu_blocked(panel.what, panel.action, panel.place, pending.slot, bankpat_slot));
     } else if (panel.page == PG_SEQ) {
         const int track = seq_track(), length = pattern.length[track], pages = (length + 15) / 16 > 4 ? 4 : (length + 15) / 16;
         char note[5] = "";
@@ -621,13 +618,13 @@ static int set_place(void)
 }
 static void save_place_default(void)
 {
-    if (panel.pat) {                                 // the first empty bank place, else the first
+    if (panel.what == WHAT_PATTERN) {                // the first empty bank place, else the first
         int i;
         panel.place = 0;
         for (i = 15; i >= 0; i--)
             if (!((bankpat_used >> i) & 1u))
                 panel.place = (int8_t)i;
-    } else if (panel.set) {
+    } else if (panel.what == WHAT_SET) {
         panel.place = (int8_t)set_place();
     } else if (selected != MIDI_DRUMS) {             // the drums have no sound places
         const soundlist_t list = sound_list(&bank, selected);
@@ -814,8 +811,8 @@ static int button_pressed(int button, uint32_t now)
     if (r == PA_OPEN_SAVE) {
         save_place_default();
     } else if (r == PA_DO) {
-        int done = panel.pat ? bank_action(panel.action, panel.place)
-                             : panel.set ? set_action(panel.action, panel.place + 1, now) : sound_action(panel.action, panel.place);
+        int done = panel.what == WHAT_PATTERN ? bank_action(panel.action, panel.place)
+                             : panel.what == WHAT_SET ? set_action(panel.action, panel.place + 1, now) : sound_action(panel.action, panel.place);
         if (!done)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
     } else if (r == PA_PLAY) {
@@ -863,9 +860,9 @@ static int turn_apply(int encoder, int steps, int sel)
         rec_knob(SQ_DRUMS + (int)last_lane, r.id, *drum_value(last_lane, r.id));
         break;
     case R_PLACE:
-        if (!panel.set && !panel.pat && drums)
+        if (panel.what == WHAT_SOUND && drums)
             return 0;
-        panel_turn_place(&panel, steps, panel.pat ? 16 : panel.set ? STORE_OBJECTS - 1 : sound_list(&bank, selected).nuser);
+        panel_turn_place(&panel, steps, panel.what == WHAT_PATTERN ? 16 : panel.what == WHAT_SET ? STORE_OBJECTS - 1 : sound_list(&bank, selected).nuser);
         break;
     case R_ACTION:
         if (!panel_turn_action(&panel, dir, drums))

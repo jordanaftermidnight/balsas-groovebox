@@ -19,8 +19,9 @@ enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 // the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
 // rec_step: step record is on (ARP is REST then); back: the page open before SEQ (its knobs are what a held step locks); held: a step key is down in the step view
-typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held, rec_step, pat; } panel_t;
+typedef struct { uint8_t page; int8_t place; uint8_t what, action; uint8_t back, held, rec_step; } panel_t;
 enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
+enum { WHAT_SOUND, WHAT_SET, WHAT_PATTERN };                 // what the SAVE menu acts on
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY, PA_REC, PA_REST };
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
@@ -80,8 +81,7 @@ static int panel_press(panel_t *p, int button, int drums) {
             return PA_DO;
         }
         p->page = PG_SAVE;
-        p->set = drums != 0;                              // the drums have no sound of their own to keep
-        p->pat = 0;
+        p->what = drums ? WHAT_SET : WHAT_SOUND;          // the drums have no sound of their own to keep
         p->action = AC_SAVE;
         return PA_OPEN_SAVE;
     }
@@ -105,11 +105,10 @@ static void panel_turn_page(panel_t *p, int dir) {
 // SELECT on the SAVE page: sound, set or pattern. 1 = it changed (set the place anew). The drums have no sound places: their
 // SOUND is only for INIT.
 static int panel_turn_kind(panel_t *p, int dir, int drums) {
-    const int kind = p->pat ? 2 : p->set ? 1 : 0, to = kind + (dir > 0 ? 1 : -1);
+    const int to = p->what + (dir > 0 ? 1 : -1);
     if (to < 0 || to > 2)
         return 0;
-    p->set = (uint8_t)(to == 1);
-    p->pat = (uint8_t)(to == 2);
+    p->what = (uint8_t)to;
     if (drums)
         p->action = (uint8_t)(to ? AC_SAVE : AC_INIT);
     return 1;
@@ -117,7 +116,7 @@ static int panel_turn_kind(panel_t *p, int dir, int drums) {
 // ALGORITHM on the SAVE page. 1 = it changed.
 static int panel_turn_action(panel_t *p, int dir, int drums) {
     int a = p->action + (dir > 0 ? 1 : -1);
-    if ((drums && !p->set && !p->pat) || a < AC_SAVE || a > AC_INIT)
+    if ((drums && p->what == WHAT_SOUND) || a < AC_SAVE || a > AC_INIT)
         return 0;
     p->action = (uint8_t)a;
     return 1;

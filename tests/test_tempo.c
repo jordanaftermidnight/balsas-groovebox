@@ -164,7 +164,7 @@ static void clock_bytes_are_reported_and_break_nothing(void) {
     assert(midi_byte(&p, 0x90, &m) == 0 && midi_byte(&p, 60, &m) == 0);
     assert(midi_byte(&p, 0xF8, &m) == 2 && midi_byte(&p, 0xFE, &m) == 0);
     assert(midi_byte(&p, 100, &m) == 1 && m.status == 0x90 && m.d1 == 60 && m.d2 == 100);
-    assert(midi_usb_clock(0x0000F80Fu) && !midi_usb_clock(0x0000FA0Fu) && !midi_usb_clock(0x64003C09u | 0x9000u));
+    assert(midi_usb_realtime(0x0000F80Fu) == 2 && midi_usb_realtime(0x0000FA0Fu) == 3 && !midi_usb_realtime(0x64003C09u | 0x9000u));
 }
 
 // every clock of the leading input is counted, whatever the tempo window does with it; the other input's are not

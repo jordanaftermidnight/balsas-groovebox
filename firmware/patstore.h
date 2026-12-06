@@ -24,7 +24,6 @@
 
 typedef struct { uint32_t magic; uint16_t len, rsv; uint32_t seq, crc; } pat_head_t;
 
-static int pat_inside(uint32_t off, uint32_t n) { return off >= PAT_BASE && n <= PAT_END - PAT_BASE && off <= PAT_END - n; }
 // the sector of slot s (copy 0 or 1 for slot 0)
 static uint32_t pat_sector(int slot, int copy) { return PAT_BASE + (uint32_t)(slot == 0 ? copy : slot + 1) * STORE_SECTOR; }
 

@@ -167,20 +167,20 @@ static void algorithm_picks_the_shape_on_every_synth_page(void) {
 }
 static void save_chooses_sound_or_set(void) {
     panel_t p = home();
-    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.set == 0);
-    assert(panel_turn_kind(&p, 1, 0) && p.set == 1);
-    assert(panel_turn_kind(&p, 1, 0) && p.pat == 1 && p.set == 0);       // the pattern bank is the third kind
-    assert(panel_turn_kind(&p, -1, 0) && p.set == 1);
-    assert(panel_turn_kind(&p, -1, 0) && p.set == 0);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.what == WHAT_SOUND);
+    assert(panel_turn_kind(&p, 1, 0) && p.what == WHAT_SET);
+    assert(panel_turn_kind(&p, 1, 0) && p.what == WHAT_PATTERN);       // the pattern bank is the third kind
+    assert(panel_turn_kind(&p, -1, 0) && p.what == WHAT_SET);
+    assert(panel_turn_kind(&p, -1, 0) && p.what == WHAT_SOUND);
     panel_turn_kind(&p, 1, 0); p.place = 5;
-    assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.set == 1 && p.place == 5 && p.page == PG_HOME);
+    assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.what == WHAT_SET && p.place == 5 && p.page == PG_HOME);
 }
 static void drums_sound_offers_only_init(void) {
     panel_t p = home();
-    assert(panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.set == 1 && p.action == AC_SAVE);
-    assert(panel_turn_kind(&p, -1, 1) && !p.set && p.action == AC_INIT);
+    assert(panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.what == WHAT_SET && p.action == AC_SAVE);
+    assert(panel_turn_kind(&p, -1, 1) && p.what == WHAT_SOUND && p.action == AC_INIT);
     assert(!panel_turn_action(&p, -1, 1) && !panel_turn_action(&p, 1, 1) && p.action == AC_INIT);
-    assert(panel_turn_kind(&p, 1, 1) && p.set && p.action == AC_SAVE);
+    assert(panel_turn_kind(&p, 1, 1) && p.what == WHAT_SET && p.action == AC_SAVE);
     assert(panel_turn_action(&p, 1, 1) && p.action == AC_LOAD);
     panel_home(&p);
     assert(p.page == PG_HOME && panel_press(&p, BT_SAVE, 1) == PA_OPEN_SAVE && p.action == AC_SAVE);   /* cancelled */
@@ -299,7 +299,7 @@ static void play_press_is_play_on_any_page_and_changes_none(void) {
     for (int drums = 0; drums < 2; drums++)
         for (int page = PG_HOME; page <= PG_SEQ; page++) {
             panel_t p = {(uint8_t)page, 3, 1, 2};
-            assert(panel_press(&p, BT_PLAY, drums) == PA_PLAY && p.page == page && p.place == 3 && p.set == 1 && p.action == 2);
+            assert(panel_press(&p, BT_PLAY, drums) == PA_PLAY && p.page == page && p.place == 3 && p.what == 1 && p.action == 2);
         }
 }
 /* the step view: SELECT turns the page, OCT keeps its job as the octave */
@@ -349,7 +349,7 @@ static void rec_press_is_pa_rec_on_every_page(void) {
     for (int drums = 0; drums < 2; drums++)
         for (int page = PG_HOME; page <= PG_SEQ; page++) {
             panel_t p = {(uint8_t)page, 3, 1, 2, 0, 0};
-            assert(panel_press(&p, BT_REC, drums) == PA_REC && p.page == page && p.place == 3 && p.set == 1 && p.action == 2);
+            assert(panel_press(&p, BT_REC, drums) == PA_REC && p.page == page && p.place == 3 && p.what == 1 && p.action == 2);
         }
 }
 static void arp_is_rest_only_in_step_record(void) {
@@ -363,27 +363,27 @@ static void arp_is_rest_only_in_step_record(void) {
 static void select_walks_sound_set_pattern_and_back(void) {
     panel_t p = home();
     panel_press(&p, BT_SAVE, 0);
-    assert(!p.set && !p.pat);
-    assert(panel_turn_kind(&p, 1, 0) && p.set && !p.pat);
-    assert(panel_turn_kind(&p, 1, 0) && !p.set && p.pat);
-    assert(!panel_turn_kind(&p, 1, 0) && p.pat);                   // no further
-    assert(panel_turn_kind(&p, -1, 0) && p.set && !p.pat);
-    assert(panel_turn_kind(&p, -1, 0) && !p.set && !p.pat);
+    assert(p.what == WHAT_SOUND);
+    assert(panel_turn_kind(&p, 1, 0) && p.what == WHAT_SET);
+    assert(panel_turn_kind(&p, 1, 0) && p.what == WHAT_PATTERN);
+    assert(!panel_turn_kind(&p, 1, 0) && p.what == WHAT_PATTERN);   // no further
+    assert(panel_turn_kind(&p, -1, 0) && p.what == WHAT_SET);
+    assert(panel_turn_kind(&p, -1, 0) && p.what == WHAT_SOUND);
     assert(!panel_turn_kind(&p, -1, 0));
     panel_turn_kind(&p, 1, 0); panel_turn_kind(&p, 1, 0);
     assert(is(panel_route(&p, 6, 0, 0), R_PLACE, 0));              // PRESETS picks the place
     p.action = AC_INIT; assert(panel_route(&p, 6, 0, 0).kind == R_NONE);
     panel_press(&p, BT_SAVE, 0); assert(p.page == PG_HOME);
-    panel_press(&p, BT_SAVE, 0); assert(!p.pat && !p.set && p.action == AC_SAVE);    // always opens on a sound
+    panel_press(&p, BT_SAVE, 0); assert(p.what == WHAT_SOUND && p.action == AC_SAVE);    // always opens on a sound
 }
 static void drums_pattern_offers_all_actions(void) {
     panel_t p = home();
     panel_press(&p, BT_SAVE, 1);
-    assert(p.set == 1 && !p.pat);                                  // drums open on SET: they have no sound of their own
-    assert(panel_turn_kind(&p, 1, 1) && p.pat && !p.set && p.action == AC_SAVE);
+    assert(p.what == WHAT_SET);                                  // drums open on SET: they have no sound of their own
+    assert(panel_turn_kind(&p, 1, 1) && p.what == WHAT_PATTERN && p.action == AC_SAVE);
     assert(panel_turn_action(&p, 1, 1) && p.action == AC_LOAD && panel_turn_action(&p, 1, 1) && panel_turn_action(&p, 1, 1) && p.action == AC_INIT);
-    assert(panel_turn_kind(&p, -1, 1) && p.set && !p.pat);
-    assert(panel_turn_kind(&p, -1, 1) && !p.set && !p.pat && p.action == AC_INIT);          // SOUND on the drums: INIT only
+    assert(panel_turn_kind(&p, -1, 1) && p.what == WHAT_SET);
+    assert(panel_turn_kind(&p, -1, 1) && p.what == WHAT_SOUND && p.action == AC_INIT);          // SOUND on the drums: INIT only
     assert(!panel_turn_action(&p, -1, 1));
 }
 static void arp_opens_and_leaves_on_every_synth_part_not_the_drums(void) {

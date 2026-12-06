@@ -50,9 +50,6 @@ static uint32_t uart_window(uint32_t n, uint32_t len, uint32_t *at, midi_parser_
     return len;
 }
 
-// a clock tick as the USB driver queues it
-static int midi_usb_clock(uint32_t packet) { return (packet & 15u) == 15u && (uint8_t)(packet >> 8) == 0xF8u; }
-
 // the real-time byte a USB packet carries: 2 clock, 3 start, 4 continue, 5 stop, else 0
 static int midi_usb_realtime(uint32_t packet) {
     const uint8_t b = (uint8_t)(packet >> 8);

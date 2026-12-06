@@ -505,6 +505,18 @@ static void pending_restore_request(pending_t *p, int slot, const state_t *now_s
 // 1 = once written, this set is the one in use
 static int pending_makes_current(const pending_t *p) { return !p->clear && !p->restore; }
 
+// The SAVE menu on what (0 sound, 1 set, 2 pattern bank) shows WAIT: STILL SAVING: place is 0.., pending_slot the set that waits to
+// be written (1..8, 0 none), bank_slot the bank place that waits (1..16, 0 none). INIT touches no place.
+static int menu_blocked(int what, int action, int place, int pending_slot, int bank_slot) {
+    if (action == 3)                               // AC_INIT
+        return 0;
+    if (what == 2)
+        return bank_slot != 0 && bank_slot != place + 1;
+    if (what == 1)
+        return (pending_slot != 0 && pending_slot != place + 1) || (action == 1 && pending_slot == place + 1);
+    return 0;
+}
+
 // 1 = a write for another slot is waiting: asking for this one now would lose it
 static int pending_blocks(const pending_t *p, int slot) { return p->slot && p->slot != slot; }
 

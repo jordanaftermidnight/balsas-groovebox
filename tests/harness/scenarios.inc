@@ -398,6 +398,24 @@ static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
     h_power_cycle(2);                             // and the unit starts again from the defaults
 }
 
+static void sc_a_pattern_edit_that_changes_nothing_is_not_written_again(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_make_pattern(62);
+    h_poll(6000);
+    CHECK(h_flash_ops > 0);
+    h_flash_ops = 0;
+    h_make_pattern(62);                           // an edit that puts the pattern back exactly as it was
+    h_poll(6000);
+    CHECK(h_flash_ops == 0);
+    h_make_pattern(63);
+    h_poll(6000);
+    CHECK(h_flash_ops > 0);                       // a real change is written
+    h_clean();
+}
+
 typedef struct { const char *name; void (*fn)(int phase); int sweep; int red; } sc_t;
 static const sc_t SC[] = {
     {"boot_on_blank_flash_gives_defaults", sc_boot_on_blank_flash_gives_defaults, 0, 0},
@@ -411,6 +429,7 @@ static const sc_t SC[] = {
     {"clear_and_undo_of_a_set_leave_its_pattern", sc_clear_and_undo_of_a_set_leave_its_pattern, 0, 0},
     {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
+    {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 0},
     {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 0},
 };

@@ -706,7 +706,23 @@ static void from_slot_takes_the_sets_arp_and_init_resets_it(void) {
     state_init(&init, &cur, &bank);
     for (int p = 0; p < 5; p++) assert(init.arp[p][0] == AM_OFF && init.arp[p][1] == AL_SIXTEENTH);
 }
+// the SAVE menu says WAIT: STILL SAVING when what you would do collides with a write that waits
+enum { M_SOUND, M_SET, M_PATTERN };
+static void the_menu_says_wait_only_when_a_waiting_write_is_in_the_way(void) {
+    enum { SAVE, LOAD, CLEAR, INIT };
+    for (int a = SAVE; a <= INIT; a++) {                                      // a sound: never
+        assert(!menu_blocked(M_SOUND, a, 3, 5, 7));
+        assert(!menu_blocked(M_SET, a, 2, 0, 0) && !menu_blocked(M_PATTERN, a, 2, 0, 0));        // nothing waits: free
+    }
+    assert(menu_blocked(M_SET, SAVE, 2, 5, 0) && menu_blocked(M_SET, CLEAR, 2, 5, 0) && menu_blocked(M_SET, LOAD, 2, 5, 0));   // set 5 waits, this is set 3
+    assert(!menu_blocked(M_SET, SAVE, 4, 5, 0) && !menu_blocked(M_SET, CLEAR, 4, 5, 0));      // the same set (place 4 is set 5): saves again
+    assert(menu_blocked(M_SET, LOAD, 4, 5, 0));                                // but its content is not written yet: no load
+    assert(!menu_blocked(M_SET, INIT, 2, 5, 0));                              // INIT touches nothing
+    assert(menu_blocked(M_PATTERN, SAVE, 2, 0, 9) && !menu_blocked(M_PATTERN, SAVE, 8, 0, 9) && !menu_blocked(M_PATTERN, INIT, 2, 0, 9));
+    assert(!menu_blocked(M_SET, SAVE, 2, 0, 9) && !menu_blocked(M_PATTERN, SAVE, 2, 5, 0));   // a set's wait is not a bank's
+}
 int main(void) {
+    the_menu_says_wait_only_when_a_waiting_write_is_in_the_way();
     version_8_records_load_with_every_arp_off();
     arp_settings_round_trip_and_junk_is_clamped();
     from_slot_takes_the_sets_arp_and_init_resets_it();

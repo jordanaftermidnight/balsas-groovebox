@@ -20,6 +20,10 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)     // src in RAM
 }
 static const flash_io_t st_io = {st_read, st_erase, st_prog};
 
+// A flash operation with the audio muted around it (a write silences the instrument for a moment), only on the expected
+// chip: rc = -1 without it.
+#define FLASH_QUIET(rc, ...) do { if (flash_ok) { audio_mute(); (rc) = (__VA_ARGS__); audio_unmute(); } else { (rc) = -1; } } while (0)
+
 static autosave_t autos;
 static state_t autosaved;                             // what object 0 holds: not written again if nothing differs
 static uint8_t current_slot;                          // 1..8 last loaded or saved, 0 none
@@ -35,6 +39,9 @@ static int factory_shown;                             // the reset gesture's cou
 static uint32_t autosave_failed_until;                // the screen says the autosave failed
 static uint32_t clear_note_until;                     // the screen says a track was cleared
 static uint32_t pat_full_until;                        // the screen says a pattern was too full to keep
+static uint32_t pattern_saved_sum;                    // the checksum of the pattern the flash holds as the working one
+static int pattern_saved_len;
+static uint8_t pattern_saved_sum_valid;
 static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
 static int pending_patlen;                            // its length; 0: none to write
 static uint8_t pending_patclear;                      // no pattern to keep (too full): the set's old one is erased
@@ -45,12 +52,8 @@ static uint16_t bankpat_used;                         // bit n: bank place n hol
 
 static int pattern_flash_write(int slot, const uint8_t *packed, int len)   // 0 = written
 {
-    int rc = -1;
-    if (flash_ok) {
-        audio_mute();
-        rc = pat_write(&st_io, slot, packed, len);
-        audio_unmute();
-    }
+    int rc;
+    FLASH_QUIET(rc, pat_write(&st_io, slot, packed, len));
     if (rc)
         store_err++;
     else
@@ -59,12 +62,8 @@ static int pattern_flash_write(int slot, const uint8_t *packed, int len)   // 0 
 }
 static int pattern_flash_clear(int slot)
 {
-    int rc = -1;
-    if (flash_ok) {
-        audio_mute();
-        rc = pat_clear(&st_io, slot);
-        audio_unmute();
-    }
+    int rc;
+    FLASH_QUIET(rc, pat_clear(&st_io, slot));
     if (rc)
         store_err++;
     return rc;
@@ -137,13 +136,9 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
 static int state_write(int obj, const state_t *s)
 {
     static state_t buf;                               // the flash driver programs from RAM
-    int rc = -1;
-    if (flash_ok) {
-        st_copy(&buf, s, sizeof buf);
-        audio_mute();
-        rc = store_save(&st_io, obj, &buf);
-        audio_unmute();
-    }
+    int rc;
+    st_copy(&buf, s, sizeof buf);
+    FLASH_QUIET(rc, store_save(&st_io, obj, &buf));
     if (rc)
         store_err++;
     else {
@@ -156,12 +151,8 @@ static int state_write(int obj, const state_t *s)
 // A set emptied, under the same conditions as state_write. 0 = it is empty now.
 static int state_erase(int obj)
 {
-    int rc = -1;
-    if (flash_ok) {
-        audio_mute();
-        rc = store_clear(&st_io, obj);
-        audio_unmute();
-    }
+    int rc;
+    FLASH_QUIET(rc, store_clear(&st_io, obj));
     if (rc)
         store_err++;
     else {
@@ -178,11 +169,7 @@ static int bank_write(void)
     if (!bank_dirty || save_held(music_on(), gb_fx_ringing(), save_wait))
         return 0;
     bank_dirty = 0;
-    if (flash_ok) {
-        audio_mute();
-        rc = bank_save(&st_io, &bank);                // the bank is in RAM, as the flash driver needs
-        audio_unmute();
-    }
+    FLASH_QUIET(rc, bank_save(&st_io, &bank));       // the bank is in RAM, as the flash driver needs
     if (rc) {
         store_err++;
         parts_unsaved();                              // the autosave and 00 keep what could not be written
@@ -233,8 +220,11 @@ static void store_boot(void)                          // after midi_init (the de
             bankpat_used |= (uint16_t)(1u << o);
     {
         const int n = pat_read(&st_io, PAT_CURRENT, pat_buf, (int)sizeof pat_buf);
-        if (n > 0)
-            pp_unpack(&pattern, pat_buf, n);          // a damaged one reads as empty
+        if (n > 0 && pp_unpack(&pattern, pat_buf, n)) {   // a damaged one reads as empty
+            pattern_saved_sum = store_crc(0xFFFFFFFFu, pat_buf, (uint32_t)n);
+            pattern_saved_len = n;
+            pattern_saved_sum_valid = 1;
+        }
     }
 }
 
@@ -249,9 +239,15 @@ static void store_autosave(int changed, uint32_t now)
     static uint8_t pfails, sfails;                    // writes that failed in a row: tried again, a few times
     if (autosave_due(&pautos, edited, music_on(), gb_fx_ringing(), now) && pattern_unsaved) {
         const int n = pp_pack(&pattern, pat_buf, PP_MAX);
-        if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n)) {
+        const uint32_t sum = n > 0 ? store_crc(0xFFFFFFFFu, pat_buf, (uint32_t)n) : 0;
+        if (n > 0 && pattern_saved_sum_valid && sum == pattern_saved_sum && n == pattern_saved_len) {
+            pattern_unsaved = 0;                      // edited and put back: what is in the flash is this already
+        } else if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n)) {
             pattern_unsaved = 0;
             pfails = 0;
+            pattern_saved_sum = sum;
+            pattern_saved_len = n;
+            pattern_saved_sum_valid = 1;
         } else if (n < 0) {
             pat_full_until = now + 1500u;
             screen_dirty = 1;
