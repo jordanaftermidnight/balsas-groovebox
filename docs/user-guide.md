@@ -150,9 +150,29 @@ While the sequencer runs, **nothing is written to memory** (saves, the autosave,
 pattern. They wait for STOP. A note you play on a part the pattern also plays shares its voice: the same pitch from both
 ends each other, and the sustain pedal holds the pattern's notes too.
 
-For now the pattern lives in working memory only: **it is lost at power off**. Saving, patterns per set and following
-Push's start and stop come in the next build. CC 120 (all sound off) stops the sequencer; CC 123 and a USB unplug only
-let the notes go.
+CC 120 (all sound off) stops the sequencer; CC 123 and a USB unplug only let the notes go.
+
+**Sync (K4 in the step view).** OWN: the sequencer keeps its own steady clock at the tempo in use. CLOCK: its ticks stay
+locked to incoming MIDI clock (the default). CLOCK+START: also, a MIDI **Start** from Push starts the pattern (again from
+the top if it was running), **Continue** starts it if it is stopped, and **Stop** stops it. Only the input that is
+sending the clock counts. The sync and the record mode are the instrument's own: loading a set does not change them.
+
+### Keeping patterns
+
+- **The pattern you are working on is kept automatically**, like the instrument's state: about 3 seconds after your last
+  change, once nothing is playing (the pattern running counts as playing, so it is written when you stop). It is there
+  after power off.
+- **Every set carries its own pattern.** Saving a set saves the pattern as it is when you press SAVE (even if it plays;
+  it is written when the music stops). Loading a set, by the menu or HOME + key, loads its pattern. A set saved before
+  patterns existed has none: loading it leaves your pattern alone.
+- **The pattern bank:** SAVE, SELECT on **PATTERN**, ALGORITHM for SAVE, LOAD, CLEAR or INIT, PRESETS picks one of 16
+  places (BANK 01 to 16). SAVE keeps the pattern as it is now. LOAD brings one into the instrument without touching the
+  sounds. INIT empties the pattern you work on. Saving, like everything written to memory, waits for the music to stop.
+- **Undo for the pattern:** loading a set or a bank place, and INIT, keep the pattern you had. **EDIT + SEQ** brings it
+  back; press again to go forward. This is one step and is separate from undo on GLO (which does not bring patterns
+  back).
+- A pattern too full to keep (about 4 KB packed: every step of every part at full detail) is refused: a SAVE does
+  nothing and the menu stays open. Normal patterns are far below it.
 
 ## Effects
 
@@ -217,7 +237,7 @@ notes are playing. While echoes ring it waits for them, but after 15 seconds wit
 
 | Control | In the menu |
 |---|---|
-| SELECT | what: SOUND or SET |
+| SELECT | what: SOUND, SET or PATTERN (the bank of 16, see Sequencer) |
 | ALGORITHM | action: SAVE, LOAD, CLEAR, INIT |
 | PRESETS | place |
 | SAVE | do it |
@@ -278,7 +298,8 @@ The controller messages apply to the synth parts. Effects have no MIDI controlle
 
 ## Drum kits
 
-Three kits are built in. One more can be sent from the computer, with the instrument silent:
+Three kits are built in. One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory
+above it keeps the saved patterns):
 
 ```
 venv/bin/python tools/upload_kit.py NAME
