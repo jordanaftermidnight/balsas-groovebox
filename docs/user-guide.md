@@ -20,7 +20,9 @@ Six parts (drums and five synths), a shared delay, reverb and chorus, played fro
 | **GLO** | Key, scale, tempo, saving, undo. |
 | **EDIT** | Held: the black keys become functions. |
 | **OCT-, OCT+** | Octave down and up, three each way. Press both together for no shift. Hold both 5 s: update mode. |
-| **ARP, SEQ, PLAY/STOP, REC** | Nothing yet. |
+| **SEQ** | The step view of the sequencer. |
+| **PLAY/STOP** | Starts and stops the sequencer; its light is green while it runs. |
+| **ARP, REC** | Nothing yet. |
 
 A knob turned past the middle (64) of its range rests there on the way: it is neutral for several settings. A quick
 spin goes straight past.
@@ -91,6 +93,31 @@ On the home page, **ALGORITHM** picks the shape of parts 2 to 4, and K3 and K4 t
 | Home, SEL held | drive | sweep | crunch | delay send |
 
 The knobs change the lane you hit last. **PRESETS** picks the kit.
+
+## Sequencer
+
+**PLAY/STOP** runs the pattern, from any page. It follows the tempo of GLO (or of MIDI clock). **SEQ** opens the step
+view, and **SEQ**, **HOME** or another page button leaves it. The pattern keeps playing, and the keys play notes again.
+
+**In the step view the 16 white keys are the 16 steps** of a page. A lit key is a step that is on; the key of the step
+that is playing flips as it passes. The black keys do not play.
+
+| To | Do |
+|---|---|
+| Switch a step on or off | Tap its key. A new step gets the last note you set (middle C to start with). |
+| Set a step's note | Hold the step, then press any other key: that note. |
+| Make a chord (part 4) | Hold the step and press the notes one after another; press one again to take it out. Up to four. |
+| Drums: choose the lane | Press one of the first eight black keys (the lit one is chosen). |
+| Drums: switch a hit on or off | Tap a step key; it belongs to the chosen lane. |
+| Choose the part | EDIT + OP2 to OP6, or OP1 for the drums, as always. Each part has its own steps. |
+| Change page | OCT- and OCT+ (pages of 16 steps, up to 4). |
+| Length of this lane | K1 (1 to 64 steps). Lanes may differ in length. |
+| Swing | K2 (50 to 75): every second step later. |
+
+The screen shows the tempo, the part or lane, the page and length, and the held step's number and note.
+
+For now the pattern lives in working memory only: **it is lost at power off**. Locks, ratchets, probability, nudge,
+recording and saving come in the next builds. All sound off (CC 120) and a MIDI panic stop the sequencer.
 
 ## Effects
 

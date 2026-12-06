@@ -73,7 +73,8 @@ static void se_key_down(stepedit_t *se, sq_pattern_t *p, int track, int key, int
     const int s = se_step_of_key(key), len = track >= 0 && track <= SQ_DRUMS ? se_length(p, track) : 0;
     if (key < 0 || key > 26 || track < 0 || track > SQ_DRUMS)
         return;
-    note &= 127;
+    if (note >= 0)
+        note &= 127;
     if (track == SQ_DRUMS) {
         if (s < 0) {
             const int lane = se_lane_of_key(key);
@@ -87,6 +88,8 @@ static void se_key_down(stepedit_t *se, sq_pattern_t *p, int track, int key, int
     if (se->held) {                                // a step is held: this key is a note for it
         int hs = 0, step;
         sq_step_t *x;
+        if (note < 0)
+            return;                                // (a key that plays no note: FOLD's black keys)
         while (!((se->held >> hs) & 1u))
             hs++;
         step = se->page * 16 + hs;

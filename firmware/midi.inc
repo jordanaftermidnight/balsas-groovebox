@@ -50,6 +50,7 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
         if (a.a == 120) {                                // all sound off: voices at once, then echoes and room
             gb_part_kill(a.part);
             gb_effects_silence();
+            seq_request = 2;
         } else {
             gb_part_all_off(a.part);
         }
@@ -86,7 +87,7 @@ static void midi_poll(void)
     midi_msg_t m;
     if (midi_in_overflow) {                           // messages were lost: note-offs may be among them
         usb_discard();
-        gb_panic();
+        seq_panic();
         midi_maps_reset();
     }
     while (mi_r != mi_w) {
@@ -100,7 +101,7 @@ static void midi_poll(void)
     }
     n = fm1_uart1_rx_take();
     if (n > UART_RING) {                              // bytes were lost: note-offs may be among them
-        gb_panic();
+        seq_panic();
         midi_maps_reset();
     }
     for (n = uart_window(n, UART_RING, &uart_at, &uart_parser); n; n--) {
@@ -127,7 +128,7 @@ static void midi_watch(void)
     uint8_t now = usb.config && !usb.suspended;
     if (was && !now) {
         uint32_t f = irq_save();
-        gb_panic();
+        seq_panic();
         midi_maps_reset();
         irq_restore(f);
     }

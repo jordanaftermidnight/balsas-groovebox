@@ -60,6 +60,8 @@ static void status(void)
         putd("sound=", browse[selected].at);
         putd("changed=", browse[selected].changed);
     }
+    putd("seq=", seq_running);
+    putd("ticks=", seq_ticks);
     putd("undo=", history.count[0]);
     putd("redo=", history.count[1]);
     putd("ringing=", (uint32_t)gb_fx_ringing());

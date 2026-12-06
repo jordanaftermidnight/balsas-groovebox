@@ -25,6 +25,21 @@ static uint32_t save_failed_until;
 static uint32_t undo_wait_until;                    // undo refused: another set is still to be written
 static uint32_t draw_us_max;                        // the longest redraw, for the console
 
+// the track the step view edits: the selected part, or the drums
+static int seq_track(void) { return selected == MIDI_DRUMS ? SQ_DRUMS : selected; }
+
+static void seq_key(int down, int key, int note)      // main loop
+{
+    uint32_t f = irq_save();
+    if (down)
+        se_key_down(&stepedit, &pattern, seq_track(), key, note);
+    else
+        se_key_up(&stepedit, &pattern, seq_track(), key);
+    irq_restore(f);
+}
+
+static int seq_length(void) { return pattern.length[seq_track()]; }
+
 static const uint8_t PART_ORDER[6] = {MIDI_DRUMS, 0, 1, 2, 3, 4};   // as the screen lists them: DR P2 .. P6
 
 static uint32_t part_place_of(int part)             // where the screen lists a part
@@ -92,6 +107,30 @@ static void view_build(view_t *v)
                   panel.set && panel.action != AC_INIT
                       && (pending_blocks(&pending, panel.place + 1)           // another set waits, or this one is
                           || (panel.action == AC_LOAD && pending.slot == panel.place + 1)));   // not written yet
+    } else if (panel.page == PG_SEQ) {
+        const int track = seq_track(), length = pattern.length[track], pages = (length + 15) / 16 > 4 ? 4 : (length + 15) / 16;
+        char note[5] = "";
+        int held = -1, i;
+        for (i = 0; i < 16 && held < 0; i++)
+            if ((stepedit.held >> i) & 1u)
+                held = i;
+        if (held >= 0) {
+            const int step = stepedit.page * 16 + held;
+            if (track == SQ_DRUMS) {
+                const char *word = pattern.drum[step][stepedit.lane & 7].velocity ? "ON" : "OFF";
+                for (i = 0; word[i]; i++)
+                    note[i] = word[i];
+                note[i] = 0;
+            } else if (pattern.synth[track][step].count) {
+                view_note_name(pattern.synth[track][step].note[0], note);
+            } else {
+                note[0] = '-';
+                note[1] = 0;
+            }
+            held = step;
+        }
+        view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
+                 stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
     } else if (panel.page == PG_GLO) {
         view_glo(v, (int)part_place_of(selected), &scaling, (int)(tempo_bpm(&tempo) + 0.5f),
                  tempo_external(&tempo, audio_us), save_wait,
@@ -195,8 +234,9 @@ static void select_part(int part)
             part_off(selected, n);
     }
     selected = part;
-    if (part == MIDI_DRUMS || panel.page == PG_SAVE)
+    if ((part == MIDI_DRUMS && panel.page != PG_SEQ) || panel.page == PG_SAVE)
         panel_home(&panel);
+    stepedit.held = stepedit.acted = 0;               // what was held belonged to the other part
     screen_dirty = 1;
 }
 
@@ -415,6 +455,8 @@ static int button_pressed(int button, uint32_t now)
         int done = panel.set ? set_action(panel.action, panel.place + 1, now) : sound_action(panel.action, panel.place);
         if (!done)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
+    } else if (r == PA_PLAY) {
+        seq_request = seq_running ? 2 : 1;           // the audio interrupt starts or stops it
     } else if (r == PA_UNDO || r == PA_REDO) {
         if (history_move(r == PA_REDO) < 0)
             undo_wait_until = now + NOTE_MS;
@@ -453,6 +495,19 @@ static int turn_apply(int encoder, int steps, int sel)
         if (!panel_turn_action(&panel, dir, drums))
             return 0;
         break;
+    case R_SEQ: {                                    // the step view: length of this lane, swing of the pattern
+        uint32_t f = irq_save();
+        if (r.id == SQK_LENGTH) {
+            int len = pattern.length[seq_track()] + steps;
+            pattern.length[seq_track()] = (uint8_t)(len < 1 ? 1 : len > SQ_STEPS ? SQ_STEPS : len);
+            se_page(&stepedit, 0, pattern.length[seq_track()]);
+        } else {
+            int sw = pattern.swing + steps;
+            pattern.swing = (uint8_t)(sw < 50 ? 50 : sw > 75 ? 75 : sw);
+        }
+        irq_restore(f);
+        break;
+    }
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))
             save_place_default();
@@ -535,6 +590,15 @@ static void leds_poll(void)
     for (col = 1; col < STORE_OBJECTS; col++)
         in.sets |= (uint8_t)((slot_used[col] != 0) << (col - 1u));
     in.scaling = scaling;
+    in.seq = panel.page == PG_SEQ;
+    in.running = seq_running;
+    in.steps = se_lights(&stepedit, &pattern, seq_track());
+    in.lane_plus1 = selected == MIDI_DRUMS ? (uint8_t)(stepedit.lane + 1) : 0;
+    in.playhead = -1;
+    if (seq_running) {                               // the step key of the page that is playing
+        const int at = (int)(player.pos[seq_track()] / SQ_STEP_TICKS) - stepedit.page * 16;
+        in.playhead = (int8_t)(at >= 0 && at < 16 ? at : -1);
+    }
     leds_work(&in, &now);
     if (now.lit == shown.lit && now.glow == shown.glow)
         return;
@@ -574,6 +638,8 @@ static void controls_poll(uint32_t now)
             int n = notemap_off(&key_map, (int)i);
             if (n >= 0)
                 part_off(selected, n);
+            if (panel.page == PG_SEQ)
+                seq_key(0, (int)i, 0);               // the step view: a key let go
         }
     if (buttons & (1u << BT_HOME)) {
         pressed = 0;                                 // with HOME held the keys choose slots, they do not play
@@ -586,7 +652,10 @@ static void controls_poll(uint32_t now)
     for (i = 0; i < 27u; i++) {
         if (!(pressed & (1u << i)))
             continue;
-        if (selected == MIDI_DRUMS) {
+        if (panel.page == PG_SEQ) {                  // the step view: the white keys are the steps
+            seq_key(1, (int)i, scale_key(&scaling, (int)i, oct.octave));
+            changed = 1;
+        } else if (selected == MIDI_DRUMS) {
             int lane = slot_of_key((int)i);
             if (lane >= 0) {
                 uint32_t f = irq_save();
@@ -601,13 +670,20 @@ static void controls_poll(uint32_t now)
                 part_on(selected, n, 100);
         }
     }
-    if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u)))
+    if (panel.page == PG_SEQ) {                      // the step view: OCT- and OCT+ turn its pages
+        const uint32_t both = (1u << BT_OCT_DOWN) | (1u << BT_OCT_UP);
+        if ((hit & both) && (buttons & both) != both) {
+            se_page(&stepedit, (hit & (1u << BT_OCT_UP)) ? 1 : -1, seq_length());
+            changed = 1;
+        }
+    } else if (oct_step(&oct, (int)((buttons >> BT_OCT_DOWN) & 1u), (int)((buttons >> BT_OCT_UP) & 1u))) {
         changed = 1;
+    }
     if (buttons & (1u << BT_HOME)) {
         changed |= panel_home_held(&panel);          // HOME cancels SAVE, however long it is held
         hit &= ~(1u << BT_SAVE);                     // and SAVE does nothing meanwhile
     }
-    for (w = BT_FX; w <= BT_SAVE; w++)
+    for (w = BT_FX; w <= BT_PLAY; w++)
         if ((hit & (1u << w)) && w != BT_HOME)
             changed |= button_pressed(w, now);
     for (i = 0; i < FM1_NENC; i++) {

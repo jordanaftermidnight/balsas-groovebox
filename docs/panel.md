@@ -17,8 +17,8 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 | 8 | HOME | tap: view; hold: slots |
 | 9 | SAVE | no |
 | 10 | ARP | no |
-| 11 | SEQ | no |
-| 12 | PLAY/STOP | no |
+| 11 | SEQ | the step view (page PG_SEQ) |
+| 12 | PLAY/STOP | starts and stops the sequencer |
 | 13 | REC | no |
 
 Bits 0 to 3 and 8 identified 2026-12-03/04; the other nine 2026-12-05.

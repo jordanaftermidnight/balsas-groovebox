@@ -79,6 +79,7 @@ static uint8_t dot_stale;                             // the screen was cleared:
 static uint8_t countdown_on;                          // the update countdown covers the screen: draw nothing else
 #include "cores.inc"
 #include "fx.inc"
+#include "seq.inc"
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
@@ -137,6 +138,7 @@ static void app_main(void)
     }
     gb_init();
     fx_init();                                        // before store_boot, which brings the saved settings
+    seq_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, BG);
     controls_init();
@@ -175,7 +177,7 @@ static void app_main(void)
                 cores_off();
                 ota_session();                        // returns only if nothing was committed
                 midi_discard();                       // what arrived meanwhile is stale
-                gb_panic();
+                seq_panic();
                 gb_effects_silence();
                 midi_maps_reset();
                 audio_resume();

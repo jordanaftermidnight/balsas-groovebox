@@ -128,6 +128,14 @@ static void release_order_any(void) {
     se_key_up(&se, &pat, 0, STEPKEY(4));
     assert(!pat.synth[0][4].count && !se.held);
 }
+static void a_key_with_no_note_sets_nothing(void) {
+    fresh();
+    se_key_down(&se, &pat, 0, STEPKEY(2), 0);
+    se_key_down(&se, &pat, 0, BLACK[1], -1);                                     // FOLD: a black key plays nothing
+    se_key_up(&se, &pat, 0, BLACK[1]);
+    se_key_up(&se, &pat, 0, STEPKEY(2));
+    assert(pat.synth[0][2].count == 1 && pat.synth[0][2].note[0] == 60 && !se.held);   // it was a tap
+}
 static void junk_keys_do_no_harm(void) {
     fresh();
     for (int t = -3; t < 12; t++)
@@ -148,6 +156,7 @@ int main(void) {
     pages_and_lengths();
     a_held_step_lets_go_when_the_page_changes();
     release_order_any();
+    a_key_with_no_note_sets_nothing();
     junk_keys_do_no_harm();
     puts("stepedit: ok");
     return 0;

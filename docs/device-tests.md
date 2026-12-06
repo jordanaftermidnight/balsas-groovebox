@@ -119,3 +119,4 @@
 | 2026-12-06 | menu, undo build (menu-undo 59b132b): old saves; LOAD, CLEAR, INIT; undo and redo; the guide against the unit | owner: all works as it should |
 | 2026-12-06 | menu, undo build: update mode by OCT- + OCT+; crash tests X and Y | update mode by keys done by the owner. X: update mode after 5.4 s. Y: two boots crashed after 3 s, update mode after 11.3 s |
 | 2026-12-06 | tidy build (effects on core 1, fast math, review fixes), busy jam with every send up, two cores, weights 0 to 5 | slowest block: weight 0 2.05 ms, 1 1.94 (top note 1.97), 2 2.01, 3 2.11 (2.18), 4 2.21, 5 2.31 (2.38); before the effects moved: 2.33. Load 56 to 76 %. No late blocks, no wrong memory reads, core 1 stack 724 B. With sends at 0: 1.61 ms. Weight 1 made the default |
+| 2026-12-06 | tidy build at weight 1, 30-minute busy jam with every send up | slowest block 1.94 ms throughout, load 48 to 62 %, no late blocks, no wrong memory reads, second core on to the end, stack 724 B |
