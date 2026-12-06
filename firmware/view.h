@@ -318,7 +318,8 @@ static void view_seq_rec(view_t *v, int free, int state, int sync) {
     int c;
     if (v->row[3].text[0] == 'S')                    // a step is held: its settings fill the view
         return;
-    c = view_text(v, 5, 0, free ? "K3 REC FREE" : "K3 REC SNAP");
+    static const char *const mode[4] = {"K3 REC 1/16", "K3 REC FREE", "K3 REC 1/8", "K3 REC 1/4"};
+    c = view_text(v, 5, 0, mode[free & 3]);
     if (state)
         view_text(v, 5, c, state == 1 ? " LIVE" : " STEP");
     view_text(v, 6, view_text(v, 6, 0, "K4 SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);

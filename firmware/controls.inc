@@ -86,6 +86,9 @@ static int pattern_undo(void)
     return ok;
 }
 
+// the pattern as it is now becomes the undo step (EDIT + SEQ brings it back)
+static void pattern_keep_for_undo(void) { pu_keep(&pat_undo, &pattern); }
+
 // a set's pattern, from where its write still waits or from the flash; none stored: the pattern stays as it is
 static void pattern_load_set(int slot)
 {
@@ -320,7 +323,7 @@ static void view_build(view_t *v)
         }
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
-        view_seq_rec(v, seqrec.free, seqrec.armed ? (seq_running ? 1 : 2) : 0, seq_sync);
+        view_seq_rec(v, seqrec.mode, seqrec.armed ? (seq_running ? 1 : 2) : 0, seq_sync);
         if (held >= 0) {
             int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
             if (track == SQ_DRUMS) {
@@ -748,6 +751,15 @@ static int button_pressed(int button, uint32_t now)
         seq_reset_step();                            // a step is held: SEQ resets it, the view stays
         return 1;
     }
+    if (button == BT_REC && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
+        uint32_t f;                                  // EDIT + REC: QUANTIZE, this track's notes back on the grid
+        pattern_keep_for_undo();
+        f = irq_save();
+        if (sr_quantize(&pattern, seq_track()))
+            pattern_touched();
+        irq_restore(f);
+        return 1;
+    }
     if (button == BT_SEQ && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
         pattern_undo();                              // EDIT + SEQ: the pattern before the last load, init or clear; again: redo
         return 1;
@@ -840,8 +852,8 @@ static int turn_apply(int encoder, int steps, int sel)
         se_page(&stepedit, dir, seq_length());
         break;
     case R_RECMODE:
-        seqrec.free = steps > 0;
-        state_changed = 1;
+        if (sr_mode_turn(&seqrec, dir))
+            state_changed = 1;
         break;
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))

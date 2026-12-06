@@ -668,8 +668,10 @@ static void state_record_carries_record_mode_and_sync(void) {
     state_t a = sample(1), out;
     a.rec_free = 1; a.seq_sync = SYNC_START;
     assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 1 && out.seq_sync == SYNC_START);
+    a.rec_free = 3;
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 3);
     a.rec_free = 9; a.seq_sync = 77;                              // junk is brought into range
-    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 1 && out.seq_sync == SYNC_CLOCK);
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 0 && out.seq_sync == SYNC_CLOCK);
 }
 int main(void) {
     version_7_records_load_with_snap_and_clock();

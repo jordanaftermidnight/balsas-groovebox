@@ -80,7 +80,7 @@ static void state_capture(state_t *s)
     st_copy(s->fx, fx_now, FX_COUNT);
     s->bpm = tempo.manual;                            // the knob's: a clocked tempo is never saved
     s->save_wait = save_wait;
-    s->rec_free = seqrec.free;
+    s->rec_free = seqrec.mode;
     s->seq_sync = seq_sync;
     for (p = 0; p < GB_PARTS; p++) {
         patch_values_locked((int)p, v);
@@ -183,7 +183,7 @@ static void store_boot(void)                          // after midi_init (the de
         slot_used[o] = (uint8_t)store_load(&st_io, o, &s);
     if (store_load(&st_io, 0, &s)) {
         state_apply(&s);
-        seqrec.free = s.rec_free;                     // the instrument's own: not part of a load or an undo
+        seqrec.mode = s.rec_free;                     // the instrument's own: not part of a load or an undo
         seq_sync = s.seq_sync;
         selected = s.selected;
         current_slot = s.slot;

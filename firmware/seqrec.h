@@ -6,30 +6,78 @@
 #include <stdint.h>
 #include "stepdetail.h"
 
+// The record mode (saved as the state's rec_free, so 0 and 1 keep what they always meant): snapped to a grid of steps,
+// or FREE: keeping your timing as nudge.
+enum { SR_SIXTEENTH = 0, SR_FREE = 1, SR_EIGHTH = 2, SR_QUARTER = 3 };
+
 typedef struct {
     uint8_t cursor;                                // step record: the step the next key writes
     uint8_t armed;                                 // REC is on
     uint8_t step_mode;                             // armed while stopped
-    uint8_t free;                                  // keep your timing as nudge; else snap to steps
+    uint8_t mode;                                  // SR_*
 } seqrec_t;
+
+static int sr_grid(const seqrec_t *r) { return r->mode == SR_QUARTER ? 4 : r->mode == SR_EIGHTH ? 2 : 1; }   // steps
+// K3: -1 towards the coarser grids (1/4), 1 towards FREE. 1 = it changed
+static int sr_mode_turn(seqrec_t *r, int dir) {
+    static const uint8_t order[4] = {SR_QUARTER, SR_EIGHTH, SR_SIXTEENTH, SR_FREE};
+    int i = 0, to;
+    while (i < 3 && order[i] != r->mode)
+        i++;
+    to = i + (dir > 0 ? 1 : -1);
+    if (to < 0 || to > 3)
+        return 0;
+    r->mode = order[to];
+    return 1;
+}
 
 static int sr_len(const sq_pattern_t *p, int track) {
     return track < 0 || track >= SQ_TRACKS ? 0 : p->length[track] > SQ_STEPS ? SQ_STEPS : p->length[track];
 }
 
-// the nearest step to pos, and how far pos is from it (negative: early)
-static int sr_nearest(int len, int pos, int *offset) {
-    const int loop = len * SQ_STEP_TICKS;
+// the nearest step of the grid (every `grid` steps) to pos, and how far pos is from it (negative: early)
+static int sr_nearest_grid(int len, int pos, int grid, int *offset) {
+    const int loop = len * SQ_STEP_TICKS, cell = grid * SQ_STEP_TICKS;
     int step;
     pos = ((pos % loop) + loop) % loop;
-    step = (pos + SQ_STEP_TICKS / 2) / SQ_STEP_TICKS;
+    step = (pos + cell / 2) / cell * grid;
     *offset = pos - step * SQ_STEP_TICKS;
     if (step >= len)
         step = 0;
     return step;
 }
+static int sr_nearest(int len, int pos, int *offset) { return sr_nearest_grid(len, pos, 1, offset); }
 
-static int sr_nudge(const seqrec_t *r, int offset) { return r->free ? sd_clamp(offset, -SQ_NUDGE, SQ_NUDGE) : 0; }
+static int sr_nudge(const seqrec_t *r, int offset) { return r->mode == SR_FREE ? sd_clamp(offset, -SQ_NUDGE, SQ_NUDGE) : 0; }
+static int sr_place(const seqrec_t *r, int len, int pos, int *offset) {
+    return sr_nearest_grid(len, pos, r->mode == SR_FREE ? 1 : sr_grid(r), offset);
+}
+
+// QUANTIZE: the lane's steps (track 0..4, or SQ_DRUMS for the drum lanes) go back on the grid: no nudge. How many moved.
+static int sr_quantize(sq_pattern_t *p, int track) {
+    const int len = sr_len(p, track);
+    int s, l, n = 0;
+    if (track < 0 || track > SQ_DRUMS)
+        return 0;
+    for (s = 0; s < len; s++) {
+        if (track < SQ_DRUMS) {
+            sq_step_t *x = &p->synth[track][s];
+            if (x->count && x->nudge) {
+                x->nudge = 0;
+                n++;
+            }
+        } else {
+            for (l = 0; l < SQ_LANES; l++) {
+                sq_hit_t *h = &p->drum[s][l];
+                if (h->velocity && h->nudge) {
+                    h->nudge = 0;
+                    n++;
+                }
+            }
+        }
+    }
+    return n;
+}
 
 // the step it went to, -1 none
 static int sr_note(const seqrec_t *r, sq_pattern_t *p, int track, int pos, int note, int velocity) {
@@ -38,7 +86,7 @@ static int sr_note(const seqrec_t *r, sq_pattern_t *p, int track, int pos, int n
     sq_step_t *x;
     if (!len || track < 0 || track >= SQ_SYNTHS)
         return -1;
-    step = sr_nearest(len, pos, &off);
+    step = sr_place(r, len, pos, &off);
     x = &p->synth[track][step];
     x->note[0] = (uint8_t)(note & 127);
     x->count = 1;
@@ -63,7 +111,7 @@ static void sr_hit(const seqrec_t *r, sq_pattern_t *p, int lane, int pos, int ve
     sq_hit_t *h;
     if (!len || lane < 0 || lane >= SQ_LANES)
         return;
-    step = sr_nearest(len, pos, &off);
+    step = sr_place(r, len, pos, &off);
     h = &p->drum[step][lane];
     h->velocity = (uint8_t)sd_clamp(velocity, 1, 127);
     h->nudge = (int8_t)sr_nudge(r, off);

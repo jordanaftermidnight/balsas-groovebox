@@ -48,7 +48,7 @@ typedef struct {
     uint8_t send[5][SENDS], edit_send[5][SENDS];  // each synth part's sends, and its EDITED sound's
     uint8_t fx[FX_COUNT], bpm;                    // the shared effects and the knob's tempo
     uint8_t save_wait;                            // a SAVE press waits for: 0 notes, 1 the effects' echoes too
-    uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (0 snap, 1 free) and sync
+    uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (seqrec.h) and sync
 } state_t;
 
 typedef struct {
@@ -177,7 +177,8 @@ static void state_clamp(state_t *s) {
         s->shape3[p] = param_clamp(SP_SHAPE, s->shape3[p]);
         s->edit_shape[p] = param_clamp(SP_SHAPE, s->edit_shape[p]);
     }
-    s->rec_free = s->rec_free != 0;
+    if (s->rec_free > 3)                          // the record mode: 0 1/16, 1 free, 2 1/8, 3 1/4
+        s->rec_free = 0;
     if (s->seq_sync > SYNC_START)
         s->seq_sync = SYNC_CLOCK;
 }

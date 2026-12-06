@@ -6,7 +6,7 @@
 
 static sq_pattern_t pat;
 static seqrec_t rec;
-static void fresh(int free) { sq_clear(&pat); rec.cursor = 0; rec.armed = 1; rec.step_mode = 0; rec.free = (uint8_t)free; }
+static void fresh(int free) { sq_clear(&pat); rec.cursor = 0; rec.armed = 1; rec.step_mode = 0; rec.mode = (uint8_t)free; }
 
 static void snap_rounds_to_the_nearest_step(void) {
     fresh(0);
@@ -97,7 +97,37 @@ static void a_recorded_note_remembers_its_step_and_takes_its_length_from_the_key
     sr_hit(&rec, &pat, 0, 0, 90);                                  // a drum hit has no length
     pat.length[0] = 0; assert(sr_note(&rec, &pat, 0, 5, 60, 100) == -1);
 }
+static void snapping_to_a_coarser_grid(void) {
+    fresh(SR_EIGHTH);                                              // 1/8: every second step
+    sr_note(&rec, &pat, 0, 30, 60, 100); assert(pat.synth[0][2].count == 1 && pat.synth[0][1].count == 0 && pat.synth[0][2].nudge == 0);
+    sr_note(&rec, &pat, 1, 20, 60, 100); assert(pat.synth[1][0].count == 1);
+    sr_hit(&rec, &pat, 2, 70, 90); assert(pat.drum[2][2].velocity == 90 || pat.drum[4][2].velocity == 90);
+    fresh(SR_QUARTER);                                             // 1/4: every fourth
+    sr_note(&rec, &pat, 0, 30, 60, 100); assert(pat.synth[0][0].count == 1);
+    sr_note(&rec, &pat, 1, 60, 60, 100); assert(pat.synth[1][4].count == 1);
+    sr_note(&rec, &pat, 2, 380, 60, 100); assert(pat.synth[2][0].count == 1);                // the loop end wraps to the start
+    pat.length[3] = 6;
+    sr_note(&rec, &pat, 3, 130, 60, 100); assert(pat.synth[3][4].count == 1 || pat.synth[3][0].count == 1);   // a loop of 6 steps: never beyond it
+    for (int s = 6; s < 64; s++) assert(pat.synth[3][s].count == 0);
+}
+static void quantize_takes_the_nudge_out(void) {
+    fresh(1);
+    for (int i = 0; i < 4; i++) { pat.synth[1][i].count = 1; pat.synth[1][i].nudge = (int8_t)(i * 3 - 3); pat.synth[2][i].count = 1; pat.synth[2][i].nudge = 4; }
+    assert(sr_quantize(&pat, 1) == 3 && pat.synth[2][0].nudge == 4);        // that lane only; a step that was on time is not counted
+    for (int i = 0; i < 4; i++) assert(pat.synth[1][i].nudge == 0 && pat.synth[1][i].count == 1);
+    for (int l = 0; l < SQ_LANES; l++) { pat.drum[3][l].velocity = 80; pat.drum[3][l].nudge = (int8_t)(l - 4); pat.drum[4][l].nudge = 5; pat.drum[4][l].velocity = 70; }
+    assert(sr_quantize(&pat, SQ_DRUMS) >= 7);
+    for (int l = 0; l < SQ_LANES; l++) assert(pat.drum[3][l].nudge == 0 && pat.drum[3][l].velocity == 80 && pat.drum[4][l].nudge == 0);
+    assert(sr_quantize(&pat, 99) == 0 && sr_quantize(&pat, -1) == 0);
+}
+static void the_record_mode_cycles_from_quarter_to_free_and_stops_at_the_ends(void) {
+    seqrec_t r = {0, 1, 0, SR_SIXTEENTH};
+    assert(sr_mode_turn(&r, -1) == 1 && r.mode == SR_EIGHTH && sr_mode_turn(&r, -1) == 1 && r.mode == SR_QUARTER && sr_mode_turn(&r, -1) == 0);
+    assert(sr_mode_turn(&r, 1) == 1 && r.mode == SR_EIGHTH && sr_mode_turn(&r, 1) == 1 && r.mode == SR_SIXTEENTH
+           && sr_mode_turn(&r, 1) == 1 && r.mode == SR_FREE && sr_mode_turn(&r, 1) == 0 && r.mode == SR_FREE);
+}
 int main(void) {
+    snapping_to_a_coarser_grid(); quantize_takes_the_nudge_out(); the_record_mode_cycles_from_quarter_to_free_and_stops_at_the_ends();
     a_recorded_note_remembers_its_step_and_takes_its_length_from_the_key();
     snap_rounds_to_the_nearest_step(); snap_wraps_at_the_loop_end(); free_keeps_the_timing_as_nudge();
     free_at_the_wrap_is_a_negative_nudge_on_step_zero(); recording_over_a_note_replaces_it_and_keeps_detail();

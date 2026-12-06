@@ -29,7 +29,7 @@ static void seq_init(void)
     sq_clear(&pattern);
     se_init(&stepedit);
     seq_running = seq_request = 0;
-    seqrec.cursor = seqrec.armed = seqrec.step_mode = seqrec.free = 0;
+    seqrec.cursor = seqrec.armed = seqrec.step_mode = seqrec.mode = 0;
 }
 
 static void seq_play(const sq_event_t *e)             // in the audio interrupt, as MIDI notes are

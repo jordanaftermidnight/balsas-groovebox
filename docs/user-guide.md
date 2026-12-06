@@ -133,8 +133,10 @@ do on the page you came from (HOME's cutoff, resonance, timbre and colour; the e
 drums the lane's knobs, with SEL for the second layer). A synth step holds up to 4 locks, a drum hit 2. The value
 returns to the sound's own when the next step of that lane plays without that lock, and when you stop.
 
-**Recording.** **REC** arms recording (it is red). The setting for how it keeps your timing is **K3** in the step view:
-SNAP puts a note on the nearest step; FREE keeps your timing as nudge. It is not saved yet.
+**Recording.** **REC** arms recording (it is red). **K3** in the step view sets the **quantize grid**: **1/4**, **1/8**,
+**1/16** (the default) or **FREE**. On a grid, each note goes to the nearest step of that grid (1/8 means every second
+step, 1/4 every fourth) with no nudge. FREE keeps your timing as nudge. **EDIT + REC quantizes** the selected part (or
+all the drum lanes): the nudge of every step is taken out, so the pattern sits on the grid. **EDIT + SEQ** undoes it.
 - **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
   the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
 - **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor

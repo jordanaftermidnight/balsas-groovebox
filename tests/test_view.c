@@ -325,11 +325,13 @@ static void seq_view_detail(void) {
 static void seq_view_rec(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
-    view_seq_rec(&v, 0, 0, 1); assert(has(&v, "K3 REC SNAP") && has(&v, "K4 SYNC CLOCK") && !has(&v, "LIVE"));
+    view_seq_rec(&v, 0, 0, 1); assert(has(&v, "K3 REC 1/16") && has(&v, "K4 SYNC CLOCK") && !has(&v, "LIVE"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 0); assert(has(&v, "K4 SYNC OWN"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 2); assert(has(&v, "K4 SYNC CLOCK+START"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 1, 0, 1); assert(has(&v, "K3 REC FREE"));
-    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 1, 1); assert(has(&v, "K3 REC SNAP LIVE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 2, 0, 1); assert(has(&v, "K3 REC 1/8"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 3, 1, 1); assert(has(&v, "K3 REC 1/4 LIVE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 1, 1); assert(has(&v, "K3 REC 1/16 LIVE"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 1, 2, 1); assert(has(&v, "K3 REC FREE STEP"));
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_rec(&v, 0, 0, 1);
     assert(has(&v, "STEP 05 C3") && !has(&v, "K4 SYNC"));        /* a held step keeps the view */
