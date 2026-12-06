@@ -39,8 +39,12 @@ static float pot_gain(int32_t adc) {
 
 #define KNOB_STEP 4                // a click: 4 of 127, full travel in about 32 clicks
 
+#define KNOB_SPIN 8                // more clicks than this at once is a spin: it does not stop at the middle
+// A turn that would jump over the middle rests on it: 64 is "off" or "as sampled" for several settings.
 static int knob_apply(int value, int detents) {
     int v = value + detents * KNOB_STEP;
+    if (detents <= KNOB_SPIN && detents >= -KNOB_SPIN && ((value < 64 && v > 64) || (value > 64 && v < 64)))
+        v = 64;
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
 

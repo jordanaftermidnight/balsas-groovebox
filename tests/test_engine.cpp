@@ -772,7 +772,62 @@ static void dealing_leaves_room_for_the_effects() {
     gb_init();                                                       // back to the usual weight
 }
 
+// all sound off: the part's voices stop at once, so nothing feeds the effects again
+static void killing_a_part_stops_it_at_once() {
+    gb_init();
+    with_effects(0.05f);
+    gb_patch_t p;
+    gb_default_patch(&p);
+    p.release = 127; p.send_delay = p.send_reverb = 127;
+    gb_part_patch(2, &p);
+    for (int n : {60, 64, 67}) gb_part_note_on(2, n, 127);
+    gb_part_sustain(2, 1);
+    gb_part_note_on(0, 40, 127);
+    slices(run_, 0, 100);
+    gb_part_kill(2);
+    gb_part_kill(0);
+    gb_effects_silence();
+    assert(gb_active() == 0);
+    slices(run_, 0, 300);
+    for (int i = 64; i < 300 * GB_BLOCK; i++) assert(std::fabs(run_[i]) < 1e-6f);
+    gb_part_note_off(2, 60);                                       // late note-offs and the pedal do no harm
+    gb_part_sustain(2, 0);
+    gb_part_note_on(2, 62, 100);
+    slices(run_, 0, 20);
+    assert(gb_active() == 1);
+    gb_part_kill(-1); gb_part_kill(99);
+}
+// overload with nothing else left to drop: the quietest voice goes, a releasing one first, and without a click
+static void shedding_drops_the_quietest_voice() {
+    gb_init();
+    gb_patch_t p;
+    gb_default_patch(&p);
+    p.release = 100;
+    gb_part_patch(2, &p);
+    for (int n : {60, 64, 67, 71}) gb_part_note_on(2, n, 100);
+    slices(run_, 0, 200);
+    gb_part_note_off(2, 64);
+    slices(run_, 200, 50);
+    float before = 0.f;
+    for (int i = 200 * GB_BLOCK + 1; i < 250 * GB_BLOCK; i++) before = std::fabs(run_[i] - run_[i - 1]) > before ? std::fabs(run_[i] - run_[i - 1]) : before;
+    assert(gb_shed_voice() == 1);
+    slices(run_, 250, 20);
+    for (int i = 250 * GB_BLOCK; i < 270 * GB_BLOCK; i++) assert(std::fabs(run_[i] - run_[i - 1]) <= before + 0.02f);
+    assert(gb_active() == 3);
+    int still = 0;
+    for (int v = 2; v < 6; v++) still |= gb_voice_note(v) == 64;
+    assert(!still);                                                // the released one went
+    assert(gb_shed_voice() && gb_shed_voice() && gb_shed_voice() && !gb_shed_voice());
+}
+static void the_sine_table_is_close() {
+    gb_init();
+    for (int i = 0; i <= 1024; i++)
+        assert(std::fabs(gb_sine_table[i] - static_cast<float>(std::sin(6.283185307179586 * i / 1024.0))) < 3e-7f);
+}
 int main() {
+    killing_a_part_stops_it_at_once();
+    shedding_drops_the_quietest_voice();
+    the_sine_table_is_close();
     effects_come_a_slice_late();
     a_missing_wet_or_share_stays_bounded();
     silencing_drops_what_was_still_to_be_processed();

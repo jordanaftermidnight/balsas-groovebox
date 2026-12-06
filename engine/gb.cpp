@@ -216,7 +216,13 @@ extern "C" void gb_set_patch(const gb_patch_t *p) {
 
 extern "C" void gb_init(void) {
     smoothCoef = 1.f - std::exp(-(float)GB_BLOCK / (0.010f * kSr));
-    for (int i = 0; i <= 1024; i++) gb_sine_table[i] = ::sinf(6.28318530718f * static_cast<float>(i) / 1024.f);
+    for (int i = 0; i <= 256; i++) {                 // a quarter by its series, the rest by symmetry (no libm)
+        const float x = 1.57079632679f * static_cast<float>(i) / 256.f, q = x * x;
+        const float s = x * (1.f - q / 6.f * (1.f - q / 20.f * (1.f - q / 42.f * (1.f - q / 72.f * (1.f - q / 110.f)))));
+        gb_sine_table[i] = gb_sine_table[512 - i] = s;
+        gb_sine_table[512 + i] = gb_sine_table[1024 - i] = -s;
+    }
+    gb_sine_table[512] = 0.f;
     for (int i = 0; i < GB_VOICES; i++) {
         Voice &v = voices[i];
         v.shapes = new (store[i]) vf::Shapes;
@@ -311,6 +317,27 @@ extern "C" void gb_drum_fx(int reverb, int chorus) {
     drumChorus = sendGain(clampi(chorus, 0, 127));
 }
 
+extern "C" int gb_shed_voice(void) {
+    Voice *best = nullptr;
+    bool bestReleasing = false;
+    for (Voice &v : voices) {
+        if (!v.amp.active() && v.next_note < 0) continue;
+        const bool releasing = v.amp.stage == gb::Adsr::RELEASE;
+        if (!best || (releasing && !bestReleasing) || (releasing == bestReleasing && v.level < best->level)) {
+            best = &v;
+            bestReleasing = releasing;
+        }
+    }
+    if (!best) return 0;
+    best->next_note = -1;                    // its level is left: the next block ramps it to silence
+    best->off_pending = false;
+    best->amp.value = 0.f;
+    best->amp.stage = gb::Adsr::IDLE;
+    best->fenv.value = 0.f;
+    best->fenv.stage = gb::Adsr::IDLE;
+    return 1;
+}
+
 static bool sounding(const Voice &v) { return v.next_note >= 0 || v.amp.active() || v.level != 0.f; }
 
 extern "C" void gb_render_lfo(void) {
@@ -396,16 +423,18 @@ extern "C" void gb_render_voices(float *out, int n, int share) {
         float g = v.level;
         float dry[GB_BLOCK];
         const float step = (amp - v.level) / static_cast<float>(n);
+        gb::Svf filter = v.filter;           // a copy the compiler can keep in registers: out cannot alias it
         for (int i = 0; i < n; i++) {
-            float y = v.filter.tick(osc[i], mode);
+            float y = filter.tick(osc[i], mode);
             if (!finite(y)) {                // never let a NaN or infinity out, and do not keep it
-                v.filter.reset();
+                filter.reset();
                 y = 0.f;
             }
             g += step;
             dry[i] = y * g * kVoiceGain;
             out[i] += dry[i];
         }
+        v.filter = filter;
         for (int b = 0; b < 3 && sending; b++) {
             if (q.sendFrom[b] == 0.f && q.sendNow[b] == 0.f) continue;
             float s = q.sendFrom[b];

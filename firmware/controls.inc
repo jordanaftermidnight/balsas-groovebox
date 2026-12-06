@@ -211,7 +211,7 @@ static void slot_load(int slot, uint32_t now)
 {
     state_t s, current;
     uint32_t p;
-    if (!flash_ok || (pending.slot == slot && pending.clear) || !store_load(&st_io, slot, &s)) {
+    if (!flash_ok || !set_content(slot, &s)) {       // what the set holds, also while its write still waits
         slot_flash(slot, RED, now);                  // nothing there
         return;
     }

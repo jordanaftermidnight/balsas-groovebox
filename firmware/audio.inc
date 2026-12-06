@@ -55,6 +55,8 @@ void fm1_alnk0_irq(void)                             // via isr_alnk0 (bsp/chip/
         } else if (bench_n > 0) {
             gb_kill(BENCH_VOICE(bench_n));
             bench_n--;
+        } else {
+            gb_shed_voice();                         // then a synth voice: late audio crackles, which is worse
         }
     }
 }

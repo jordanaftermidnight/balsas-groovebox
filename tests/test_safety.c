@@ -335,7 +335,21 @@ static void the_notice_says_how_to_get_both_cores_back(void) {
     /* the first screen is built before the second core is started: nothing to say yet */
     assert(cores_notice(0, 0, 0) == NULL);
 }
+// the middle (64) is "off" or "as sampled" for several settings: turning must be able to land on it from anywhere
+static void a_knob_stops_at_the_middle_on_the_way_past(void) {
+    const int from[5] = {127, 0, 90, 41, 126};
+    for (int k = 0; k < 5; k++) {
+        const int dir = from[k] > 64 ? -1 : 1;
+        int v = from[k], hit = 0;
+        for (int i = 0; i < 40; i++) { v = knob_apply(v, dir); hit |= v == 64; }
+        assert(hit);
+    }
+    assert(knob_apply(64, -1) == 60 && knob_apply(64, 1) == 68 && knob_apply(127, -1) == 123);
+    assert(knob_apply(90, -8) == 64);                        /* a quick turn rests there too */
+    assert(knob_apply(90, -20) == 10);                       /* a real spin goes past */
+}
 int main(void) {
+    a_knob_stops_at_the_middle_on_the_way_past();
     a_new_build_has_a_new_id();
     the_notice_says_how_to_get_both_cores_back();
     check_passes_a_whole_pattern_and_covers_it_in_16_steps();

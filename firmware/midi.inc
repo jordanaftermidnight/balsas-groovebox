@@ -45,11 +45,14 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
     }
     case ACT_SUSTAIN: gb_part_sustain(a.part, a.a); break;
     case ACT_ALL_OFF:
-        if (a.a == 120)                                  // all sound off: the echoes and the room too
-            gb_effects_silence();
         if (a.part < GB_PARTS)
             notemap_reset(&midi_map[a.part]);
-        gb_part_all_off(a.part);
+        if (a.a == 120) {                                // all sound off: voices at once, then echoes and room
+            gb_part_kill(a.part);
+            gb_effects_silence();
+        } else {
+            gb_part_all_off(a.part);
+        }
         break;
     case ACT_BEND: gb_part_wheel(a.part, (float)a.a * (1.f / 8192.f)); break;
     case ACT_PARAM:
@@ -95,7 +98,12 @@ static void midi_poll(void)
         else if (midi_usb(packet, &m))
             midi_do(&m);
     }
-    for (n = uart_window(fm1_uart1_rx_take(), UART_RING, &uart_at, &uart_parser); n; n--) {
+    n = fm1_uart1_rx_take();
+    if (n > UART_RING) {                              // bytes were lost: note-offs may be among them
+        gb_panic();
+        midi_maps_reset();
+    }
+    for (n = uart_window(n, UART_RING, &uart_at, &uart_parser); n; n--) {
         uint8_t b = uart_ring[uart_at++ % UART_RING];
         int got = midi_byte(&uart_parser, b, &m);
         if (got == 2)

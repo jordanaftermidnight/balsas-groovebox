@@ -250,7 +250,17 @@ static void clear_empties_only_that_place() {
     sounds_clear(&list, -1); sounds_clear(&list, 99);
     assert(bank.user[4].used);
 }
+static void sound_knobs_can_land_on_the_middle() {
+    const int ids[3] = {SP_COLOR, SP_CUTOFF, SP_LEVEL};
+    for (int id : ids) {
+        int v = 127, hit = 0;
+        for (int i = 0; i < 40; i++) { v = param_apply(id, v, -1); hit |= v == 64; }
+        assert(hit);
+    }
+    assert(param_apply(SP_OCTAVE, 6, -3) == 3 && param_apply(SP_BEND, 24, -1) == 23);   // others step as before
+}
 int main() {
+    sound_knobs_can_land_on_the_middle();
     goto_loads_and_stashes();
     clear_empties_only_that_place();
     a_sound_keeps_its_sends();

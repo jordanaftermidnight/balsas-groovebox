@@ -202,7 +202,8 @@ extern "C" int gb_drum_active(void) {
     return n;
 }
 
-extern "C" void gb_drums_render(float *out, float *to_delay, int n) {
+// __restrict: the outputs are no part of a lane, so its fields need not be read again after every sample written
+extern "C" void gb_drums_render(float *__restrict out, float *__restrict to_delay, int n) {
     for (Lane &l : lane_) {
         if (!l.active && l.tail == 0.f) {
             l.sendNow = l.sendTo;                // silent: nothing to smooth

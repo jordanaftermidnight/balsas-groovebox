@@ -22,6 +22,9 @@ Six parts (drums and five synths), a shared delay, reverb and chorus, played fro
 | **OCT-, OCT+** | Octave down and up, three each way. Press both together for no shift. Hold both 5 s: update mode. |
 | **ARP, SEQ, PLAY/STOP, REC** | Nothing yet. |
 
+A knob turned past the middle (64) of its range rests there on the way: it is neutral for several settings. A quick
+spin goes straight past.
+
 Press a page's button again to leave it. Lights: white keys and buttons glow; what is held or open is fully lit.
 
 ## Parts
@@ -206,7 +209,7 @@ Notes arrive on the channels in the Parts table. Drums take notes 36 to 43 (kick
 | CC 64 | sustain pedal |
 | Pitch bend | within the sound's bend range |
 | CC 123 | all notes off |
-| CC 120 | all sound off, echoes and reverb too |
+| CC 120 | all sound off: the notes stop at once, echoes and reverb too |
 | Clock | tempo |
 
 The controller messages apply to the synth parts. Effects have no MIDI controllers yet.
@@ -224,7 +227,7 @@ NAME is a kit listed in `tools/kits.json`.
 ## If the screen says ONE CORE
 
 The second processor core has been switched off after a fault, and the instrument carries on with one: the reverb is
-off and some drum hits may be dropped when busy. Power off and on.
+off and, when busy, drum hits and then the quietest synth notes are dropped. Power off and on.
 
 ## Installing and recovery
 

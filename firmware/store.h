@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include "sounds.h"
 #include "fx.h"
+#include "kit.h"                                 // the CRC-32, shared with the kits
 
 #define STORE_BASE 0xCE000u                       // 18 sectors up to 0xE0000: nothing outside is ever touched
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
@@ -173,15 +174,7 @@ static void state_clamp(state_t *s) {
     }
 }
 
-static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) {   // CRC-32, bit by bit: small and enough
-    uint32_t i;
-    while (n--) {
-        c ^= *p++;
-        for (i = 0; i < 8u; i++)
-            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-    }
-    return c;
-}
+static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) { return kit_crc_add(c, p, n); }   // CRC-32
 
 // a pair: the first of two sectors that hold copies of one record
 static uint32_t store_pair(int obj) { return STORE_BASE + (uint32_t)obj * 2u * STORE_SECTOR; }

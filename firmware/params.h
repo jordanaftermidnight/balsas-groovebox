@@ -33,7 +33,14 @@ static uint8_t param_clamp(int id, int v) {
     return (uint8_t)(v < p->min ? p->min : v > p->max ? p->max : v);
 }
 
-static int param_apply(int id, int value, int detents) { return param_clamp(id, value + detents * PARAMS[id].step); }
+// Where the steps are coarse, a turn that would jump over the middle rests on it (64 is neutral for some settings).
+static int param_apply(int id, int value, int detents) {
+    int v = value + detents * PARAMS[id].step;
+    if (PARAMS[id].max == 127 && PARAMS[id].step > 1 && detents >= -8 && detents <= 8
+        && ((value < 64 && v > 64) || (value > 64 && v < 64)))
+        v = 64;
+    return param_clamp(id, v);
+}
 
 // the words of a setting that is a choice, else 0
 static const char *param_word(int id, int value) {

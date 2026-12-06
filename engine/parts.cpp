@@ -178,6 +178,20 @@ extern "C" void gb_part_all_off(int part) {
     }
 }
 
+extern "C" void gb_part_kill(int part) {
+    if (part < 0 || part >= GB_PARTS) return;
+    if (isMono(part)) {
+        mono[part] = Mono();
+        gb_kill(voiceOf(part));
+        return;
+    }
+    polyPedal = false;
+    for (int i = 0; i < kPoly; i++) {
+        slot[i] = Slot{-1, 0, false, false};
+        gb_kill(kPolyFirst + i);
+    }
+}
+
 extern "C" void gb_panic(void) {
     for (int v = 0; v < GB_VOICES; v++) gb_kill(v);
     gb_drum_stop_all();

@@ -99,6 +99,7 @@ static void user_kit_drop(void)                       // before its flash is rew
         gb_drum_kit(kit_count ? kit_ptr[0] : 0);
         irq_restore(f);
         screen_dirty = 1;
+        state_changed = 1;                            // the saved kit is the one now playing
     }
 }
 
