@@ -140,3 +140,5 @@
 
 | 2026-12-06 | arp: settings after power off and on (arp on part 2, CHORD MAJ on part 4) | owner: settings persist |
 | 2026-12-06 | arpeggiator build (arp): crash tests X and Y | X: update mode after 5.5 s. Y: two boots crashed after 3 s, update mode after 11.3 s. After each power cycle the unit ran with two cores, 4 kits, no storage or memory errors |
+| 2026-12-07 | release hardening build (harden) **not yet installed**, owner's checklist: install `build/release.fwsc` (release console: `p`, `c`, `h` only); save and load a set, a bank place, a sound; the SAVE menu says A SET / A PATTERN; clear a set then undo on GLO (the set returns, its pattern is still there); a too-full pattern on a set SAVE says PATTERN TOO FULL and keeps the sounds; `SAVE FAILED` is not expected; factory reset gesture EDIT + HOME + SAVE at power-on (release before 0 to cancel; hold to erase everything saved, then the unit boots to defaults; kits still play); update mode by OCT- + OCT+; crash tests X and Y need `build/harden-debug.fwsc` (the release console has no X and Y); the dense-pattern and arp CPU checks need the debug build too |
+

@@ -183,8 +183,9 @@ sending the clock counts. The sync and the record mode are the instrument's own:
 - **Undo for the pattern:** loading a set or a bank place, and INIT, keep the pattern you had. **EDIT + SEQ** brings it
   back; press again to go forward. This is one step and is separate from undo on GLO (which does not bring patterns
   back).
-- A pattern too full to keep (about 4 KB packed: every step of every part at full detail) is refused: a SAVE does
-  nothing and the menu stays open. Normal patterns are far below it.
+- A pattern too full to keep (about 4 KB packed: every step of every part at full detail) says **PATTERN TOO FULL**.
+  Saving a set then keeps its sounds and drops its pattern (the set's old pattern is erased, so that old pattern never
+  stands under new sounds); saving a bank place is refused. Normal patterns are far below it.
 
 ## Arpeggiator and chords
 
@@ -314,6 +315,9 @@ On **GLO**, **SEL** undoes and **ENV** redoes. The top of the screen shows what 
 - Undo brings back the whole setup, except which part is on screen and the keys' octave. Going back past a load or
   CLEAR also takes back the knob changes made since. After undoing a SAVE or CLEAR, the place holds what it held
   before.
+- A **set's pattern is not part of this undo**. Clearing a set leaves its pattern in memory (the next SAVE of that place
+  replaces it), and undoing a SAVE brings back the old sounds but leaves the pattern that was saved with them. The
+  pattern you are working on has its own undo: **EDIT + SEQ**.
 - Changes made by MIDI controllers make no step of their own.
 - Undo steps are lost at power off. Your saved sounds and sets are not.
 
@@ -354,9 +358,22 @@ NAME is a kit listed in `tools/kits.json`.
 The second processor core has been switched off after a fault, and the instrument carries on with one: the reverb is
 off and, when busy, drum hits and then the quietest synth notes are dropped. Power off and on.
 
+## If a save fails, and starting again from nothing
+
+- **SAVE FAILED** on the bottom line means the memory refused a write. The unit tries again by itself a few times, three
+  seconds apart; if it keeps failing, your last changes are not saved: write down what matters and tell me (see below).
+- **Power cuts** during a save cannot lose what was already saved: sounds, sets and the autosave keep two copies, and a
+  pattern written to a set or the bank goes through a journal that is finished at the next start.
+- **Factory reset:** hold **EDIT + HOME + SAVE** while you switch the unit on. The screen counts 3, 2, 1 and erases
+  everything you saved (sounds, sets, patterns, the autosave); let go before it reaches 0 to cancel. Kits and the firmware
+  itself are not touched, and nothing else resets the saved data.
+- Going back to an older version of this firmware: your sounds and sets load, but patterns written by a newer version show
+  as empty, and a record from a newer version is ignored rather than guessed at.
+
 ## Installing and recovery
 
-- **Install** a build over USB: `tools/flash.sh build/main.fwsc`. Your sounds and sets stay.
+- **Install** a build over USB: `tools/flash.sh build/main.fwsc`. Your sounds and sets stay. A release build's USB serial
+  console answers only `p` (status), `c` (crash record) and `h`; `tools/build.py --debug` adds the developer's test commands.
 - **Update mode:** hold OCT- and OCT+ for 5 seconds. Power off and on to leave it.
 - If the firmware crashes during two starts in a row, the unit goes to update mode by itself.
 - To go back to M-VAVE's own firmware you need M-VAVE's firmware file (this project does not provide it) and the rescue
