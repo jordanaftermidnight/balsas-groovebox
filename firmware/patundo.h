@@ -15,13 +15,10 @@ static int pu_keep(pu_t *u, const sq_pattern_t *now) {
     return n > 0;
 }
 
-// 1 = swapped. scratch holds PP_MAX bytes of the caller's. On any failure nothing changes.
-static int pu_swap(pu_t *u, sq_pattern_t *now, uint8_t *scratch) {
-    int n, i;
-    if (u->len <= 0)
-        return 0;
-    n = pp_pack(now, scratch, PP_MAX);
-    if (n <= 0)
+// The second half of pu_swap, for a caller that packed `now` into scratch (n bytes) before it stopped the interrupts.
+static int pu_swap_packed(pu_t *u, sq_pattern_t *now, uint8_t *scratch, int n) {
+    int i;
+    if (u->len <= 0 || n <= 0)
         return 0;
     if (!pp_unpack(now, u->data, u->len)) {
         pp_unpack(now, scratch, n);                   // put it back as it was
@@ -31,6 +28,11 @@ static int pu_swap(pu_t *u, sq_pattern_t *now, uint8_t *scratch) {
         u->data[i] = scratch[i];
     u->len = n;
     return 1;
+}
+
+// 1 = swapped. scratch holds PP_MAX bytes of the caller's. On any failure nothing changes.
+static int pu_swap(pu_t *u, sq_pattern_t *now, uint8_t *scratch) {
+    return u->len > 0 ? pu_swap_packed(u, now, scratch, pp_pack(now, scratch, PP_MAX)) : 0;
 }
 
 #endif

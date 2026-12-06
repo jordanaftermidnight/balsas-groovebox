@@ -75,8 +75,9 @@ static int pattern_load_packed(const uint8_t *p, int len)
 // the previous pattern back, or (pressed again) the one it replaced. 1 = something changed
 static int pattern_undo(void)
 {
+    const int n = pat_undo.len > 0 ? pp_pack(&pattern, pat_buf, PP_MAX) : 0;   // before the interrupts stop
     uint32_t f = irq_save();
-    const int ok = pu_swap(&pat_undo, &pattern, pat_buf);
+    const int ok = pu_swap_packed(&pat_undo, &pattern, pat_buf, n);
     if (ok)
         pattern_replaced_locked();
     irq_restore(f);
@@ -353,7 +354,9 @@ static void view_build(view_t *v)
             view_text(v, 0, 18, t);
         }
     }
-    if (save_failed_until)
+    if (pat_full_until)
+        view_text(v, 7, 0, "PATTERN TOO FULL    ");
+    else if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
     else if (undo_wait_until && panel.page == PG_GLO)
         view_text(v, 7, 0, "UNDO WAITS: SAVING  ");
@@ -608,12 +611,18 @@ static int set_action(int action, int slot, uint32_t now)
             current_slot = 0;
     } else {
         step_take(ST_SAVE, 2, 0, slot);
-        const int n = pp_pack(&pattern, pending_pat, PP_MAX);
-        if (n < 0)
-            return 0;                                // too full to keep: nothing is saved, the menu stays
+        const int n = pp_pack(&pattern, pat_buf, PP_MAX);   // packed apart: a waiting snapshot is never half overwritten
         state_capture(&s);                           // as it is now; written when nothing sounds
         pending_request(&pending, slot, &s);
-        pending_patlen = n;
+        pending_patlen = 0;
+        if (n > 0) {
+            int i;
+            for (i = 0; i < n; i++)
+                pending_pat[i] = pat_buf[i];
+            pending_patlen = n;
+        } else {
+            pat_full_until = ms + 1500u;             // the sounds are saved, the pattern too full to go with them
+        }
         return 1;
     }
     state_changed = 1;
@@ -632,9 +641,14 @@ static int bank_action(int action, int place)
     if (bankpat_slot && bankpat_slot != place + 1)
         return 0;                                    // another place is still being written
     if (action == AC_SAVE) {
-        const int n = pp_pack(&pattern, bankpat_buf, PP_MAX);
-        if (n < 0)
-            return 0;                                // too full to keep
+        int i;
+        const int n = pp_pack(&pattern, pat_buf, PP_MAX);
+        if (n < 0) {
+            pat_full_until = ms + 1500u;             // too full to keep: nothing changes
+            return 0;
+        }
+        for (i = 0; i < n; i++)
+            bankpat_buf[i] = pat_buf[i];
         bankpat_len = n;
         bankpat_slot = (uint8_t)(place + 1);
         bankpat_clear = 0;
@@ -649,7 +663,7 @@ static int bank_action(int action, int place)
             return 1;
         }
         {
-            const int n = pat_read(&st_io, PAT_BANK1 + place, pat_buf, (int)sizeof pat_buf);
+            const int n = flash_ok ? pat_read(&st_io, PAT_BANK1 + place, pat_buf, (int)sizeof pat_buf) : 0;
             return n > 0 && pattern_load_packed(pat_buf, n);
         }
     }
@@ -1017,6 +1031,10 @@ static void controls_poll(uint32_t now)
         }
         if (waiting != bank_dirty) {
             waiting = bank_dirty;
+            changed = 1;
+        }
+        if (pat_full_until && (int32_t)(now - pat_full_until) >= 0) {
+            pat_full_until = 0;
             changed = 1;
         }
         if (save_failed_until && (int32_t)(now - save_failed_until) >= 0) {

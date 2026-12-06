@@ -30,6 +30,7 @@ static uint8_t bank_dirty;                            // own sounds changed in R
 static uint8_t save_wait;                             // GLO: a SAVE press waits for echoes too
 
 // The patterns in the flash (patstore.h). Like every write these mute the audio and run only while nothing sounds.
+static uint32_t pat_full_until;                        // the screen says a pattern was too full to keep
 static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
 static int pending_patlen;                            // its length; 0: none to write
 static uint8_t bankpat_buf[PAT_PAYLOAD];              // the bank: a pattern waiting to be written when nothing sounds
@@ -104,8 +105,6 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     drums_apply(s);
     st_copy(fx_now, s->fx, FX_COUNT);
     save_wait = s->save_wait;
-    seqrec.free = s->rec_free;
-    seq_sync = s->seq_sync;
     {
         uint32_t f = irq_save();
         tempo_set(&tempo, s->bpm);
@@ -184,6 +183,8 @@ static void store_boot(void)                          // after midi_init (the de
         slot_used[o] = (uint8_t)store_load(&st_io, o, &s);
     if (store_load(&st_io, 0, &s)) {
         state_apply(&s);
+        seqrec.free = s.rec_free;                     // the instrument's own: not part of a load or an undo
+        seq_sync = s.seq_sync;
         selected = s.selected;
         current_slot = s.slot;
     }
@@ -208,8 +209,12 @@ static void store_autosave(int changed, uint32_t now)
     seen_edits = pattern_edits;
     if (autosave_due(&pautos, edited, music_on(), gb_fx_ringing(), now) && pattern_unsaved) {
         const int n = pp_pack(&pattern, pat_buf, PP_MAX);
-        if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n))
+        if (n > 0 && !pattern_flash_write(PAT_CURRENT, pat_buf, n)) {
             pattern_unsaved = 0;
+        } else if (n < 0) {
+            pat_full_until = now + 1500u;
+            screen_dirty = 1;
+        }
     }
     if (!autosave_due(&autos, changed, music_on(), gb_fx_ringing(), now))
         return;
