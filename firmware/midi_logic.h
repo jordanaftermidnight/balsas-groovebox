@@ -15,10 +15,11 @@ typedef struct { int kind, part, a, b; } midi_action_t;
 
 static int midi_data_bytes(uint8_t status) { return (status & 0xE0u) == 0xC0u ? 1 : 2; }
 
-// One byte from a serial line. 1 = a channel message is complete (running status kept), 2 = a clock tick.
+// One byte from a serial line. 1 = a channel message is complete (running status kept), 2 = a clock tick, 3 start,
+// 4 continue, 5 stop.
 static int midi_byte(midi_parser_t *p, uint8_t b, midi_msg_t *out) {
     if (b >= 0xF8u)                              // real time: may come anywhere, changes nothing
-        return b == 0xF8u ? 2 : 0;
+        return b == 0xF8u ? 2 : b == 0xFAu ? 3 : b == 0xFBu ? 4 : b == 0xFCu ? 5 : 0;
     if (b >= 0x80u) {                            // system common and SysEx end running status
         p->status = b < 0xF0u ? b : 0u;
         p->have = 0;
@@ -51,6 +52,27 @@ static uint32_t uart_window(uint32_t n, uint32_t len, uint32_t *at, midi_parser_
 
 // a clock tick as the USB driver queues it
 static int midi_usb_clock(uint32_t packet) { return (packet & 15u) == 15u && (uint8_t)(packet >> 8) == 0xF8u; }
+
+// the real-time byte a USB packet carries: 2 clock, 3 start, 4 continue, 5 stop, else 0
+static int midi_usb_realtime(uint32_t packet) {
+    const uint8_t b = (uint8_t)(packet >> 8);
+    if ((packet & 15u) != 15u)
+        return 0;
+    return b == 0xF8u ? 2 : b == 0xFAu ? 3 : b == 0xFBu ? 4 : b == 0xFCu ? 5 : 0;
+}
+
+// What a start (3), continue (4) or stop (5) from input `source` (1 USB, 2 TRS) asks of the sequencer: 0 nothing,
+// 1 start, 2 stop, 3 start again from the top. Only in the CLOCK + START mode (SYNC_START, store.h), and only from the
+// input that leads the clock (lead; external: a clock is coming in); with no clock yet, any input.
+static int midi_transport(int sync, int external, int lead, int source, int code, int running) {
+    if (sync != 2 || code < 3 || code > 5 || (external && lead != source))
+        return 0;
+    if (code == 5)
+        return running ? 2 : 0;
+    if (code == 4)
+        return running ? 0 : 1;
+    return running ? 3 : 1;
+}
 
 // One USB-MIDI event packet. 1 = a channel message.
 static int midi_usb(uint32_t packet, midi_msg_t *out) {

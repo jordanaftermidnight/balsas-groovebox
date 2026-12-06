@@ -307,7 +307,7 @@ static void seq_page_knobs(void) {
     panel_press(&p, BT_SEQ, 0);
     for (int drums = 0; drums < 2; drums++) {
         assert(is(panel_route(&p, 2, drums, 0), R_SEQ, SQK_LENGTH) && is(panel_route(&p, 3, drums, 0), R_SEQ, SQK_SWING));
-        assert(is(panel_route(&p, 4, drums, 0), R_RECMODE, 0) && panel_route(&p, 5, drums, 0).kind == R_NONE);
+        assert(is(panel_route(&p, 4, drums, 0), R_RECMODE, 0) && is(panel_route(&p, 5, drums, 0), R_SYNC, 0));
         assert(panel_route(&p, 0, drums, 0).kind == R_NONE && panel_route(&p, 1, drums, 0).kind == R_NONE);
         assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
     }
@@ -315,7 +315,7 @@ static void seq_page_knobs(void) {
 static void seq_knobs_with_a_step_held(void) {
     panel_t p = home();
     panel_press(&p, BT_SEQ, 0);
-    assert(is(panel_route(&p, 4, 0, 0), R_RECMODE, 0));
+    assert(is(panel_route(&p, 4, 0, 0), R_RECMODE, 0) && is(panel_route(&p, 5, 0, 0), R_SYNC, 0));
     assert(p.back == PG_HOME);
     p.held = 1;
     const int8_t home_k[4] = {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR};

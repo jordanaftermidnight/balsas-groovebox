@@ -82,6 +82,14 @@ static void midi_discard(void)
     uart_parser.status = uart_parser.have = 0;
 }
 
+// Start, continue and stop from a MIDI input (CLOCK + START only, midi_logic.h): a request for the sequencer
+static void midi_transport_in(int code, int source)
+{
+    const int r = midi_transport(seq_sync, tempo_external(&tempo, audio_us), tempo.source, source, code, seq_running);
+    if (r)
+        seq_request = (uint8_t)r;
+}
+
 static void midi_poll(void)
 {
     uint32_t n;
@@ -95,8 +103,11 @@ static void midi_poll(void)
         uint32_t packet = midi_in_q[mi_r % MQ];
         RING_PUBLISH();
         mi_r++;
-        if (midi_usb_clock(packet))
+        const int rt = midi_usb_realtime(packet);
+        if (rt == 2)
             tempo_clock(&tempo, audio_us, 1);
+        else if (rt)
+            midi_transport_in(rt, 1);
         else if (midi_usb(packet, &m))
             midi_do(&m);
     }
@@ -110,6 +121,8 @@ static void midi_poll(void)
         int got = midi_byte(&uart_parser, b, &m);
         if (got == 2)
             tempo_clock(&tempo, audio_us, 2);
+        else if (got >= 3)
+            midi_transport_in(got, 2);
         else if (got)
             midi_do(&m);
     }

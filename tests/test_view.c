@@ -324,10 +324,14 @@ static void seq_view_detail(void) {
 static void seq_view_rec(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
-    view_seq_rec(&v, 0, 0); assert(has(&v, "SWING 50  REC SNAP") && has(&v, "K3 REC"));
-    view_seq_rec(&v, 1, 0); assert(has(&v, "REC FREE"));
-    view_seq_rec(&v, 0, 1); assert(has(&v, "SNAP LIVE"));
-    view_seq_rec(&v, 1, 2); assert(has(&v, "FREE STEP"));
+    view_seq_rec(&v, 0, 0, 1); assert(has(&v, "SWING 50  REC SNAP") && has(&v, "K1-4 LEN SW REC SYNC") && has(&v, "SYNC CLOCK"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 0); assert(has(&v, "SYNC OWN"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_rec(&v, 0, 0, 2); assert(has(&v, "SYNC CLOCK+START"));
+    view_seq_rec(&v, 1, 0, 1); assert(has(&v, "REC FREE"));
+    view_seq_rec(&v, 0, 1, 1); assert(has(&v, "SNAP LIVE"));
+    view_seq_rec(&v, 1, 2, 1); assert(has(&v, "FREE STEP"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_rec(&v, 0, 0, 1);
+    assert(has(&v, "STEP 05 C3") && !has(&v, "SYNC CLOCK"));        /* a held step keeps its row */
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
 int main(void) {

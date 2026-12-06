@@ -59,7 +59,13 @@ static void seq_slice_run(void)
     if (seq_request) {
         const uint8_t r = seq_request;
         seq_request = 0;
-        if (r == 1 && !seq_running) {
+        if (r == 3 && seq_running) {                      // started again by Push: from the top
+            n = sq_stop(&player, ev, SQ_MAX_EVENTS);
+            for (i = 0; i < n; i++)
+                seq_play(&ev[i]);
+            seq_running = 0;
+        }
+        if ((r == 1 || r == 3) && !seq_running) {
             sq_start(&player, audio_us | 1u);
             sq_clock_reset(&seq_clock);
             lm_clear(&lockmix);
@@ -85,7 +91,7 @@ static void seq_slice_run(void)
     if (!seq_running)
         return;
     ticks = sq_clock_ticks(&seq_clock, tempo_bpm(&tempo), GB_BLOCK);
-    if (tempo_external(&tempo, audio_us)) {           // MIDI clock leads: never drift from it
+    if (tempo_external(&tempo, audio_us) && seq_sync != SYNC_OWN) {   // MIDI clock leads: never drift from it
         if (!seq_following) {
             sq_follow_reset(&seq_follow, tempo.clocks);
             seq_following = 1;

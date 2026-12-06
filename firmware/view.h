@@ -308,8 +308,11 @@ static void view_seq_step(view_t *v, int hit, int velocity, int length, int chan
     }
 }
 // The record mode: free = keeps your timing, else snapped; state 0 off, 1 live, 2 step.
-static void view_seq_rec(view_t *v, int free, int state) {
-    view_text(v, 6, 0, "K1 LEN K2 SW K3 REC ");
+static void view_seq_rec(view_t *v, int free, int state, int sync) {
+    static const char *const word[3] = {"OWN", "CLOCK", "CLOCK+START"};
+    view_text(v, 6, 0, "K1-4 LEN SW REC SYNC");
+    if (v->row[5].text[0] == ' ')                    // no step held: its row shows the sync
+        view_text(v, 5, view_text(v, 5, 0, "SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);
     if (state == 0)
         view_text(v, 4, 10, free ? "REC FREE" : "REC SNAP");
     else

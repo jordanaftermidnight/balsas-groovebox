@@ -348,7 +348,33 @@ static void a_knob_stops_at_the_middle_on_the_way_past(void) {
     assert(knob_apply(90, -8) == 64);                        /* a quick turn rests there too */
     assert(knob_apply(90, -20) == 10);                       /* a real spin goes past */
 }
+static void realtime_start_continue_stop_are_told_apart(void) {
+    midi_parser_t p = {0, 0, 0}; midi_msg_t m;
+    assert(midi_byte(&p, 0xF8, &m) == 2 && midi_byte(&p, 0xFA, &m) == 3 && midi_byte(&p, 0xFB, &m) == 4 && midi_byte(&p, 0xFC, &m) == 5);
+    assert(midi_byte(&p, 0xFE, &m) == 0 && midi_byte(&p, 0xFF, &m) == 0);
+    p.status = 0x90;
+    assert(midi_byte(&p, 0xFC, &m) == 5 && p.status == 0x90);              // in the middle of a message: running status untouched
+    assert(midi_usb_realtime(0x0000F80Fu) == 2 && midi_usb_realtime(0x0000FA0Fu) == 3 && midi_usb_realtime(0x0000FB0Fu) == 4);
+    assert(midi_usb_realtime(0x0000FC0Fu) == 5 && midi_usb_realtime(0x0000FE0Fu) == 0 && midi_usb_realtime(0x0000FC0Bu) == 0);
+    assert(midi_usb_realtime(0x9090FA09u) == 0);                           // a note on, not a real time byte
+}
+/* sync 0 OWN, 1 CLOCK, 2 CLOCK + START (SYNC_* in store.h): Push's start and stop drive PLAY only in the last, from the input that leads the clock */
+static void transport_follows_push_only_when_asked(void) {
+    enum { START = 3, CONT = 4, STOP = 5 };
+    for (int sync = 0; sync <= 2; sync++)
+        for (int code = START; code <= STOP; code++)
+            assert((midi_transport(sync, 1, 1, 1, code, code == STOP) != 0) == (sync == 2));
+    assert(midi_transport(2, 1, 1, 1, START, 0) == 1 && midi_transport(2, 1, 1, 1, CONT, 0) == 1);
+    assert(midi_transport(2, 1, 1, 1, START, 1) == 3);            // started again while running: from the top
+    assert(midi_transport(2, 1, 1, 1, CONT, 1) == 0);             // continue while running: nothing
+    assert(midi_transport(2, 1, 1, 1, STOP, 1) == 2 && midi_transport(2, 1, 1, 1, STOP, 0) == 0);
+    assert(midi_transport(2, 1, 1, 2, START, 0) == 0);            // the other input does not lead: ignored
+    assert(midi_transport(2, 0, 0, 2, START, 0) == 1);            // no clock yet: a start still starts
+    assert(midi_transport(2, 1, 1, 1, 2, 0) == 0 && midi_transport(2, 1, 1, 1, 9, 0) == 0);
+}
 int main(void) {
+    realtime_start_continue_stop_are_told_apart();
+    transport_follows_push_only_when_asked();
     a_knob_stops_at_the_middle_on_the_way_past();
     a_new_build_has_a_new_id();
     the_notice_says_how_to_get_both_cores_back();
