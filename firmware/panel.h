@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "sounds.h"
 #include "fx.h"
+#include "stepdetail.h"
 
 // PG_SENDS .. PG_CHORUS: the four FX pages, in SELECT's order
 enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS, PG_DELAY, PG_REVERB, PG_CHORUS,
@@ -12,12 +13,13 @@ enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
-enum { SQK_LENGTH, SQK_SWING };                                  // the step view's knobs, K1 and K2
+enum { SQK_LENGTH, SQK_SWING };                                  // the step view's knobs, K1 and K2 (K3: the record mode)
 enum { GL_KEY, GL_SCALE, GL_MODE, GL_BPM, GL_WAIT };            // GL_WAIT: on SELECT                              // the GLO page's knobs
 enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 // the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
-typedef struct { uint8_t page; int8_t place; uint8_t set, action; } panel_t;
+// back: the page open before SEQ (its knobs are what a held step locks); held: a step key is down in the step view
+typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held; } panel_t;
 enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY };
 
@@ -52,6 +54,8 @@ static int panel_press(panel_t *p, int button, int drums) {
         p->page = (uint8_t)(panel_fx_page(p->page) ? PG_HOME : PG_SENDS);
         return PA_DRAW;
     case BT_SEQ:
+        if (p->page != PG_SEQ)
+            p->back = (uint8_t)(p->page <= PG_PITCH || p->page == PG_SENDS ? p->page : PG_HOME);
         p->page = (uint8_t)(p->page == PG_SEQ ? PG_HOME : PG_SEQ);
         return PA_DRAW;
     case BT_LFO:
@@ -118,7 +122,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -158,10 +162,26 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_ACTION;
         return r;
     }
-    if (p->page == PG_SEQ) {                         // the step view: length and swing
+    if (p->page == PG_SEQ) {                         // the step view
+        if (p->held) {                               // a step is held: its detail on the encoders, its locks on the knobs
+            if (k >= 0 && k < 4) {
+                const int id = drums ? drum_route((uint32_t)encoder, sel) : knobs[p->back][k];
+                if (id >= 0) {
+                    r.kind = R_LOCK;
+                    r.id = (int8_t)id;
+                }
+            } else if (encoder == EN_ALGORITHM || encoder == EN_SELECT || (encoder == EN_PRESETS && !sel)) {
+                r.kind = R_STEP;
+                r.id = (int8_t)(encoder == EN_ALGORITHM ? (sel ? SD_RATCHET : SD_VELOCITY)
+                                : encoder == EN_SELECT ? (sel ? SD_NUDGE : SD_LENGTH) : SD_CHANCE);
+            }
+            return r;
+        }
         if (k == 0 || k == 1) {
             r.kind = R_SEQ;
             r.id = (int8_t)(k == 0 ? SQK_LENGTH : SQK_SWING);
+        } else if (k == 2) {
+            r.kind = R_RECMODE;
         }
         return r;
     }

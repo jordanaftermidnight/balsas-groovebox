@@ -301,7 +301,30 @@ static void seq_view(void) {
             for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
         }
 }
+static void seq_view_detail(void) {
+    view_t v; defaults();
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4);
+    int id[2] = {SP_CUTOFF, SP_RESONANCE}, val[2] = {90, 12};
+    view_seq_step(&v, 0, 100, 12, 100, 1, 0, 2, id, val);
+    assert(has(&v, "VEL 100 LEN 12") && has(&v, "CUTOFF 90") && has(&v, "R1 N0"));
+    view_seq_step(&v, 0, 7, 96, 30, 4, -11, 0, id, val);
+    assert(has(&v, "VEL 7 LEN 96 P30") && has(&v, "R4 N-11") && !has(&v, "CUTOFF"));
+    view_seq_step(&v, 1, 90, 0, 100, 2, 5, 1, (int[]){D_TUNE}, (int[]){70});
+    assert(has(&v, "VEL 90 P100") && !strstr(v.row[6].text, "LEN") && has(&v, "R2 N5") && has(&v, "TUNE 70"));
+    for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+}
+static void seq_view_rec(void) {
+    view_t v; defaults();
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
+    view_seq_rec(&v, 0, 0); assert(has(&v, "SWING 50  REC SNAP") && has(&v, "K3 REC"));
+    view_seq_rec(&v, 1, 0); assert(has(&v, "REC FREE"));
+    view_seq_rec(&v, 0, 1); assert(has(&v, "SNAP LIVE"));
+    view_seq_rec(&v, 1, 2); assert(has(&v, "FREE STEP"));
+    for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+}
 int main(void) {
+    seq_view_detail();
+    seq_view_rec();
     seq_view();
     effect_pages();
     glo_shows_the_tempo();

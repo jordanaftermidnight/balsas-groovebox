@@ -8,6 +8,7 @@ static sq_clock_t seq_clock;
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
 static volatile uint8_t seq_running;
+static uint8_t rec_free;                              // record mode: 0 snapped to steps, 1 keeping your timing
 static volatile uint32_t seq_ticks;
 
 static void seq_init(void)

@@ -40,6 +40,73 @@ static void seq_key(int down, int key, int note)      // main loop
 
 static int seq_length(void) { return pattern.length[seq_track()]; }
 
+// the step held in the step view (its number in the lane), -1 if none or beyond the lane
+static int seq_held_step(void)
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        if ((stepedit.held >> i) & 1u) {
+            const int step = stepedit.page * 16 + i;
+            return step < pattern.length[seq_track()] ? step : -1;
+        }
+    return -1;
+}
+
+// a change to the held step: R_STEP detail, R_LOCK a lock. An empty step takes nothing. The release no longer toggles.
+static int seq_edit_step(int kind, int id, int steps)
+{
+    const int step = seq_held_step(), track = seq_track();
+    int done = 0;
+    uint32_t f;
+    if (step < 0)
+        return 0;
+    f = irq_save();
+    if (track == SQ_DRUMS) {
+        sq_hit_t *h = &pattern.drum[step][stepedit.lane & 7];
+        if (h->velocity) {
+            if (kind == R_STEP) {
+                sd_hit_adjust(h, id, steps);
+                done = 1;
+            } else {
+                done = sd_lock_set(h->lock, SQ_HIT_LOCKS, id, *drum_value(stepedit.lane & 7, id), steps, 0, 127, 4);
+            }
+        }
+    } else {
+        sq_step_t *x = &pattern.synth[track][step];
+        if (x->count) {
+            if (kind == R_STEP) {
+                sd_step_adjust(x, id, steps);
+                done = 1;
+            } else {
+                const param_t *pm = &PARAMS[id];
+                uint8_t v[SP_COUNT];
+                patch_values_locked(track, v);
+                done = sd_lock_set(x->lock, SQ_LOCKS, id, v[id], steps, pm->min, pm->max, pm->step);
+            }
+        }
+    }
+    if (done)
+        stepedit.acted |= stepedit.held;
+    irq_restore(f);
+    return done;
+}
+
+// hold a step and press SEQ: its detail and locks go back to the defaults
+static void seq_reset_step(void)
+{
+    const int step = seq_held_step(), track = seq_track();
+    uint32_t f;
+    if (step < 0)
+        return;
+    f = irq_save();
+    if (track == SQ_DRUMS)
+        sd_hit_reset(&pattern.drum[step][stepedit.lane & 7]);
+    else
+        sd_step_reset(&pattern.synth[track][step]);
+    stepedit.acted |= stepedit.held;
+    irq_restore(f);
+}
+
 static const uint8_t PART_ORDER[6] = {MIDI_DRUMS, 0, 1, 2, 3, 4};   // as the screen lists them: DR P2 .. P6
 
 static uint32_t part_place_of(int part)             // where the screen lists a part
@@ -131,6 +198,27 @@ static void view_build(view_t *v)
         }
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
+        view_seq_rec(v, rec_free, 0);
+        if (held >= 0) {
+            int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
+            if (track == SQ_DRUMS) {
+                const sq_hit_t *h = &pattern.drum[held][stepedit.lane & 7];
+                for (j = 0; j < SQ_HIT_LOCKS; j++)
+                    if (h->lock[j].id != SQ_NONE) {
+                        id[n] = h->lock[j].id;
+                        val[n++] = h->lock[j].value;
+                    }
+                view_seq_step(v, 1, h->velocity, 0, h->chance, h->ratchet, h->nudge, n, id, val);
+            } else {
+                const sq_step_t *x = &pattern.synth[track][held];
+                for (j = 0; j < SQ_LOCKS; j++)
+                    if (x->lock[j].id != SQ_NONE) {
+                        id[n] = x->lock[j].id;
+                        val[n++] = x->lock[j].value;
+                    }
+                view_seq_step(v, 0, x->velocity, x->length, x->chance, x->ratchet, x->nudge, n, id, val);
+            }
+        }
     } else if (panel.page == PG_GLO) {
         view_glo(v, (int)part_place_of(selected), &scaling, (int)(tempo_bpm(&tempo) + 0.5f),
                  tempo_external(&tempo, audio_us), save_wait,
@@ -449,7 +537,12 @@ static int sound_action(int action, int place)
 
 static int button_pressed(int button, uint32_t now)
 {
-    int r = panel_press(&panel, button, selected == MIDI_DRUMS);
+    int r;
+    if (button == BT_SEQ && panel.page == PG_SEQ && seq_held_step() >= 0) {
+        seq_reset_step();                            // a step is held: SEQ resets it, the view stays
+        return 1;
+    }
+    r = panel_press(&panel, button, selected == MIDI_DRUMS);
     if (r == PA_OPEN_SAVE) {
         save_place_default();
     } else if (r == PA_DO) {
@@ -468,7 +561,9 @@ static int button_pressed(int button, uint32_t now)
 static int turn_apply(int encoder, int steps, int sel)
 {
     int drums = selected == MIDI_DRUMS;
-    route_t r = panel_route(&panel, encoder, drums, sel);
+    route_t r;
+    panel.held = stepedit.held != 0;
+    r = panel_route(&panel, encoder, drums, sel);
     int dir = steps > 0 ? 1 : -1, n;
     switch (r.kind) {
     case R_PARAM:
@@ -509,6 +604,12 @@ static int turn_apply(int encoder, int steps, int sel)
         irq_restore(f);
         break;
     }
+    case R_STEP:
+    case R_LOCK:
+        return seq_edit_step(r.kind, r.id, steps);
+    case R_RECMODE:
+        rec_free = steps > 0;
+        break;
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))
             save_place_default();
@@ -558,9 +659,13 @@ static int turn_apply(int encoder, int steps, int sel)
 // a turn that changes the setup belongs to a step of undo
 static int knob_turned(int encoder, int steps, int sel, uint32_t now)
 {
-    route_t r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
-    int kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS, fresh, drawn;
-    if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION)
+    route_t r;
+    int kind, fresh, drawn;
+    panel.held = stepedit.held != 0;
+    r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
+    kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS;
+    if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION
+        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE)   // the pattern has no undo yet
         return turn_apply(encoder, steps, sel);
     fresh = turn_begin(kind, now);
     drawn = turn_apply(encoder, steps, sel);

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../firmware/audio_logic.h"
+#include "../firmware/stepdetail.h"
 #include "../firmware/panel.h"
 
 static panel_t home(void) { panel_t p = {PG_HOME, 0, 0, 0}; return p; }
@@ -305,12 +306,46 @@ static void seq_page_knobs(void) {
     panel_press(&p, BT_SEQ, 0);
     for (int drums = 0; drums < 2; drums++) {
         assert(is(panel_route(&p, 2, drums, 0), R_SEQ, SQK_LENGTH) && is(panel_route(&p, 3, drums, 0), R_SEQ, SQK_SWING));
-        assert(panel_route(&p, 4, drums, 0).kind == R_NONE && panel_route(&p, 5, drums, 0).kind == R_NONE);
+        assert(is(panel_route(&p, 4, drums, 0), R_RECMODE, 0) && panel_route(&p, 5, drums, 0).kind == R_NONE);
         assert(panel_route(&p, 0, drums, 0).kind == R_NONE && panel_route(&p, 1, drums, 0).kind == R_NONE);
         assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
     }
 }
+static void seq_knobs_with_a_step_held(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SEQ, 0);
+    assert(is(panel_route(&p, 4, 0, 0), R_RECMODE, 0));
+    assert(p.back == PG_HOME);
+    p.held = 1;
+    const int8_t home_k[4] = {SP_CUTOFF, SP_RESONANCE, SP_TIMBRE, SP_COLOR};
+    for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_LOCK, home_k[k]));
+    assert(is(panel_route(&p, 1, 0, 0), R_STEP, SD_VELOCITY) && is(panel_route(&p, 0, 0, 0), R_STEP, SD_LENGTH));
+    assert(is(panel_route(&p, 6, 0, 0), R_STEP, SD_CHANCE));
+    assert(is(panel_route(&p, 1, 0, 1), R_STEP, SD_RATCHET) && is(panel_route(&p, 0, 0, 1), R_STEP, SD_NUDGE));
+    assert(panel_route(&p, 6, 0, 1).kind == R_NONE);
+    p = home(); panel_press(&p, BT_ENV, 0); panel_press(&p, BT_SEQ, 0); p.held = 1;      /* back: the amp envelope */
+    assert(p.back == PG_ENV_AMP && is(panel_route(&p, 2, 0, 0), R_LOCK, SP_ATTACK) && is(panel_route(&p, 5, 0, 0), R_LOCK, SP_RELEASE));
+    p = home(); panel_press(&p, BT_ENV, 0); panel_turn_page(&p, 1); panel_press(&p, BT_SEQ, 0); p.held = 1;
+    assert(is(panel_route(&p, 2, 0, 0), R_LOCK, SP_FENV) && panel_route(&p, 4, 0, 0).kind == R_NONE);   /* unmapped knob */
+    p = home(); panel_press(&p, BT_GLO, 0); panel_press(&p, BT_SEQ, 0); p.held = 1;      /* back from GLO: HOME's layer */
+    assert(p.back == PG_HOME && is(panel_route(&p, 2, 0, 0), R_LOCK, SP_CUTOFF));
+    p = home(); panel_press(&p, BT_SAVE, 0); panel_press(&p, BT_SEQ, 0);
+    assert(p.back == PG_HOME);
+    p = home(); panel_press(&p, BT_FX, 0); panel_press(&p, BT_SEQ, 0);
+    assert(p.back == PG_SENDS);                                                           /* the sends are lockable */
+    p.held = 1; assert(is(panel_route(&p, 2, 0, 0), R_LOCK, SP_SEND_DELAY));
+}
+static void drums_lock_ids_follow_sel(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SEQ, 1); p.held = 1;
+    const int d0[4] = {D_LEVEL, D_TUNE, D_DECAY, D_FILTER}, d1[4] = {D_DRIVE, D_SWEEP, D_CRUNCH, D_SEND};
+    for (int k = 0; k < 4; k++) { assert(is(panel_route(&p, 2 + k, 1, 0), R_LOCK, d0[k])); assert(is(panel_route(&p, 2 + k, 1, 1), R_LOCK, d1[k])); }
+    assert(is(panel_route(&p, 1, 1, 0), R_STEP, SD_VELOCITY));
+    p.held = 0; assert(is(panel_route(&p, 2, 1, 0), R_SEQ, SQK_LENGTH));
+}
 int main(void) {
+    seq_knobs_with_a_step_held();
+    drums_lock_ids_follow_sel();
     seq_opens_and_closes_its_page();
     play_press_is_play_on_any_page_and_changes_none();
     seq_page_knobs();

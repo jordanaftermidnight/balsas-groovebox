@@ -272,6 +272,45 @@ static void view_seq(view_t *v, int list_place, int running, int bpm, int lane, 
     view_text(v, 6, 0, "K1 LENGTH K2 SWING");
 }
 
+// The held step's detail, under view_seq (rows 6 and 7). lock ids: SP_* on a synth part, D_* on the drums.
+static void view_seq_step(view_t *v, int hit, int velocity, int length, int chance, int ratchet, int nudge, int nlocks,
+                          const int *lock_id, const int *lock_value) {
+    static const char *const dname[8] = {"LEVEL", "TUNE", "DECAY", "SWEEP", "FILTER", "DRIVE", "CRUNCH", "SEND"};
+    int c, i;
+    for (i = 6; i < 8; i++)
+        view_text(v, i, 0, "                    ");
+    c = view_num(v, 6, view_text(v, 6, 0, "VEL "), velocity);
+    if (!hit)
+        c = view_num(v, 6, view_text(v, 6, c, " LEN "), length);
+    c = view_num(v, 6, view_text(v, 6, c, " P"), chance);
+    c = view_num(v, 7, view_text(v, 7, 0, "R"), ratchet);
+    c = view_text(v, 7, c, " N");
+    if (nudge < 0) {
+        c = view_text(v, 7, c, "-");
+        nudge = -nudge;
+    }
+    c = view_num(v, 7, c, nudge);
+    if (nlocks > 0) {
+        char t[8];
+        const int id = lock_id[0];
+        c = view_text(v, 7, c + 1, hit ? dname[id & 7] : PARAMS[id < SP_COUNT ? id : 0].name);
+        if (hit) {
+            view_num(v, 7, c + 1, lock_value[0]);
+        } else {
+            param_text(id < SP_COUNT ? id : 0, lock_value[0], t);
+            view_text(v, 7, c + 1, t);
+        }
+    }
+}
+// The record mode: free = keeps your timing, else snapped; state 0 off, 1 live, 2 step.
+static void view_seq_rec(view_t *v, int free, int state) {
+    view_text(v, 6, 0, "K1 LEN K2 SW K3 REC ");
+    if (state == 0)
+        view_text(v, 4, 10, free ? "REC FREE" : "REC SNAP");
+    else
+        view_text(v, 4, 10, state == 1 ? (free ? "FREE LIVE" : "SNAP LIVE") : (free ? "FREE STEP" : "SNAP STEP"));
+}
+
 // knob: the four values of the lane's layer on show
 static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *kit, int sel) {
     static const char *const name[2][4] = {{"LEVEL", "TUNE", "DECAY", "FILTER"}, {"DRIVE", "SWEEP", "CRUNCH", "SEND"}};
