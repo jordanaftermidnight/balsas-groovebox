@@ -1,6 +1,6 @@
 # Arpeggiator and chords
 
-Date: 2026-12-06. Status: **draft, for the owner's approval.**
+Date: 2026-12-06. Status: **approved 2026-12-06** (layout, the arp leaves the sequencer's notes alone, chord list; randomise also reaches the pattern).
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs the owner.
 
@@ -118,8 +118,7 @@ sequencer pattern plus an arp on every part; no flashing without the owner's go-
 - The layout above (ARP page, MODE OFF as the switch), and whether the arp should also treat the sequencer's notes
   (the draft says no).
 - The chord list.
-- Whether randomise should also reach the sequencer's pattern later (steps flipping by chance each pass); not in this
-  design.
+- Randomise reaching the sequencer's pattern: **yes** [you, 2026-12-06]; planned as a pattern setting on the SEQ page.
 
 ## Left to the builder
 
