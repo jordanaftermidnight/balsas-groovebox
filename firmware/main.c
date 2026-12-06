@@ -54,17 +54,24 @@
 #include "patstore.h"
 #include "cores.h"
 
+#ifndef FM1_HARNESS                                   // the host harness (tests/harness) leaves out what only the chip runs
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _rt_start[], _rt_end[], _rt_load[];   // code that runs from RAM: the flash driver
 extern uint32_t _pool_start[], _pool_end[];          // the effects' buffers, above the RAM
+#endif
 
 static volatile uint32_t ms;
 static msclock_t msclock;                             // started in app_main, before the timer
+#ifdef FM1_HARNESS
+static volatile guard_t guard;
+#else
 static volatile guard_t guard __attribute__((section(".noinit")));
+#endif
 static uint8_t flash_ok;                              // the expected flash part: the update may write it
 
+#ifndef FM1_HARNESS
 void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, USB at 2 kHz
 {
     static uint32_t sub;
@@ -77,6 +84,7 @@ void fm1_timer5_irq(void)                             // 10 kHz: key scan, ms, U
     }
 }
 extern void isr_timer5(void);
+#endif
 
 static volatile uint8_t state_changed;                // something worth saving changed
 static volatile uint8_t screen_dirty;                 // what is on screen changed elsewhere (MIDI, an upload)
@@ -117,6 +125,7 @@ static void go_update_mode(void)
 #include "store.inc"
 #include "upload.inc"
 #include "controls.inc"
+#ifndef FM1_HARNESS
 #include "console.inc"
 
 // A fault: red screen, then reset. The record in fm1_crash survives; the reset counts as a failed boot.
@@ -250,3 +259,4 @@ void fm1_cstart(void)
     for (;;)
         ;
 }
+#endif

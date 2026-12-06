@@ -19,6 +19,12 @@ BAL=balsas/core/src
 c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -o build/make_wavebank tools/make_wavebank.cpp $BAL/vf/wavetable.cpp
 build/make_wavebank > build/wavebank.inc
 for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
+BAL=balsas/core/src
+# the host harness: the real firmware wiring against a stand-in BSP (tests/harness)
+for u in gb parts drums fx; do c++ -std=c++17 -O1 -DGB_TEST -Iengine -Ibuild -I$BAL -c engine/$u.cpp -o build/harness_$u.o; done
+cc -std=gnu99 -O1 -w -DFM1_HARNESS -DFELUCCA_ID='"FM-1_701"' -Itests/harness/bsp -Ifirmware -Iengine -Ibuild -c tests/harness/harness.c -o build/harness_app.o
+c++ -o build/harness build/harness_app.o build/harness_gb.o build/harness_parts.o build/harness_drums.o build/harness_fx.o build/host_*.o
+build/harness
 c++ -std=c++17 -O2 -ffp-contract=off -Wall -Werror -fsanitize=undefined -Iengine -o build/test_fastmath tests/test_fastmath.cpp
 build/test_fastmath
 c++ -std=c++17 -O1 -Wall -Werror -DGB_TEST -fsanitize=address,undefined -Iengine -o build/test_fx tests/test_fx.cpp engine/fx.cpp
