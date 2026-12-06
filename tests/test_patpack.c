@@ -137,7 +137,25 @@ static void out_of_range_values_come_back_in_range(void) {
     assert(y->count >= 1 && y->count <= 4 && y->note[0] < 128 && y->velocity >= 1 && y->ratchet >= 1 && y->ratchet <= 4);
     assert(y->nudge >= -11 && y->nudge <= 11 && y->chance <= 100 && y->length >= 1 && b.swing <= 75);
 }
+static void pack_version_2_round_trips_random_and_version_1_still_reads(void) {
+    busy(&a); a.random = 35;
+    int n = pp_pack(&a, buf, PP_MAX);
+    assert(n > 0 && buf[0] == 2 && pp_unpack(&b, buf, n) && b.random == 35 && same_within_lengths(&a, &b));
+    // a version 1 packing of an empty pattern, made by hand: version, swing, six lengths, runs of empties, sum
+    uint8_t v1[64]; int m = 0;
+    v1[m++] = 1; v1[m++] = 60;
+    for (int t = 0; t < SQ_TRACKS; t++) v1[m++] = (uint8_t)(t == 0 ? 4 : 0);
+    v1[m++] = 0; v1[m++] = 4;                                                   // lane 0: four empty steps
+    int sum = 0; for (int i = 0; i < m; i++) sum += v1[i];
+    v1[m++] = (uint8_t)~sum;
+    assert(pp_unpack(&b, v1, m) && b.random == 0 && b.swing == 60 && b.length[0] == 4 && b.length[1] == 0);
+    uint8_t v3[64]; memcpy(v3, v1, (size_t)m); v3[0] = 3;
+    sum = 0; for (int i = 0; i < m - 1; i++) sum += v3[i]; v3[m - 1] = (uint8_t)~sum;
+    assert(!pp_unpack(&b, v3, m));                                              // a version from the future is refused
+    a.random = 200; n = pp_pack(&a, buf, PP_MAX); assert(pp_unpack(&b, buf, n) && b.random == 100);   // brought into range
+}
 int main(void) {
+    pack_version_2_round_trips_random_and_version_1_still_reads();
     empty_pattern_is_small(); round_trip_of_a_busy_pattern_is_exact(); a_full_pattern_is_refused_not_cut();
     junk_never_escapes(); a_flipped_bit_is_noticed(); steps_past_the_length_are_not_kept(); out_of_range_values_come_back_in_range();
     puts("patpack: ok");

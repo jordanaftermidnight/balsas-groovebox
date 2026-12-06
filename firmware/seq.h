@@ -38,6 +38,7 @@ typedef struct {
     sq_hit_t drum[SQ_STEPS][SQ_LANES];
     uint8_t length[SQ_TRACKS];                     // steps, 1..64; 0: the lane is off
     uint8_t swing;                                 // 50 (none) .. 75: every second step half a step late
+    uint8_t random;                                // 0..100: steps drop out and ghost notes appear, at play time (never written)
 } sq_pattern_t;
 
 // SQ_ON: track, a note, b velocity. SQ_OFF: track, a note. SQ_HIT: track = lane 0..7, a velocity.
@@ -163,8 +164,10 @@ static int sq_offset(const sq_pattern_t *p, int s, int nudge) {
     return swing + sq_clamp(nudge, -SQ_NUDGE, SQ_NUDGE);
 }
 
-static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, int pos, int loop, sq_out_t *o) {
-    const sq_step_t *x = &p->synth[t][s];
+// What a step does this tick. real: the pattern's own step (it may drop out under `random`); a ghost is played from a
+// copy and never touches the pattern.
+static void sq_synth_play(sq_player_t *q, const sq_pattern_t *p, int t, int s, const sq_step_t *x, int real, int pos,
+                          int loop, sq_out_t *o) {
     const int count = sq_clamp(x->count, 0, SQ_NOTES), ratchet = sq_clamp(x->ratchet, 1, 4);
     int k, n, len;
     if (!count)
@@ -174,6 +177,8 @@ static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, i
         return;
     if (k == 0) {
         q->passed[t] = (uint8_t)sq_roll(q, x->chance);
+        if (real && q->passed[t] && p->random >= 2)         // randomise: an on step drops out
+            q->passed[t] = (uint8_t)sq_roll(q, 100 - sq_clamp(p->random, 0, 100) / 2);
         if (q->passed[t]) {
             sq_release(q, t, o);
             sq_locks(q, t, t, x->lock, SQ_LOCKS, o);
@@ -192,23 +197,75 @@ static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, i
     }
 }
 
+static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, int pos, int loop, sq_out_t *o) {
+    const sq_step_t *x = &p->synth[t][s];
+    if (sq_clamp(x->count, 0, SQ_NOTES) > 0) {
+        sq_synth_play(q, p, t, s, x, 1, pos, loop, o);
+        return;
+    }
+    if (p->random >= 4 && sq_hit_now(q, pos, loop, s, sq_offset(p, s, 0), 1) == 0 &&
+        sq_roll(q, sq_clamp(p->random, 0, 100) / 4)) {         // randomise: an empty step plays one of the lane's own notes
+        const int len = sq_clamp(p->length[t], 0, SQ_STEPS);
+        int i, on = 0, pick;
+        sq_step_t ghost;
+        for (i = 0; i < len; i++)
+            on += sq_clamp(p->synth[t][i].count, 0, SQ_NOTES) > 0;
+        if (!on)
+            return;
+        pick = (int)(q->seed % (uint32_t)on);
+        for (i = 0; i < len; i++)
+            if (sq_clamp(p->synth[t][i].count, 0, SQ_NOTES) > 0 && !pick--)
+                break;
+        ghost = p->synth[t][i];
+        ghost.count = 1;
+        ghost.velocity = 100;
+        ghost.length = SQ_STEP_TICKS / 2;
+        ghost.nudge = 0;
+        ghost.chance = 100;
+        ghost.ratchet = 1;
+        for (i = 0; i < SQ_LOCKS; i++)
+            ghost.lock[i].id = SQ_NONE;
+        sq_synth_play(q, p, t, s, &ghost, 0, pos, loop, o);
+    }
+}
+
+static void sq_drum_play(sq_player_t *q, const sq_pattern_t *p, int s, int l, const sq_hit_t *x, int real, int pos,
+                         int loop, sq_out_t *o) {
+    const int lane = SQ_SYNTHS + l;
+    int k;
+    if (!x->velocity)
+        return;
+    k = sq_hit_now(q, pos, loop, s, sq_offset(p, s, x->nudge), sq_clamp(x->ratchet, 1, 4));
+    if (k < 0)
+        return;
+    if (k == 0) {
+        q->passed[lane] = (uint8_t)sq_roll(q, x->chance);
+        if (real && q->passed[lane] && p->random >= 2)
+            q->passed[lane] = (uint8_t)sq_roll(q, 100 - sq_clamp(p->random, 0, 100) / 2);
+        if (q->passed[lane])
+            sq_locks(q, lane, SQ_DRUMS + l, x->lock, SQ_HIT_LOCKS, o);
+    }
+    if (q->passed[lane])
+        sq_emit(o, SQ_HIT, l, sq_clamp(x->velocity, 1, 127), 0);
+}
+
 static void sq_drum_step(sq_player_t *q, const sq_pattern_t *p, int s, int pos, int loop, sq_out_t *o) {
-    int l, k;
+    int l;
     for (l = 0; l < SQ_LANES; l++) {
         const sq_hit_t *x = &p->drum[s][l];
-        const int lane = SQ_SYNTHS + l;
-        if (!x->velocity)
-            continue;
-        k = sq_hit_now(q, pos, loop, s, sq_offset(p, s, x->nudge), sq_clamp(x->ratchet, 1, 4));
-        if (k < 0)
-            continue;
-        if (k == 0) {
-            q->passed[lane] = (uint8_t)sq_roll(q, x->chance);
-            if (q->passed[lane])
-                sq_locks(q, lane, SQ_DRUMS + l, x->lock, SQ_HIT_LOCKS, o);
+        if (x->velocity) {
+            sq_drum_play(q, p, s, l, x, 1, pos, loop, o);
+        } else if (p->random >= 4 && sq_hit_now(q, pos, loop, s, sq_offset(p, s, 0), 1) == 0 &&
+                   sq_roll(q, sq_clamp(p->random, 0, 100) / 4)) {   // randomise: a lane that has hits may play one more
+            const int len = sq_clamp(p->length[SQ_DRUMS], 0, SQ_STEPS);
+            int i, has = 0;
+            for (i = 0; i < len && !has; i++)
+                has = p->drum[i][l].velocity != 0;
+            if (has) {
+                sq_hit_t ghost = {70, 0, 100, 1, {{SQ_NONE, 0}, {SQ_NONE, 0}}};
+                sq_drum_play(q, p, s, l, &ghost, 0, pos, loop, o);
+            }
         }
-        if (q->passed[lane])
-            sq_emit(o, SQ_HIT, l, sq_clamp(x->velocity, 1, 127), 0);
     }
 }
 

@@ -137,7 +137,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE, R_ARP };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE, R_ARP, R_SEQRAND };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -201,6 +201,8 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_RECMODE;
         } else if (k == 3) {
             r.kind = R_SYNC;
+        } else if (encoder == EN_ALGORITHM) {
+            r.kind = R_SEQRAND;                      // randomise, for the whole pattern
         }
         return r;
     }

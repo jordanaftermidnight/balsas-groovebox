@@ -267,7 +267,65 @@ static void a_lane_can_let_go_of_its_locks(void) {
     run(24 * 16 + 1, 24 * 16);
     assert(sq_unlock_lane(&pl, SQ_SYNTHS + 2, ev, SQ_MAX_EVENTS) == 1 && ev[0].track == SQ_DRUMS + 2 && ev[0].a == 1);
 }
+static void random_zero_changes_nothing(void) {
+    sq_pattern_t keep;
+    fresh();
+    for (int t = 0; t < SQ_SYNTHS; t++) for (int s = 0; s < 16; s += 2) { note(t, s, 40 + t + s)->chance = 80; }
+    for (int s = 0; s < 16; s += 3) for (int l = 0; l < 3; l++) { pat.drum[s][l].velocity = 90; pat.drum[s][l].chance = 70; }
+    keep = pat;
+    run(0, 24 * 16 * 20);
+    static seen_t plain[40000]; const int np = nseen; memcpy(plain, seen, sizeof(seen_t) * (size_t)np);
+    pat = keep; pat.random = 1; sq_start(&pl, 1); nseen = 0;                     // 1 is below any effect: still the same
+    run(0, 24 * 16 * 20);
+    assert(nseen == np && !memcmp(plain, seen, sizeof(seen_t) * (size_t)np));
+    pat = keep; pat.random = 0; sq_start(&pl, 1); nseen = 0;
+    run(0, 24 * 16 * 20);
+    assert(nseen == np && !memcmp(plain, seen, sizeof(seen_t) * (size_t)np));
+}
+static void dropouts_follow_the_chance(void) {
+    fresh(); pat.random = 100; pat.length[0] = 64;
+    for (int s = 0; s < 64; s++) note(0, s, 60 + s % 5);
+    int with = 0;
+    run(0, 24 * 64 * 30);
+    with = count(SQ_ON);
+    assert(with > 64 * 30 * 40 / 100 && with < 64 * 30 * 60 / 100);               // 50 % of 1920 steps dropped, give or take
+    fresh(); pat.random = 40; pat.length[0] = 64;
+    for (int s = 0; s < 64; s++) note(0, s, 60);
+    run(0, 24 * 64 * 30);
+    assert(count(SQ_ON) > 64 * 30 * 74 / 100 && count(SQ_ON) < 64 * 30 * 86 / 100);   // 20 %
+}
+static void ghost_notes_come_only_from_the_lanes_own_notes_and_an_empty_lane_stays_silent(void) {
+    fresh(); pat.random = 100; pat.length[0] = 16; pat.length[1] = 16;
+    note(0, 0, 50); note(0, 4, 57); note(0, 8, 62);                               // the lane's own notes
+    run(0, 24 * 16 * 200);
+    int ghosts = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_ON && seen[i].track == 0) {
+        assert(seen[i].a == 50 || seen[i].a == 57 || seen[i].a == 62);
+        const int step = (seen[i].tick % (24 * 16)) / 24;
+        ghosts += step != 0 && step != 4 && step != 8;
+    }
+    assert(ghosts > 0 && count(SQ_ON) > 0);
+    for (int i = 0; i < nseen; i++) assert(seen[i].track != 1);                   // lane 1 has no notes: silent
+    sq_pattern_t keep = pat;
+    pat.random = 100;
+    run(24 * 16 * 200, 24 * 16 * 50);
+    assert(!memcmp(&keep, &pat, sizeof pat));                                     // playing never changes the pattern
+}
+static void drum_ghosts_and_dropouts(void) {
+    fresh(); pat.random = 100; pat.length[SQ_DRUMS] = 16;
+    pat.drum[0][2].velocity = 100; pat.drum[8][2].velocity = 100;
+    run(0, 24 * 16 * 300);
+    int ghosts = 0, real = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_HIT) {
+        assert(seen[i].track == 2);                                               // only the lane that has hits
+        const int step = (seen[i].tick % (24 * 16)) / 24;
+        if (step == 0 || step == 8) real++; else { ghosts++; assert(seen[i].a == 70); }
+    }
+    assert(ghosts > 0 && real > 0 && real < 2 * 300);
+}
 int main(void) {
+    random_zero_changes_nothing(); dropouts_follow_the_chance();
+    ghost_notes_come_only_from_the_lanes_own_notes_and_an_empty_lane_stays_silent(); drum_ghosts_and_dropouts();
     swung_and_nudged_steps_landing_together_never_overflow_a_tick();
     a_lane_can_let_go_of_its_locks();
     following_a_clock_holds_the_ticks_to_the_clocks();

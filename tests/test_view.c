@@ -325,6 +325,18 @@ static void seq_view_detail(void) {
     assert(has(&v, "VEL 90 P100") && !strstr(v.row[4].text, "LEN") && !strstr(v.row[6].text, "LEN") && has(&v, "R2 N5") && has(&v, "TUNE 70"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
+static void seq_view_random(void) {
+    view_t v; defaults();
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
+    assert(has(&v, "SELECT: STEP PAGE"));
+    view_seq_random(&v, 25);
+    assert(has(&v, "ALGO RANDOM 25") && !has(&v, "SELECT: STEP PAGE"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_random(&v, 25);
+    assert(!has(&v, "ALGO RANDOM"));                                                     /* a held step keeps the view */
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_random(&v, 0);
+    assert(has(&v, "ALGO RANDOM 0"));
+    for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+}
 static void seq_view_rec(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
@@ -363,6 +375,7 @@ static void arp_view(void) {
 }
 int main(void) {
     arp_view();
+    seq_view_random();
     seq_view_detail();
     seq_view_rec();
     seq_view();

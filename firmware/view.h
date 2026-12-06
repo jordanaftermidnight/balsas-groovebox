@@ -312,6 +312,13 @@ static void view_seq_step(view_t *v, int hit, int velocity, int length, int chan
     view_text(v, 6, 0, hit ? "ALGO VEL  PRESETS P" : "ALGO VEL  SELECT LEN");
     view_text(v, 7, 0, "K1-4 LOCK SEQ RESET");
 }
+// The pattern's randomise, for a view_seq without a held step (it takes the page hint's row)
+static void view_seq_random(view_t *v, int random) {
+    if (v->row[3].text[0] == 'S')
+        return;
+    view_text(v, 7, 0, "                    ");
+    view_num(v, 7, view_text(v, 7, 0, "ALGO RANDOM "), random);
+}
 // The record mode and sync, for a view_seq without a held step. free = keeps your timing, else snapped; state 0 off,
 // 1 live, 2 step; sync 0 own, 1 clock, 2 clock and start.
 static void view_seq_rec(view_t *v, int free, int state, int sync) {

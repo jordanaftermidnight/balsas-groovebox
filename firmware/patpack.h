@@ -8,7 +8,7 @@
 #include "seq.h"
 
 #define PP_MAX 4080                                // a flash record: one sector less its head
-#define PP_VERSION 1
+#define PP_VERSION 2                               // 1: before the pattern's random; still read
 #define PP_VEL 100
 #define PP_LEN (SQ_STEP_TICKS / 2)
 
@@ -44,6 +44,7 @@ static int pp_pack(const sq_pattern_t *pat, uint8_t *out, int max) {
     int t, s, l, i, sum = 0;
     pp_put(&w, PP_VERSION);
     pp_put(&w, pp_clamp(pat->swing, 50, 75));
+    pp_put(&w, pp_clamp(pat->random, 0, 100));
     for (t = 0; t < SQ_TRACKS; t++)
         pp_put(&w, pp_clamp(pat->length[t], 0, SQ_STEPS));
     for (t = 0; t < SQ_SYNTHS; t++) {
@@ -160,15 +161,20 @@ static void pp_read_locks(pp_r_t *r, sq_lock_t *lock, int slots) {
 // 1: pat is the pattern. 0: the bytes are not a pattern; pat is then clear.
 static int pp_unpack(sq_pattern_t *pat, const uint8_t *in, int len) {
     pp_r_t r = {in, len > 0 ? len - 1 : 0, 0, 0};            // the last byte is the sum
-    int t, s, l, sum = 0, i;
+    int t, s, l, sum = 0, i, version;
     sq_clear(pat);
     if (!in || len < 9)
         return 0;
     for (i = 0; i < len - 1; i++)
         sum += in[i];
-    if (in[len - 1] != (uint8_t)(~sum) || pp_get(&r) != PP_VERSION)
+    if (in[len - 1] != (uint8_t)(~sum))
+        return 0;
+    version = pp_get(&r);
+    if (version != 1 && version != 2)
         return 0;
     pat->swing = (uint8_t)pp_clamp(pp_get(&r), 50, 75);
+    if (version == 2)
+        pat->random = (uint8_t)pp_clamp(pp_get(&r), 0, 100);
     for (t = 0; t < SQ_TRACKS; t++) {
         const int n = pp_get(&r);
         if (n > SQ_STEPS)

@@ -323,6 +323,7 @@ static void view_build(view_t *v)
         }
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
+        view_seq_random(v, pattern.random);
         view_seq_rec(v, seqrec.mode, seqrec.armed ? (seq_running ? 1 : 2) : 0, seq_sync);
         if (held >= 0) {
             int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
@@ -892,6 +893,14 @@ static int turn_apply(int encoder, int steps, int sel)
         seq_sync = (uint8_t)(seq_sync + dir < 0 ? 0 : seq_sync + dir > SYNC_START ? SYNC_START : seq_sync + dir);
         state_changed = 1;
         break;
+    case R_SEQRAND: {                                // randomise, 0 to 100 by 5
+        uint32_t f = irq_save();
+        const int v = pattern.random + steps * 5;
+        pattern.random = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        pattern_touched();
+        irq_restore(f);
+        break;
+    }
     case R_SEQPAGE:                                  // SELECT in the step view
         se_page(&stepedit, dir, seq_length());
         break;
@@ -954,7 +963,7 @@ static int knob_turned(int encoder, int steps, int sel, uint32_t now)
     r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
     kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS;
     if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION
-        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE)   // the pattern has no undo yet
+        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE || r.kind == R_SEQRAND || r.kind == R_ARP)   // the pattern has no undo yet
         return turn_apply(encoder, steps, sel);
     fresh = turn_begin(kind, now);
     drawn = turn_apply(encoder, steps, sel);
