@@ -187,6 +187,29 @@ static void an_arp_that_was_never_seeded_still_varies(void) {
     for (int i = 0; i < 256; i++) d += distinct[i];
     assert(d == 6 && ons() > 120 && ons() < 280);                              // all of the pool, and about half the steps
 }
+// PLAY or STOP changes the tick the arp counts in (the sequencer's tick, or its own): it must carry on, not start again
+static void a_change_of_clock_carries_on_without_a_restart_or_a_cut(void) {
+    fresh(); hold3();
+    run(0, 96);                                                                 // own clock: ons at 0 24 48 72 (60 64 67 60)
+    assert(ons() == 4 && note_of_on(3) == 60);
+    arp_realign(&a);                                                            // the sequencer starts: its tick begins at 0
+    nseen = 0;
+    run(0, 100);                                                                // age 28 at the switch: the next step falls on the new boundary
+    assert(tick_of_on(0) == 0 && note_of_on(0) == 64 && note_of_on(1) == 67 && tick_of_on(1) == 24);   // the sequence went on, no restart at 60
+    int open = 0; for (int i = 0; i < nseen; i++) { open += seen[i].on ? 1 : -1; assert(open >= 0 && open <= 1); }
+    fresh(); hold3();
+    run(0, 80);                                                                 // ons 0 24 48 72; the last step began 8 ticks ago
+    arp_realign(&a); nseen = 0;
+    run(0, 100);
+    assert(tick_of_on(0) == 24 && note_of_on(0) == 64);                         // too soon after the last one to fire at once: the next boundary
+    fresh(); hold3();
+    run(0, 96); arp_realign(&a); nseen = 0;                                     // and back: the arp's own clock again, from anywhere
+    run(5000, 5100);
+    assert(ons() == 4 && tick_of_on(0) % 24 == 0 && note_of_on(0) == 64);
+    for (int i = 1; i < 4; i++) assert(tick_of_on(i) - tick_of_on(i - 1) == 24);
+    fresh();                                                                    // nothing held: a realign is nothing
+    arp_realign(&a); run(0, 50); assert(ons() == 0);
+}
 static void settings_are_clamped(void) {
     arp_set_t s = {99, 99, 0, 0, 0, 200, 200, 7, 99};
     arp_set_clamp(&s);
@@ -214,6 +237,7 @@ static void words_for_the_page(void) {
     assert(strlen(arp_mode_name(99)) && strlen(arp_rate_name(99)));
 }
 int main(void) {
+    a_change_of_clock_carries_on_without_a_restart_or_a_cut();
     an_arp_that_was_never_seeded_still_varies();
     turning_a_knob_changes_one_setting_within_its_range(); words_for_the_page();
     settings_are_clamped(); up_down_updn_and_order_walk_the_pool(); velocity_is_the_last_keys(); rand_stays_in_the_pool();

@@ -19,7 +19,8 @@ typedef struct arp_t {
     arp_set_t set;
     uint8_t held[ARP_HELD], nheld;                 // in the order they were pressed
     uint8_t down;                                  // keys down now (a latched group is not down)
-    uint8_t lastvel, restart, base_rate;
+    uint8_t lastvel, restart, base_rate, realign;
+    uint16_t age;                                  // ticks since the last step began
     int16_t sounding;                              // the note on, -1 none
     uint16_t left;                                 // ticks until it ends
     uint32_t seed, base, step;                     // the step counter and the tick the steps are counted from
@@ -105,6 +106,10 @@ static uint32_t arp_rand(arp_t *a) {
     a->seed ^= a->seed << 5;
     return a->seed;
 }
+
+// The tick it counts in has changed (PLAY or STOP): it carries on from where it is, without starting again, and its
+// next step falls on the new clock's next boundary, a half step or more after the last one.
+static void arp_realign(arp_t *a) { a->realign = 1; }
 
 static int arp_active(const arp_t *a) { return a->nheld > 0 || a->sounding >= 0; }
 
@@ -205,7 +210,18 @@ static int arp_tick(arp_t *a, uint32_t tick, arp_event_t *out, int max) {
             a->step = 0;
             a->restart = 0;
             a->base_rate = a->set.rate;
+            a->age = 0xFFFFu;
+            a->realign = 0;
+        } else if (a->realign) {
+            const uint32_t b0 = (tick + (uint32_t)R - 1u) / (uint32_t)R * (uint32_t)R;
+            uint32_t b = b0;
+            a->realign = 0;
+            if ((uint32_t)a->age + (b0 - tick) < (uint32_t)R / 2u)
+                b += (uint32_t)R;                      // too soon after the last step: the boundary after
+            a->base = b - a->step * (uint32_t)R - ((a->step & 1u) ? (uint32_t)((a->set.swing - 50) * 2 * R / 100) : 0u);
         }
+        if (a->age < 0xFFFFu)
+            a->age++;
         due = a->base + a->step * (uint32_t)R;
         if (a->step & 1u)
             due += (uint32_t)((a->set.swing - 50) * 2 * R / 100);
@@ -215,6 +231,7 @@ static int arp_tick(arp_t *a, uint32_t tick, arp_event_t *out, int max) {
             uint8_t pool[ARP_POOL];
             const int np = arp_pool(a, pool);
             const uint32_t k = a->step++;
+            a->age = 0;
             int idx;
             if (!np)
                 return n;

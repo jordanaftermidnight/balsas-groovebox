@@ -62,9 +62,8 @@ static uint8_t arp_idle = 1;                          // no arp is running: its 
 static void arps_restart(void)                        // the tick they count in has changed: they realign
 {
     int p;
-    arp_idle = 1;
     for (p = 0; p < SQ_SYNTHS; p++)
-        arps[p].restart = 1;
+        arp_realign(&arps[p]);
 }
 static void arp_all_tick(uint32_t tick);              // arp.inc
 static void arp_free_slice(void);
