@@ -138,6 +138,10 @@ returns to the sound's own when the next step of that lane plays without that lo
 step, 1/4 every fourth) with no nudge. FREE keeps your timing as nudge. **EDIT + REC quantizes** the selected part (or
 all the drum lanes): the nudge of every step is taken out, so the pattern sits on the grid. **EDIT + SEQ** undoes it.
 
+**Randomise (the pattern).** **ALGORITHM** in the step view, with no step held, sets how much chance moves the pattern, 0
+to 100: an on step drops out now and then, and an empty step now and then plays one of that lane's own notes (a drum lane
+plays an extra hit). The pattern itself is never changed, the amount is saved with it, and 0 plays it exactly as written.
+
 **Clearing.** **EDIT + PLAY** clears the selected part's steps (or all eight drum lanes): empty steps, lengths and swing
 stay, the screen says TRACK CLEARED, and **EDIT + SEQ** brings it back. To empty the whole pattern, use **SAVE**, SELECT
 on PATTERN, ALGORITHM on INIT, **SAVE**.
@@ -179,6 +183,36 @@ sending the clock counts. The sync and the record mode are the instrument's own:
   back).
 - A pattern too full to keep (about 4 KB packed: every step of every part at full detail) is refused: a SAVE does
   nothing and the menu stays open. Normal patterns are far below it.
+
+## Arpeggiator and chords
+
+**ARP** opens the arpeggiator's page for the selected synth part (parts 2 to 6; the drums have none). Press it again or
+**HOME** to leave. **SELECT** turns the three pages. ARP is lit while its page is open, and while this part's arp is on.
+The arp plays the notes you hold on the keys, and notes that arrive by MIDI on that part's channel (from Push, for
+instance). It does not touch the sequencer's own notes.
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | MODE | RATE | OCTAVES | GATE |
+| 2 | SWING | PROB | RANDOM | LATCH |
+| 3 | CHORD | | | |
+
+- **MODE:** OFF (the arp is off), UP, DOWN, UPDN (up then down), RAND, ORDER (the order you pressed the keys).
+- **RATE:** 1/4, 1/8, 1/8T, 1/16 (the default), 1/16T, 1/32.
+- **OCTAVES:** 1 to 4: the held notes are repeated that many octaves up.
+- **GATE:** how long each note lasts in its step, 5 to 100 percent (100 joins the steps).
+- **SWING:** every second step later, 50 to 75. **PROB:** the chance a step plays, 0 to 100. A step that fails is a rest.
+- **RANDOM:** the chance that a step plays a random note from what is held (with its octaves) instead of the next one.
+  0 is the plain pattern.
+- **LATCH:** the notes keep playing after you let go, until you press new keys.
+- **CHORD:** each key you press stands for a chord: MAJ, MIN, 7, MIN7, MAJ7, SUS2, SUS4, DIM or 5 (a power chord). On
+  **part 4** (switched to POLY) the chord simply sounds together, with or without the arp. On the one-voice parts a chord
+  is only heard through the arp, which plays its notes in turn; with the arp off they play only the key you pressed.
+
+It keeps time with the tempo: while the sequencer runs, the arp's steps fall on the sequencer's ticks; otherwise it runs
+on its own clock at the GLO tempo, locked to MIDI clock from Push when that arrives. The first key you press starts it
+on the next step. The settings are saved with the set and the autosave, not with a sound. Changing MODE, LATCH or CHORD,
+loading a set, all sound off (CC 120 or 123) and a USB unplug end every note the arp started.
 
 ## Effects
 

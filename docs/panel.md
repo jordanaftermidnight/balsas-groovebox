@@ -16,7 +16,7 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 | 7 | GLO | no |
 | 8 | HOME | tap: view; hold: slots |
 | 9 | SAVE | no |
-| 10 | ARP | REST while step record is on, else nothing yet |
+| 10 | ARP | the arpeggiator's page; REST while step record is on |
 | 11 | SEQ | the step view (page PG_SEQ) |
 | 12 | PLAY/STOP | starts and stops the sequencer (EDIT + SEQ: pattern undo) |
 | 13 | REC | arms recording (red); blinks in step record |

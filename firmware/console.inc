@@ -100,6 +100,25 @@ static void command(char c)
         puts_("\r\n");
         return;
     }
+    if (c == 'A' || c == 'a') {                      // test: A puts an arpeggiator on every synth part (four notes held, fastest rate, chords, randomise); a ends them
+        uint32_t f = irq_save();
+        int p, n;
+        for (p = 0; p < SQ_SYNTHS; p++) {
+            arp_part_off(p);
+            if (c == 'A') {
+                arp_set_t *s = &arps[p];
+                s->mode = AM_UPDN; s->rate = AL_THIRTYSECOND; s->octaves = 4; s->gate = 90; s->swing = 60; s->prob = 100;
+                s->random = 50; s->latch = 0; s->chord = CH_MIN7;
+                for (n = 0; n < 4; n++)
+                    arp_press(s, 48 + 3 * n + p, 100);
+            } else {
+                arp_set_defaults(&arps[p].set);
+            }
+        }
+        irq_restore(f);
+        puts_(c == 'A' ? "arpeggiators on every part\r\n" : "arpeggiators off\r\n");
+        return;
+    }
     if (c == 'D' || c == 'E') {                      // test: D fills every step of every lane and starts; E empties and stops
         uint32_t f = irq_save();
         int t, s, l;
@@ -147,7 +166,7 @@ static void command(char c)
     }
     switch (c) {
     case 'h':
-        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, D dense pattern on, E off, 0-4 test voices\r\n");
+        puts_("p status, c crash record, u update mode, r reboot, X crash test, Y late crash test, K second-core fallback test, w effects weight, W reset the slowest block, D dense pattern on, E off, A arpeggiators on, a off, 0-4 test voices\r\n");
         break;
     case 'p':
         status();
