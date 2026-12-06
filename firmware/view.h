@@ -154,6 +154,7 @@ static void view_fx(view_t *v, int list_place, int page, const uint8_t sends[3],
 
 // The SAVE menu. list_place as the part list (0 drums); set: the whole instrument; place from 0; held: what the
 // place holds ("" empty); blocked: another set is still waiting to be written.
+static int view_num(view_t *v, int row, int col, int n);
 static void view_menu(view_t *v, int list_place, int set, int action, int place, const char *held, int blocked) {
     static const char *const word[4] = {"SAVE", "LOAD", "CLEAR", "INIT"};
     static const char *const verb[3] = {"REPLACES ", "LOADS ", "CLEARS "};
@@ -163,7 +164,9 @@ static void view_menu(view_t *v, int list_place, int set, int action, int place,
     view_clear(v);
     view_parts(v, list_place);
     c = view_text(v, 2, 0, "WHAT   ");
-    if (set)
+    if (set == 2)
+        view_text(v, 2, c, "PATTERN");
+    else if (set)
         view_text(v, 2, c, "SET");
     else if (!list_place)
         view_text(v, 2, c, "DRUMS");
@@ -173,6 +176,8 @@ static void view_menu(view_t *v, int list_place, int set, int action, int place,
     c = view_text(v, 4, 0, "PLACE  ");
     if (action == AC_INIT)
         view_text(v, 4, c, "-");
+    else if (set == 2)
+        view_num(v, 4, view_text(v, 4, view_text(v, 4, c, "BANK "), place < 9 ? "0" : ""), place + 1);
     else if (set)
         view_text(v, 4, view_text(v, 4, c, "SET "), number);
     else

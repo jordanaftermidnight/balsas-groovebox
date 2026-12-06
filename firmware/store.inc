@@ -32,6 +32,10 @@ static uint8_t save_wait;                             // GLO: a SAVE press waits
 // The patterns in the flash (patstore.h). Like every write these mute the audio and run only while nothing sounds.
 static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
 static int pending_patlen;                            // its length; 0: none to write
+static uint8_t bankpat_buf[PAT_PAYLOAD];              // the bank: a pattern waiting to be written when nothing sounds
+static int bankpat_len;
+static uint8_t bankpat_slot, bankpat_clear;           // 1..16 waiting (0 none); clear it instead
+static uint16_t bankpat_used;                         // bit n: bank place n holds a pattern
 
 static int pattern_flash_write(int slot, const uint8_t *packed, int len)   // 0 = written
 {
@@ -184,6 +188,9 @@ static void store_boot(void)                          // after midi_init (the de
         current_slot = s.slot;
     }
     state_capture(&autosaved);
+    for (o = 0; o < 16; o++)
+        if (pat_read(&st_io, PAT_BANK1 + o, pat_buf, (int)sizeof pat_buf) > 0)
+            bankpat_used |= (uint16_t)(1u << o);
     {
         const int n = pat_read(&st_io, PAT_CURRENT, pat_buf, (int)sizeof pat_buf);
         if (n > 0)

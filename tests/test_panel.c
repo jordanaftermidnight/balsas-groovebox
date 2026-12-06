@@ -169,7 +169,8 @@ static void save_chooses_sound_or_set(void) {
     panel_t p = home();
     assert(panel_press(&p, BT_SAVE, 0) == PA_OPEN_SAVE && p.set == 0);
     assert(panel_turn_kind(&p, 1, 0) && p.set == 1);
-    assert(!panel_turn_kind(&p, 1, 0));
+    assert(panel_turn_kind(&p, 1, 0) && p.pat == 1 && p.set == 0);       // the pattern bank is the third kind
+    assert(panel_turn_kind(&p, -1, 0) && p.set == 1);
     assert(panel_turn_kind(&p, -1, 0) && p.set == 0);
     panel_turn_kind(&p, 1, 0); p.place = 5;
     assert(panel_press(&p, BT_SAVE, 0) == PA_DO && p.set == 1 && p.place == 5 && p.page == PG_HOME);
@@ -358,7 +359,35 @@ static void arp_is_rest_only_in_step_record(void) {
         assert(panel_press(&p, BT_ARP, drums) == PA_REST && p.page == PG_HOME);
     }
 }
+static void select_walks_sound_set_pattern_and_back(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SAVE, 0);
+    assert(!p.set && !p.pat);
+    assert(panel_turn_kind(&p, 1, 0) && p.set && !p.pat);
+    assert(panel_turn_kind(&p, 1, 0) && !p.set && p.pat);
+    assert(!panel_turn_kind(&p, 1, 0) && p.pat);                   // no further
+    assert(panel_turn_kind(&p, -1, 0) && p.set && !p.pat);
+    assert(panel_turn_kind(&p, -1, 0) && !p.set && !p.pat);
+    assert(!panel_turn_kind(&p, -1, 0));
+    panel_turn_kind(&p, 1, 0); panel_turn_kind(&p, 1, 0);
+    assert(is(panel_route(&p, 6, 0, 0), R_PLACE, 0));              // PRESETS picks the place
+    p.action = AC_INIT; assert(panel_route(&p, 6, 0, 0).kind == R_NONE);
+    panel_press(&p, BT_SAVE, 0); assert(p.page == PG_HOME);
+    panel_press(&p, BT_SAVE, 0); assert(!p.pat && !p.set && p.action == AC_SAVE);    // always opens on a sound
+}
+static void drums_pattern_offers_all_actions(void) {
+    panel_t p = home();
+    panel_press(&p, BT_SAVE, 1);
+    assert(p.set == 1 && !p.pat);                                  // drums open on SET: they have no sound of their own
+    assert(panel_turn_kind(&p, 1, 1) && p.pat && !p.set && p.action == AC_SAVE);
+    assert(panel_turn_action(&p, 1, 1) && p.action == AC_LOAD && panel_turn_action(&p, 1, 1) && panel_turn_action(&p, 1, 1) && p.action == AC_INIT);
+    assert(panel_turn_kind(&p, -1, 1) && p.set && !p.pat);
+    assert(panel_turn_kind(&p, -1, 1) && !p.set && !p.pat && p.action == AC_INIT);          // SOUND on the drums: INIT only
+    assert(!panel_turn_action(&p, -1, 1));
+}
 int main(void) {
+    select_walks_sound_set_pattern_and_back();
+    drums_pattern_offers_all_actions();
     rec_press_is_pa_rec_on_every_page();
     arp_is_rest_only_in_step_record();
     seq_knobs_with_a_step_held();

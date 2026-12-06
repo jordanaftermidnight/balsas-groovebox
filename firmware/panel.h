@@ -19,7 +19,7 @@ enum { EN_SELECT = 0, EN_ALGORITHM = 1, EN_K1 = 2, EN_PRESETS = 6 };
 
 // the SAVE menu: set = the whole instrument; place: where; action: what SAVE will do
 // rec_step: step record is on (ARP is REST then); back: the page open before SEQ (its knobs are what a held step locks); held: a step key is down in the step view
-typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held, rec_step; } panel_t;
+typedef struct { uint8_t page; int8_t place; uint8_t set, action; uint8_t back, held, rec_step, pat; } panel_t;
 enum { AC_SAVE, AC_LOAD, AC_CLEAR, AC_INIT };
 enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY, PA_REC, PA_REST };
 
@@ -74,6 +74,7 @@ static int panel_press(panel_t *p, int button, int drums) {
         }
         p->page = PG_SAVE;
         p->set = drums != 0;                              // the drums have no sound of their own to keep
+        p->pat = 0;
         p->action = AC_SAVE;
         return PA_OPEN_SAVE;
     }
@@ -92,21 +93,22 @@ static void panel_turn_page(panel_t *p, int dir) {
     else if (panel_fx_page(p->page) && panel_fx_page(p->page + (dir > 0 ? 1 : -1)))
         p->page = (uint8_t)(p->page + (dir > 0 ? 1 : -1));
 }
-// SELECT on the SAVE page: sound or set. 1 = it changed (set the place anew). The drums have no sound places: their
+// SELECT on the SAVE page: sound, set or pattern. 1 = it changed (set the place anew). The drums have no sound places: their
 // SOUND is only for INIT.
 static int panel_turn_kind(panel_t *p, int dir, int drums) {
-    uint8_t set = (uint8_t)(dir > 0);
-    if (set == p->set)
+    const int kind = p->pat ? 2 : p->set ? 1 : 0, to = kind + (dir > 0 ? 1 : -1);
+    if (to < 0 || to > 2)
         return 0;
-    p->set = set;
+    p->set = (uint8_t)(to == 1);
+    p->pat = (uint8_t)(to == 2);
     if (drums)
-        p->action = (uint8_t)(set ? AC_SAVE : AC_INIT);
+        p->action = (uint8_t)(to ? AC_SAVE : AC_INIT);
     return 1;
 }
 // ALGORITHM on the SAVE page. 1 = it changed.
 static int panel_turn_action(panel_t *p, int dir, int drums) {
     int a = p->action + (dir > 0 ? 1 : -1);
-    if ((drums && !p->set) || a < AC_SAVE || a > AC_INIT)
+    if ((drums && !p->set && !p->pat) || a < AC_SAVE || a > AC_INIT)
         return 0;
     p->action = (uint8_t)a;
     return 1;

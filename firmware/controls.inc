@@ -251,7 +251,12 @@ static void view_build(view_t *v)
         char held[12];
         int i = 0;
         held[0] = 0;
-        if (panel.set) {
+        if (panel.pat) {
+            const char *from = "USED";
+            if ((bankpat_used >> (panel.place & 15)) & 1u)
+                for (; (held[i] = from[i]) != 0; i++)
+                    ;
+        } else if (panel.set) {
             if (set_used(panel.place % 8 + 1))
                 for (const char *from = "SET IN USE"; (held[i] = from[i]) != 0; i++)
                     ;
@@ -264,10 +269,11 @@ static void view_build(view_t *v)
                 held[i] = 0;
             }
         }
-        view_menu(v, (int)part_place_of(selected), panel.set, panel.action, panel.place, held,
-                  panel.set && panel.action != AC_INIT
+        view_menu(v, (int)part_place_of(selected), panel.pat ? 2 : panel.set, panel.action, panel.place, held,
+                  (panel.pat ? bankpat_slot && bankpat_slot != panel.place + 1 && panel.action != AC_INIT
+                             : panel.set && panel.action != AC_INIT
                       && (pending_blocks(&pending, panel.place + 1)           // another set waits, or this one is
-                          || (panel.action == AC_LOAD && pending.slot == panel.place + 1)));   // not written yet
+                          || (panel.action == AC_LOAD && pending.slot == panel.place + 1))));   // not written yet
     } else if (panel.page == PG_SEQ) {
         const int track = seq_track(), length = pattern.length[track], pages = (length + 15) / 16 > 4 ? 4 : (length + 15) / 16;
         char note[5] = "";
@@ -495,6 +501,17 @@ static int home_poll(uint32_t now)
             redraw = 1;
         }
     }
+    if (bankpat_slot && !save_held(music_on(), gb_fx_ringing(), save_wait)) {
+        const int place = bankpat_slot - 1;
+        const int rc = bankpat_clear ? pattern_flash_clear(PAT_BANK1 + place)
+                                     : pattern_flash_write(PAT_BANK1 + place, bankpat_buf, bankpat_len);
+        bankpat_slot = 0;
+        if (rc) {
+            bankpat_used = (uint16_t)(bankpat_clear ? bankpat_used | (1u << place) : bankpat_used & ~(1u << place));
+            save_failed_until = now + NOTE_MS;
+        }
+        redraw = 1;
+    }
     if (flash_slot && (int32_t)(now - flash_until) >= 0) {
         flash_slot = 0;
         redraw = 1;
@@ -547,7 +564,13 @@ static int set_place(void)
 }
 static void save_place_default(void)
 {
-    if (panel.set) {
+    if (panel.pat) {                                 // the first empty bank place, else the first
+        int i;
+        panel.place = 0;
+        for (i = 15; i >= 0; i--)
+            if (!((bankpat_used >> i) & 1u))
+                panel.place = (int8_t)i;
+    } else if (panel.set) {
         panel.place = (int8_t)set_place();
     } else if (selected != MIDI_DRUMS) {             // the drums have no sound places
         const soundlist_t list = sound_list(&bank, selected);
@@ -594,6 +617,45 @@ static int set_action(int action, int slot, uint32_t now)
         return 1;
     }
     state_changed = 1;
+    return 1;
+}
+
+// The menu's action on a bank place (0..15). 1 = done, 0 = nothing to do, or another bank write is still waiting.
+// SAVE keeps the pattern as it is now and writes it when nothing sounds.
+static int bank_action(int action, int place)
+{
+    const int used = (bankpat_used >> place) & 1;
+    if (action == AC_INIT) {
+        pattern_load_packed(0, 0);
+        return 1;
+    }
+    if (bankpat_slot && bankpat_slot != place + 1)
+        return 0;                                    // another place is still being written
+    if (action == AC_SAVE) {
+        const int n = pp_pack(&pattern, bankpat_buf, PP_MAX);
+        if (n < 0)
+            return 0;                                // too full to keep
+        bankpat_len = n;
+        bankpat_slot = (uint8_t)(place + 1);
+        bankpat_clear = 0;
+        bankpat_used |= (uint16_t)(1u << place);
+        return 1;
+    }
+    if (!used)
+        return 0;
+    if (action == AC_LOAD) {
+        if (bankpat_slot == place + 1 && !bankpat_clear) {
+            pattern_load_packed(bankpat_buf, bankpat_len);        // not written yet: what it will hold
+            return 1;
+        }
+        {
+            const int n = pat_read(&st_io, PAT_BANK1 + place, pat_buf, (int)sizeof pat_buf);
+            return n > 0 && pattern_load_packed(pat_buf, n);
+        }
+    }
+    bankpat_slot = (uint8_t)(place + 1);             // CLEAR
+    bankpat_clear = 1;
+    bankpat_used &= (uint16_t)~(1u << place);
     return 1;
 }
 
@@ -659,7 +721,8 @@ static int button_pressed(int button, uint32_t now)
     if (r == PA_OPEN_SAVE) {
         save_place_default();
     } else if (r == PA_DO) {
-        int done = panel.set ? set_action(panel.action, panel.place + 1, now) : sound_action(panel.action, panel.place);
+        int done = panel.pat ? bank_action(panel.action, panel.place)
+                             : panel.set ? set_action(panel.action, panel.place + 1, now) : sound_action(panel.action, panel.place);
         if (!done)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
     } else if (r == PA_PLAY) {
@@ -707,9 +770,9 @@ static int turn_apply(int encoder, int steps, int sel)
         rec_knob(SQ_DRUMS + (int)last_lane, r.id, *drum_value(last_lane, r.id));
         break;
     case R_PLACE:
-        if (!panel.set && drums)
+        if (!panel.set && !panel.pat && drums)
             return 0;
-        panel_turn_place(&panel, steps, panel.set ? STORE_OBJECTS - 1 : sound_list(&bank, selected).nuser);
+        panel_turn_place(&panel, steps, panel.pat ? 16 : panel.set ? STORE_OBJECTS - 1 : sound_list(&bank, selected).nuser);
         break;
     case R_ACTION:
         if (!panel_turn_action(&panel, dir, drums))
