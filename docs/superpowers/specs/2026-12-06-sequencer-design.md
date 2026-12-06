@@ -1,6 +1,6 @@
 # Sequencer
 
-Date: 2026-12-06. Status: **waiting for approval.**
+Date: 2026-12-06. Status: **controls agreed 2026-12-06; waiting for the storage answer and the build order.**
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs the owner.
 
@@ -27,12 +27,15 @@ ratchets, probability, locks, chords, drum lanes.
 - Arpeggiator and chords come after, with morphing, probability and swing. [you]
 - Motion recording: you want to know it fits the processor before relying on it. [you]
 
-## Controls [call, all of it]
+## Controls [you: the plan, 2026-12-06; the exact keys are still [call]]
+
+Modelled on the Roland, Korg and Elektron grooveboxes: pick a track, switch steps on, play, hold a step to edit it.
+The FM-1 has no step buttons, so the 16 white keys become the step row while in the step view.
 
 | Control | In the step view (SEQ) |
 |---|---|
-| 16 white keys | steps 1 to 16 of the page. Lit: has a note. The playing step blinks |
-| Tap a step | on or off, with the last note you played |
+| 16 white keys | steps 1 to 16 of the page. Lit: the step is on. The playing step blinks |
+| Tap a step | on or off (a note: the last one you played) |
 | Hold a step + another key | sets its note. On part 4, more keys add or remove chord notes |
 | Hold a step + K1 to K4 | locks that setting, as the current page shows it |
 | Hold a step + ALGORITHM, SELECT, PRESETS | velocity, length, probability |
@@ -41,12 +44,19 @@ ratchets, probability, locks, chords, drum lanes.
 | Drums: black keys | choose the lane; the white keys are that lane's steps |
 | SEQ again | back to playing the keys; the pattern goes on |
 
-- **PLAY/STOP** starts and stops. **REC** arms live recording; knobs turned while recording are written as locks
-  (this is the motion recording).
+Ways to enter notes on a synth track, all three:
+
+1. **Hold a step, play a key** (Elektron).
+2. **Step record:** with STEP REC on, each key you play writes the cursor's step and moves on; a rest and a tie are on
+   buttons (Roland, Korg).
+3. **Real-time record:** REC while playing; notes snap to steps, or keep your timing as nudge (a setting). Knobs turned
+   while recording are written as locks (motion recording).
+
+- **PLAY/STOP** starts and stops; PLAY green while running, REC red while armed.
 - **SEQ held** opens its settings: K1 length of this lane, K2 swing, K3 record (SNAP or FREE), K4 sync (OWN, CLOCK, or
   CLOCK + START).
 - **SAVE** menu: SELECT gains **PATTERN** beside SOUND and SET, with SAVE, LOAD, CLEAR and INIT.
-- Lights: PLAY green while running, REC red while armed.
+- Tempo and clock as on GLO.
 
 ## Behaviour [call]
 
