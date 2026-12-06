@@ -191,11 +191,12 @@ static void h_make_pattern(int note)              // a pattern with one note on 
 }
 static int h_pattern_note(void) { return pattern.synth[2][0].count ? pattern.synth[2][0].note[0] : -1; }
 
-// SAVE menu: kind 0 sound, 1 set, 2 pattern; SAVE does it. The menu opens on SAVE.
-static void h_save_menu_do(int kind)
+// SAVE menu: kind 0 sound, 1 set, 2 pattern; place 0..: where (-1: as the menu offers); SAVE does it. Opens on SAVE.
+static void h_save_menu_do(int kind, int place)
 {
     h_press(BT_SAVE);
     for (int i = 0; i < kind; i++) h_turn(EN_SELECT, 1);
+    if (place >= 0) { h_turn(EN_PRESETS, -40); if (place) h_turn(EN_PRESETS, place); }
     h_press(BT_SAVE);
 }
 
@@ -206,8 +207,8 @@ static void sc_power_cut_at_every_operation_of_a_bank_pattern_save(int phase)
         h_blank();
         h_boot();
         h_make_pattern(61);
-        h_save_menu_do(2);
-        h_cut_after(h_param);
+        h_cut_after(h_param);                     // armed before the save: the writes happen as soon as it is quiet
+        h_save_menu_do(2, -1);
         h_poll(6000);
         if (h_flash_budget > 0) { CHECK(h_flash_ops >= 3); h_power_back(); exit(SC_DONE); }   // it did write
         h_flash_budget = -1;
@@ -230,8 +231,8 @@ static void sc_power_cut_at_every_operation_of_a_set_save(int phase)
         h_boot();
         h_turn(EN_K1, 4);                         // cutoff 106: the set's sound
         h_make_pattern(62);
-        h_save_menu_do(1);
-        h_cut_after(h_param);
+        h_cut_after(h_param);                     // armed before the save: the writes happen as soon as it is quiet
+        h_save_menu_do(1, -1);
         h_poll(6000);
         if (h_flash_budget > 0) { CHECK(h_flash_ops >= 6); h_power_back(); exit(SC_DONE); }
         h_flash_budget = -1;
@@ -249,15 +250,140 @@ static void sc_power_cut_at_every_operation_of_a_set_save(int phase)
     h_clean();
 }
 
-typedef struct { const char *name; void (*fn)(int phase); int sweep; } sc_t;
+static void h_make_full_pattern(void)             // too much for 4 KB packed: every step of every part at full detail
+{
+    uint32_t f = irq_save();
+    sq_clear(&pattern);
+    for (int t = 0; t < SQ_TRACKS; t++) pattern.length[t] = 64;
+    for (int t = 0; t < SQ_SYNTHS; t++)
+        for (int i = 0; i < 64; i++) {
+            sq_step_t *x = &pattern.synth[t][i];
+            x->count = 4; x->velocity = 50; x->length = 30; x->nudge = -3; x->chance = 60; x->ratchet = 2;
+            for (int n = 0; n < 4; n++) { x->note[n] = (uint8_t)(40 + n); x->lock[n].id = (uint8_t)n; x->lock[n].value = 5; }
+        }
+    pattern_touched();
+    irq_restore(f);
+}
+static int h_set_pattern_note(int slot)           // the note of the pattern a set holds on step 1 of lane 2, -1 none or unreadable
+{
+    sq_pattern_t got;
+    const int n = pat_read(&st_io, PAT_SET1 + slot - 1, pat_buf, (int)sizeof pat_buf);
+    if (n <= 0 || !pp_unpack(&got, pat_buf, n) || !got.synth[2][0].count) return -1;
+    return got.synth[2][0].note[0];
+}
+
+// ---- the findings of the review: red until the fixes (Task 3 of the plan)
+static void sc_a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_make_pattern(62);
+    h_save_menu_do(1, 0);
+    h_poll(4000);
+    CHECK(h_set_pattern_note(1) == 62);
+    h_make_full_pattern();
+    h_save_menu_do(1, 0);                            // the same set again, with a pattern too full to keep
+    h_poll(4000);
+    CHECK(h_set_pattern_note(1) == -1);           // not the old pattern under the new sounds
+    h_clean();
+}
+
+static void sc_clear_and_undo_of_a_set_leave_its_pattern(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_make_pattern(62);
+    h_save_menu_do(1, 0);
+    h_poll(4000);
+    CHECK(slot_used[1] && h_set_pattern_note(1) == 62);
+    h_press(BT_SAVE);                             // CLEAR the set
+    h_turn(EN_SELECT, 1);
+    h_turn(EN_ALGORITHM, 1);                      // one step a turn: LOAD, then CLEAR
+    h_turn(EN_ALGORITHM, 1);
+    h_turn(EN_PRESETS, -40);
+    h_press(BT_SAVE);
+    h_poll(4000);
+    CHECK(!slot_used[1]);
+    h_press(BT_GLO);                              // undo on GLO: SEL
+    h_press(BT_SEL);
+    h_poll(4000);
+    CHECK(slot_used[1] && h_set_pattern_note(1) == 62);
+    h_clean();
+}
+
+static void sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one(int phase)
+{
+    if (phase == 1) {
+        h_blank();
+        h_boot();
+        h_make_pattern(62);
+        h_save_menu_do(1, 0);
+        h_poll(4000);
+        CHECK(h_set_pattern_note(1) == 62);
+        h_power_cycle(2);
+    }
+    if (phase == 2) {
+        h_load_flash();
+        h_boot();
+        h_make_pattern(63);
+        h_cut_after(h_param);                     // armed before the save: the writes happen as soon as it is quiet
+        h_save_menu_do(1, 0);
+        h_poll(6000);
+        if (h_flash_budget > 0) { CHECK(h_flash_ops >= 3); h_power_back(); exit(SC_DONE); }
+        h_flash_budget = -1;
+        h_power_cycle(3);
+    }
+    h_load_flash();
+    h_boot();
+    CHECK(h_set_pattern_note(1) == 62 || h_set_pattern_note(1) == 63);     // the old pattern or the new one: never lost
+    h_clean();
+}
+
+static void sc_a_failed_autosave_is_tried_again(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_turn(EN_K1, 3);
+    h_cut_after(0);                               // the chip refuses every write
+    h_poll(5000);
+    CHECK(h_flash_ops > 0);
+    h_power_back();
+    h_poll(12000);                                // no further change: it must try again by itself
+    state_t s;
+    CHECK(store_load(&st_io, 0, &s) && s.patch[2][SP_CUTOFF] == 102);
+    h_clean();
+}
+
+static void sc_a_record_from_a_newer_firmware_is_refused(int phase)
+{
+    (void)phase;
+    h_blank();
+    state_t s;
+    state_defaults(&s);
+    s.patch[2][SP_CUTOFF] = 50;
+    CHECK(store_write_record(&st_io, store_pair(0), 0, STORE_VERSION + 1, 1, (const uint8_t *)&s, sizeof s) == 0);
+    h_boot();
+    CHECK(patches[2].cutoff == 90);               // the record's 50 is not taken
+    h_clean();
+}
+
+typedef struct { const char *name; void (*fn)(int phase); int sweep; int red; } sc_t;
 static const sc_t SC[] = {
-    {"boot_on_blank_flash_gives_defaults", sc_boot_on_blank_flash_gives_defaults, 0},
-    {"autosave_after_a_knob_turn_survives_power_off", sc_autosave_after_a_knob_turn_writes_when_quiet_and_survives_power_off, 0},
-    {"nothing_is_written_while_a_key_is_held_or_the_sequencer_runs", sc_nothing_is_written_while_a_key_is_held_or_the_sequencer_runs, 0},
-    {"a_set_saved_comes_back_after_power_off", sc_a_set_saved_comes_back_after_power_off, 0},
-    {"power_cut_at_every_operation_of_the_autosave", sc_power_cut_at_every_operation_of_the_autosave, 1},
-    {"power_cut_at_every_operation_of_a_bank_pattern_save", sc_power_cut_at_every_operation_of_a_bank_pattern_save, 1},
-    {"power_cut_at_every_operation_of_a_set_save", sc_power_cut_at_every_operation_of_a_set_save, 1},
+    {"boot_on_blank_flash_gives_defaults", sc_boot_on_blank_flash_gives_defaults, 0, 0},
+    {"autosave_after_a_knob_turn_survives_power_off", sc_autosave_after_a_knob_turn_writes_when_quiet_and_survives_power_off, 0, 0},
+    {"nothing_is_written_while_a_key_is_held_or_the_sequencer_runs", sc_nothing_is_written_while_a_key_is_held_or_the_sequencer_runs, 0, 0},
+    {"a_set_saved_comes_back_after_power_off", sc_a_set_saved_comes_back_after_power_off, 0, 0},
+    {"power_cut_at_every_operation_of_the_autosave", sc_power_cut_at_every_operation_of_the_autosave, 1, 0},
+    {"power_cut_at_every_operation_of_a_bank_pattern_save", sc_power_cut_at_every_operation_of_a_bank_pattern_save, 1, 0},
+    {"power_cut_at_every_operation_of_a_set_save", sc_power_cut_at_every_operation_of_a_set_save, 1, 0},
+    {"a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern", sc_a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern, 0, 1},
+    {"clear_and_undo_of_a_set_leave_its_pattern", sc_clear_and_undo_of_a_set_leave_its_pattern, 0, 1},
+    {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 1},
+    {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 1},
+    {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 1},
 };
 
 static int run_child(const char *name, int phase, int param, const char *file)
@@ -300,11 +426,19 @@ int main(int argc, char **argv)
             remove(file);
             rc = run_child(SC[i].name, 1, k, file);
             if (rc == SC_DONE) { rc = 0; break; }
-            if (rc) { printf("FAIL %s (parameter %d, exit %d)\n", SC[i].name, k, rc); failed++; break; }
+            if (rc) break;
         }
         remove(file);
         n++;
-        if (!rc) printf("ok   %s%s\n", SC[i].name, SC[i].sweep ? " (every cut)" : "");
+        if (SC[i].red) {
+            if (rc) printf("red  %s (known: the fix is still to come)\n", SC[i].name);
+            else { printf("FAIL %s is green but marked red: remove the mark\n", SC[i].name); failed++; }
+        } else if (rc) {
+            printf("FAIL %s (parameter %d, exit %d)\n", SC[i].name, k, rc);
+            failed++;
+        } else {
+            printf("ok   %s%s\n", SC[i].name, SC[i].sweep ? " (every cut)" : "");
+        }
     }
     printf("harness: %s (%d scenarios)\n", failed ? "FAILED" : "ok", n);
     return failed ? 1 : 0;
