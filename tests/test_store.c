@@ -55,6 +55,8 @@ static state_t sample(int k) {
     }
     memcpy(s.fx, FX_DEFAULT, FX_COUNT);
     s.bpm = BPM_DEFAULT;
+    s.seq_sync = SYNC_CLOCK;
+    for (int p = 0; p < 5; p++) { arp_set_t d; arp_set_defaults(&d); memcpy(s.arp[p], &d, sizeof d); }
     return s;
 }
 static int same(const state_t *a, const state_t *b) { return !memcmp(a, b, sizeof *a); }
@@ -673,7 +675,41 @@ static void state_record_carries_record_mode_and_sync(void) {
     a.rec_free = 9; a.seq_sync = 77;                              // junk is brought into range
     assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && out.rec_free == 0 && out.seq_sync == SYNC_CLOCK);
 }
+static void version_8_records_load_with_every_arp_off(void) {
+    blank();
+    state_t a = sample(2), out;
+    assert(store_write_record(&io, STORE_BASE + 3 * 2 * 4096, 0, 8, 7, (const uint8_t *)&a, offsetof(state_t, arp)) == 0);
+    assert(store_load(&io, 3, &out));
+    for (int p = 0; p < 5; p++) {
+        arp_set_t d; arp_set_defaults(&d);
+        assert(out.arp[p][0] == AM_OFF && !memcmp(out.arp[p], &d, sizeof d));
+    }
+}
+static void arp_settings_round_trip_and_junk_is_clamped(void) {
+    blank();
+    state_t a = sample(1), out;
+    for (int p = 0; p < 5; p++) { arp_set_t s = {(uint8_t)(1 + p), (uint8_t)p, (uint8_t)(1 + p % 4), (uint8_t)(10 + p), (uint8_t)(50 + p), (uint8_t)(90 + p), (uint8_t)(5 * p), (uint8_t)(p & 1), (uint8_t)(p + 1)}; memcpy(a.arp[p], &s, sizeof s); }
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out) && !memcmp(a.arp, out.arp, sizeof a.arp));
+    memset(a.arp, 255, sizeof a.arp);
+    assert(store_save(&io, 2, &a) == 0 && store_load(&io, 2, &out));
+    for (int p = 0; p < 5; p++) { arp_set_t s; memcpy(&s, out.arp[p], sizeof s); arp_set_t c = s; arp_set_clamp(&c); assert(!memcmp(&s, &c, sizeof s) && s.mode == AM_ORDER); }
+}
+static void from_slot_takes_the_sets_arp_and_init_resets_it(void) {
+    state_t set = sample(1), cur = sample(2), loaded = set;
+    memset(set.arp, 0, sizeof set.arp); set.arp[1][0] = AM_UP; set.arp[1][1] = AL_QUARTER;
+    memset(cur.arp, 0, sizeof cur.arp); cur.arp[3][0] = AM_DOWN;
+    loaded = set;
+    state_from_slot(&loaded, &cur);
+    assert(loaded.arp[1][0] == AM_UP && loaded.arp[3][0] == AM_OFF);          // the set's arp, not the current one's
+    soundbank_t bank; memset(&bank, 0, sizeof bank);
+    state_t init;
+    state_init(&init, &cur, &bank);
+    for (int p = 0; p < 5; p++) assert(init.arp[p][0] == AM_OFF && init.arp[p][1] == AL_SIXTEENTH);
+}
 int main(void) {
+    version_8_records_load_with_every_arp_off();
+    arp_settings_round_trip_and_junk_is_clamped();
+    from_slot_takes_the_sets_arp_and_init_resets_it();
     version_7_records_load_with_snap_and_clock();
     state_record_carries_record_mode_and_sync();
     a_restoring_write_does_not_become_the_set_in_use();

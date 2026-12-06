@@ -82,6 +82,8 @@ static void state_capture(state_t *s)
     s->bpm = tempo.manual;                            // the knob's: a clocked tempo is never saved
     s->save_wait = save_wait;
     s->rec_free = seqrec.mode;
+    for (p = 0; p < SQ_SYNTHS; p++)
+        st_copy(s->arp[p], &arps[p].set, sizeof arps[p].set);
     s->seq_sync = seq_sync;
     for (p = 0; p < GB_PARTS; p++) {
         patch_values_locked((int)p, v);
@@ -104,6 +106,14 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     scaling.scale = s->scale;
     scaling.mode = s->mode;
     drums_apply(s);
+    {
+        uint32_t f = irq_save();
+        for (p = 0; p < SQ_SYNTHS; p++) {
+            arp_part_off(p);                          // what the old settings played ends
+            st_copy(&arps[p].set, s->arp[p], sizeof arps[p].set);
+        }
+        irq_restore(f);
+    }
     st_copy(fx_now, s->fx, FX_COUNT);
     save_wait = s->save_wait;
     {

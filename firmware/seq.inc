@@ -45,7 +45,29 @@ static void seq_play(const sq_event_t *e)             // in the audio interrupt,
 }
 
 // Notes, drum hits, or a running sequencer: nothing is written to the flash meanwhile (the mute stops the pattern too)
-static int music_on(void) { return gb_active() || seq_running; }
+static arp_t arps[SQ_SYNTHS];                         // each synth part's arpeggiator (arp.inc)
+static int arps_active(void)
+{
+    int p;
+    for (p = 0; p < SQ_SYNTHS; p++)
+        if (arp_active(&arps[p]))
+            return 1;
+    return 0;
+}
+static void arps_restart(void)                        // the tick they count in has changed: they realign
+{
+    int p;
+    for (p = 0; p < SQ_SYNTHS; p++)
+        arps[p].restart = 1;
+}
+static void arp_all_tick(uint32_t tick);              // arp.inc
+static void arp_free_slice(void);
+static void arp_reset_all(void);
+static int arp_note_in(int part, int note, int velocity);
+static int arp_note_out(int part, int note);
+static void arp_part_off(int part);
+static void arp_reset_part(int part);
+static int music_on(void) { return gb_active() || seq_running || arps_active(); }
 // ... and effect tails: a kit upload waits for all of them (saves have their own rules, store.h)
 static int sound_busy(void) { return music_on() || gb_fx_ringing(); }
 
@@ -64,9 +86,11 @@ static void seq_slice_run(void)
             for (i = 0; i < n; i++)
                 seq_play(&ev[i]);
             seq_running = 0;
+            arps_restart();
         }
         if ((r == 1 || r == 3) && !seq_running) {
             sq_start(&player, audio_us | 1u);
+            arps_restart();
             sq_clock_reset(&seq_clock);
             lm_clear(&lockmix);
             seq_following = 0;
@@ -101,9 +125,11 @@ static void seq_slice_run(void)
         seq_following = 0;
     }
     for (; ticks > 0; ticks--) {
+        const uint32_t at = player.tick;
         n = sq_tick(&player, &pattern, ev, SQ_MAX_EVENTS);
         for (i = 0; i < n; i++)
             seq_play(&ev[i]);
+        arp_all_tick(at);                         // the arpeggiators count the sequencer's ticks while it runs
         seq_ticks++;
     }
 }
@@ -112,6 +138,8 @@ static void seq_slice_run(void)
 static void seq_slice(void)
 {
     seq_slice_run();
+    if (!seq_running)
+        arp_free_slice();                             // stopped: they keep their own clock
     seq_apply_locks();
 }
 
@@ -119,6 +147,7 @@ static void seq_slice(void)
 static void seq_panic(void)
 {
     gb_panic();
+    arp_reset_all();
     seq_request = 2;
     seqrec.cursor = 0;
 }

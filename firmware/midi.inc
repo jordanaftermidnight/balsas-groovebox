@@ -33,13 +33,13 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
         else
         {
             int n = notemap_on(&midi_map[a.part], a.a, scaling.scale ? scale_snap(&scaling, a.a) : a.a);
-            if (n >= 0)
+            if (n >= 0 && !arp_note_in(a.part, n, a.b))
                 gb_part_note_on(a.part, n, a.b);
         }
         break;
     case ACT_OFF: {
         int n = notemap_off(&midi_map[a.part], a.a);   // what the press started, whatever the scale is by now
-        if (n >= 0)
+        if (n >= 0 && !arp_note_out(a.part, n))
             gb_part_note_off(a.part, n);
         break;
     }
@@ -49,11 +49,13 @@ static void midi_do(const midi_msg_t *m)              // in the audio interrupt
             notemap_reset(&midi_map[a.part]);
         if (a.a == 120) {                                // all sound off: voices at once, then echoes and room
             gb_part_kill(a.part);
+            arp_reset_part(a.part);
             gb_effects_silence();
             seq_request = 2;
             seqrec.cursor = 0;
         } else {
             gb_part_all_off(a.part);
+            arp_part_off(a.part);
         }
         break;
     case ACT_BEND: gb_part_wheel(a.part, (float)a.a * (1.f / 8192.f)); break;

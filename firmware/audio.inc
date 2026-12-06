@@ -121,13 +121,15 @@ static void audio_unmute(void)
 static void part_on(int part, int note, int velocity)
 {
     uint32_t f = irq_save();
-    gb_part_note_on(part, note, velocity);
+    if (!arp_note_in(part, note, velocity))
+        gb_part_note_on(part, note, velocity);
     irq_restore(f);
 }
 static void part_off(int part, int note)
 {
     uint32_t f = irq_save();
-    gb_part_note_off(part, note);
+    if (!arp_note_out(part, note))
+        gb_part_note_off(part, note);
     irq_restore(f);
 }
 

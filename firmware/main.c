@@ -88,6 +88,7 @@ static uint8_t countdown_on;                          // the update countdown co
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
+#include "arp.inc"
 #include "seqlocks.inc"
 
 // Every reset we choose goes through here first, so it does not count as a failed boot.

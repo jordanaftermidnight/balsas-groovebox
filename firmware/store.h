@@ -4,6 +4,7 @@
 // such pair, below the slots. No hardware access.
 #ifndef STORE_H
 #define STORE_H
+#include "arp.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "sounds.h"
@@ -14,7 +15,7 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 8u
+#define STORE_VERSION 9u
 #define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
 #define STORE_EXT (SP_STORED - 11)                 // the sound settings added after version 3
@@ -49,7 +50,9 @@ typedef struct {
     uint8_t fx[FX_COUNT], bpm;                    // the shared effects and the knob's tempo
     uint8_t save_wait;                            // a SAVE press waits for: 0 notes, 1 the effects' echoes too
     uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (seqrec.h) and sync
+    uint8_t arp[5][9];                            // version 9: each synth part's arpeggiator (arp_set_t)
 } state_t;
+_Static_assert(sizeof(arp_set_t) == 9, "an arp setting is nine bytes");
 
 typedef struct {
     int (*read)(uint32_t off, void *dst, uint32_t n);      // 0 = ok
@@ -108,6 +111,11 @@ static void state_defaults(state_t *s) {
     st_copy(s->fx, FX_DEFAULT, FX_COUNT);
     s->bpm = BPM_DEFAULT;
     s->seq_sync = SYNC_CLOCK;
+    for (p = 0; p < 5; p++) {
+        arp_set_t d;
+        arp_set_defaults(&d);
+        st_copy(s->arp[p], &d, sizeof d);
+    }
 }
 
 static void state_clamp(state_t *s) {
@@ -181,6 +189,12 @@ static void state_clamp(state_t *s) {
         s->rec_free = 0;
     if (s->seq_sync > SYNC_START)
         s->seq_sync = SYNC_CLOCK;
+    for (p = 0; p < 5; p++) {
+        arp_set_t a;
+        st_copy(&a, s->arp[p], sizeof a);
+        arp_set_clamp(&a);
+        st_copy(s->arp[p], &a, sizeof a);
+    }
 }
 
 static uint32_t store_crc(uint32_t c, const uint8_t *p, uint32_t n) { return kit_crc_add(c, p, n); }   // CRC-32
