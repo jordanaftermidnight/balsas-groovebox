@@ -1,6 +1,6 @@
 # Sequencer
 
-Date: 2026-12-06. Status: **controls agreed 2026-12-06; waiting for the storage answer and the build order.**
+Date: 2026-12-06. Status: **approved 2026-12-06** (controls, storage 8 + 16, build order).
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs the owner.
 
@@ -69,21 +69,16 @@ Ways to enter notes on a synth track, all three:
 - A new step ends a note still sounding. No ties or slides yet.
 - Undo keeps one earlier version of the pattern, separate from the 4 setup steps.
 
-## Storage, and the one trade-off [open]
+## Storage [you: 8 set patterns and 16 in the bank, 2026-12-06]
 
-A pattern is stored packed, at most 4 KB. Proposed: **8 set patterns and 16 in the bank**.
+A pattern is stored packed, at most 4 KB. The room comes from the **user drum kit area**, which shrinks from 212 KB to
+about 100 KB (the kit 4 kit uses 60 KB). A pattern too full to pack into 4 KB is refused with a message. Today's sounds,
+sets and kit are not touched. Done in step 3.
 
-- The room has to come from the **user drum kit area**: it would shrink from 212 KB to about 100 KB. Your kit 4 kit
-  uses 60 KB, so it still fits, with about 40 KB to spare instead of 150 KB.
-- If you want to keep that room, the alternative is fewer patterns: 8 set patterns and 4 in the bank.
-- A pattern too full to pack into 4 KB (every step of every lane with locks) would be refused with a message.
+Code room is getting short: about 41 KB remain before the build's own safety margin (100 KB kept free ahead of the
+built-in kits). That margin is a rule of ours and can be lowered. [call: lower it to 40 KB when needed]
 
-Today's sounds, sets and kit are not touched.
-
-Code room is also getting short: about 38 KB remain before the build's own safety margin (100 KB kept free ahead of
-the built-in kits). That margin is a rule of ours and can be lowered. [call: lower it to 40 KB when needed]
-
-## Built in three steps [call]
+## Built in three steps [you: this order]
 
 1. **Play and step entry:** PLAY/STOP, step view for notes and drum hits, lane length, swing, tempo and clock. Patterns
    held in working memory only, so lost at power off.
@@ -99,9 +94,3 @@ the built-in kits). That margin is a rule of ours and can be lowered. [call: low
 ## Not in these builds
 
 Ties and slides, pattern chaining, sequence morph, MIDI out of the sequencer, arpeggiator and chords.
-
-## Questions
-
-1. Storage: take the room from the drum kit area (8 + 16 patterns), or keep it and have 8 + 4?
-2. Do the controls above feel right, especially "hold a step + another key" for its note?
-3. Is the three-step order good?
