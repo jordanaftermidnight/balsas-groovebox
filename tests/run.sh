@@ -19,6 +19,8 @@ BAL=balsas/core/src
 c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -o build/make_wavebank tools/make_wavebank.cpp $BAL/vf/wavetable.cpp
 build/make_wavebank > build/wavebank.inc
 for u in shapes osc bytebeat wavetable; do c++ -std=c++17 -O2 -ffp-contract=off -I$BAL -c $BAL/vf/$u.cpp -o build/host_$u.o; done
+c++ -std=c++17 -O2 -ffp-contract=off -Wall -Werror -fsanitize=undefined -Iengine -o build/test_fastmath tests/test_fastmath.cpp
+build/test_fastmath
 c++ -std=c++17 -O1 -Wall -Werror -DGB_TEST -fsanitize=address,undefined -Iengine -o build/test_fx tests/test_fx.cpp engine/fx.cpp
 build/test_fx
 c++ -std=c++17 -O2 -Wall -Werror -DGB_TEST -Iengine -Ibuild -I$BAL -o build/test_engine tests/test_engine.cpp engine/gb.cpp engine/parts.cpp engine/drums.cpp engine/fx.cpp build/host_*.o

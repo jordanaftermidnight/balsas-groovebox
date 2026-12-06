@@ -2,6 +2,7 @@
 // Two-pole state-variable filter, zero-delay (trapezoidal) form as published by V. Zavalishin and A. Simper.
 #pragma once
 #include <cmath>
+#include "fastmath.h"
 
 namespace gb {
 
@@ -18,7 +19,7 @@ struct Svf {
         if (hz > 0.45f * sr) hz = 0.45f * sr;
         if (!(res > 0.f)) res = 0.f;
         if (res > 1.f) res = 1.f;
-        const float g = std::tan(3.14159265f * hz / sr);
+        const float g = gb_tanf(3.14159265f * hz / sr);
         k = 2.f - 1.95f * res;
         a1 = 1.f / (1.f + g * (g + k));
         a2 = g * a1;
