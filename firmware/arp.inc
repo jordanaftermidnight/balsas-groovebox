@@ -6,7 +6,7 @@ static uint8_t arp_direct[SQ_SYNTHS][16];             // notes the engine was gi
 static uint8_t arp_chord_used[SQ_SYNTHS][128];        // the chord type + 1 that a key started on its own
 static sq_clock_t arp_clock;
 static sq_follow_t arp_follow;
-static uint8_t arp_following, arp_idle = 1;
+static uint8_t arp_following;
 static uint32_t arp_own;                              // its own tick, while the sequencer is stopped
 
 static int arp_alone_chords(int part) { return part == SE_CHORD_TRACK && !patches[SE_CHORD_TRACK].mono; }   // part 4, POLY

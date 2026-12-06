@@ -24,8 +24,13 @@ static void pattern_touched(void) { pattern_edits++; pattern_unsaved = 1; }
 static seqrec_t seqrec;                               // REC: armed, step record cursor, the record mode (free: keeping your timing)
 static volatile uint32_t seq_ticks;
 
+static arp_t arps[SQ_SYNTHS];                         // each synth part's arpeggiator (arp.inc)
+
 static void seq_init(void)
 {
+    int p;
+    for (p = 0; p < SQ_SYNTHS; p++)
+        arp_init(&arps[p], 0x1234567u + (uint32_t)p * 7919u);   // before the saved settings come in
     sq_clear(&pattern);
     se_init(&stepedit);
     seq_running = seq_request = 0;
@@ -45,7 +50,6 @@ static void seq_play(const sq_event_t *e)             // in the audio interrupt,
 }
 
 // Notes, drum hits, or a running sequencer: nothing is written to the flash meanwhile (the mute stops the pattern too)
-static arp_t arps[SQ_SYNTHS];                         // each synth part's arpeggiator (arp.inc)
 static int arps_active(void)
 {
     int p;
@@ -54,9 +58,11 @@ static int arps_active(void)
             return 1;
     return 0;
 }
+static uint8_t arp_idle = 1;                          // no arp is running: its own clock starts afresh (arp.inc)
 static void arps_restart(void)                        // the tick they count in has changed: they realign
 {
     int p;
+    arp_idle = 1;
     for (p = 0; p < SQ_SYNTHS; p++)
         arps[p].restart = 1;
 }
@@ -100,6 +106,7 @@ static void seq_slice_run(void)
             for (i = 0; i < n; i++)
                 seq_play(&ev[i]);
             seq_running = 0;
+            arps_restart();                           // they count their own ticks again
         }
     }
     if (seq_unlock) {

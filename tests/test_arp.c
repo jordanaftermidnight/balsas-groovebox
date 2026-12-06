@@ -177,6 +177,16 @@ static void never_more_events_than_max(void) {
         }
     }
 }
+static void an_arp_that_was_never_seeded_still_varies(void) {
+    memset(&a, 0, sizeof a);                                                    // as the device's zero-filled memory
+    arp_set_defaults(&a.set); a.sounding = -1; a.restart = 1; a.base_rate = AL_SIXTEENTH;
+    a.set.mode = AM_RAND; a.set.prob = 50; a.set.octaves = 2; nseen = 0;
+    hold3(); run(0, 24 * 400);
+    int distinct[256] = {0}, d = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].on) distinct[seen[i].note] = 1;
+    for (int i = 0; i < 256; i++) d += distinct[i];
+    assert(d == 6 && ons() > 120 && ons() < 280);                              // all of the pool, and about half the steps
+}
 static void settings_are_clamped(void) {
     arp_set_t s = {99, 99, 0, 0, 0, 200, 200, 7, 99};
     arp_set_clamp(&s);
@@ -204,6 +214,7 @@ static void words_for_the_page(void) {
     assert(strlen(arp_mode_name(99)) && strlen(arp_rate_name(99)));
 }
 int main(void) {
+    an_arp_that_was_never_seeded_still_varies();
     turning_a_knob_changes_one_setting_within_its_range(); words_for_the_page();
     settings_are_clamped(); up_down_updn_and_order_walk_the_pool(); velocity_is_the_last_keys(); rand_stays_in_the_pool();
     rates_space_the_steps_exactly(); the_first_key_of_a_group_waits_for_the_next_step_boundary();

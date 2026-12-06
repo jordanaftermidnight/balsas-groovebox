@@ -99,6 +99,7 @@ static void midi_poll(void)
     if (midi_in_overflow) {                           // messages were lost: note-offs may be among them
         usb_discard();
         gb_panic();
+        arp_reset_all();
         midi_maps_reset();
     }
     while (mi_r != mi_w) {
@@ -116,6 +117,7 @@ static void midi_poll(void)
     n = fm1_uart1_rx_take();
     if (n > UART_RING) {                              // bytes were lost: note-offs may be among them
         gb_panic();
+        arp_reset_all();
         midi_maps_reset();
     }
     for (n = uart_window(n, UART_RING, &uart_at, &uart_parser); n; n--) {
@@ -145,6 +147,7 @@ static void midi_watch(void)
     if (was && !now) {
         uint32_t f = irq_save();
         gb_panic();
+        arp_reset_all();
         midi_maps_reset();
         irq_restore(f);
     }

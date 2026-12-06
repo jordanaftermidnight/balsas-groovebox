@@ -98,6 +98,8 @@ static void arp_init(arp_t *a, uint32_t seed) {
 }
 
 static uint32_t arp_rand(arp_t *a) {
+    if (!a->seed)                                  // never seeded (zero-filled memory): xorshift would stay at 0
+        a->seed = 0x9E3779B9u;
     a->seed ^= a->seed << 13;
     a->seed ^= a->seed >> 17;
     a->seed ^= a->seed << 5;

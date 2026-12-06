@@ -311,6 +311,14 @@ static void ghost_notes_come_only_from_the_lanes_own_notes_and_an_empty_lane_sta
     run(24 * 16 * 200, 24 * 16 * 50);
     assert(!memcmp(&keep, &pat, sizeof pat));                                     // playing never changes the pattern
 }
+static void ghost_notes_are_picked_from_all_of_the_lanes_notes(void) {
+    fresh(); pat.random = 100; pat.length[0] = 64;
+    for (int s = 0; s < 40; s++) note(0, s, 30 + s);                              // 40 notes, steps 0 to 39; steps 40 to 63 are empty
+    run(0, 24 * 64 * 150);
+    int high = 0;
+    for (int i = 0; i < nseen; i++) if (seen[i].kind == SQ_ON && (seen[i].tick % (24 * 64)) / 24 >= 40) high += seen[i].a >= 30 + 25;
+    assert(high > 50);                                                            // ghosts reach the notes past the 25th
+}
 static void drum_ghosts_and_dropouts(void) {
     fresh(); pat.random = 100; pat.length[SQ_DRUMS] = 16;
     pat.drum[0][2].velocity = 100; pat.drum[8][2].velocity = 100;
@@ -324,6 +332,7 @@ static void drum_ghosts_and_dropouts(void) {
     assert(ghosts > 0 && real > 0 && real < 2 * 300);
 }
 int main(void) {
+    ghost_notes_are_picked_from_all_of_the_lanes_notes();
     random_zero_changes_nothing(); dropouts_follow_the_chance();
     ghost_notes_come_only_from_the_lanes_own_notes_and_an_empty_lane_stays_silent(); drum_ghosts_and_dropouts();
     swung_and_nudged_steps_landing_together_never_overflow_a_tick();

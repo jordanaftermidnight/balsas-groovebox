@@ -93,6 +93,19 @@ static void state_capture(state_t *s)
     state_clamp(s);
 }
 
+// The arpeggiators' settings of a set (loading one, INIT, boot): what the old settings played ends. An undo does not
+// bring them back: they are not one of its steps.
+static void arps_apply(const state_t *s)
+{
+    uint32_t f = irq_save();
+    int p;
+    for (p = 0; p < SQ_SYNTHS; p++) {
+        arp_part_off(p);
+        st_copy(&arps[p].set, s->arp[p], sizeof arps[p].set);
+    }
+    irq_restore(f);
+}
+
 static void state_apply(const state_t *s)             // s is in range (store_load clamps)
 {
     uint32_t p;
@@ -106,14 +119,6 @@ static void state_apply(const state_t *s)             // s is in range (store_lo
     scaling.scale = s->scale;
     scaling.mode = s->mode;
     drums_apply(s);
-    {
-        uint32_t f = irq_save();
-        for (p = 0; p < SQ_SYNTHS; p++) {
-            arp_part_off(p);                          // what the old settings played ends
-            st_copy(&arps[p].set, s->arp[p], sizeof arps[p].set);
-        }
-        irq_restore(f);
-    }
     st_copy(fx_now, s->fx, FX_COUNT);
     save_wait = s->save_wait;
     {
@@ -194,6 +199,7 @@ static void store_boot(void)                          // after midi_init (the de
         slot_used[o] = (uint8_t)store_load(&st_io, o, &s);
     if (store_load(&st_io, 0, &s)) {
         state_apply(&s);
+        arps_apply(&s);
         seqrec.mode = s.rec_free;                     // the instrument's own: not part of a load or an undo
         seq_sync = s.seq_sync;
         selected = s.selected;

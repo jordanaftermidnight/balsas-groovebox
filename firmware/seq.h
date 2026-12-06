@@ -114,6 +114,14 @@ static int sq_roll(sq_player_t *q, int chance) {
     return chance >= 100 || (int)(q->seed % 100u) < chance;
 }
 
+// the next random number (the same generator as sq_roll, for a pick)
+static uint32_t sq_next(sq_player_t *q) {
+    q->seed ^= q->seed << 13;
+    q->seed ^= q->seed >> 17;
+    q->seed ^= q->seed << 5;
+    return q->seed;
+}
+
 static int sq_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static void sq_release(sq_player_t *q, int t, sq_out_t *o) {
@@ -212,7 +220,7 @@ static void sq_synth_step(sq_player_t *q, const sq_pattern_t *p, int t, int s, i
             on += sq_clamp(p->synth[t][i].count, 0, SQ_NOTES) > 0;
         if (!on)
             return;
-        pick = (int)(q->seed % (uint32_t)on);
+        pick = (int)(sq_next(q) % (uint32_t)on);       // a fresh number: the roll that passed says nothing about which
         for (i = 0; i < len; i++)
             if (sq_clamp(p->synth[t][i].count, 0, SQ_NOTES) > 0 && !pick--)
                 break;

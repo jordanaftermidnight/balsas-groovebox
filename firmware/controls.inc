@@ -500,6 +500,7 @@ static void slot_load(int slot, uint32_t now)
     state_from_slot(&s, &current);
     select_part(s.selected);                         // releases keys held on the old part
     state_apply(&s);
+    arps_apply(&s);
     pattern_load_set(slot);
     current_slot = (uint8_t)slot;
     state_changed = 1;
@@ -638,6 +639,7 @@ static int set_action(int action, int slot, uint32_t now)
         state_capture(&current);
         state_init(&s, &current, &bank);
         state_apply(&s);
+        arps_apply(&s);
         pattern_load_packed(0, 0);
         current_slot = 0;
         step_if_changed(ST_INIT);
@@ -882,8 +884,9 @@ static int turn_apply(int encoder, int steps, int sel)
             uint32_t f = irq_save();
             arp_set_t *s = &arps[selected];
             if (arp_turn(s, r.id, steps)) {
-                if (r.id == ARP_MODE || r.id == ARP_LATCH || r.id == ARP_CHORD)
-                    arp_part_off(selected);          // what the old setting played ends
+                if ((r.id == ARP_MODE && s->mode == AM_OFF) || (r.id == ARP_LATCH && !s->latch))
+                    arp_part_off(selected);          // switched off, or let go of what was latched: the notes end (a change
+                                                     // of mode or chord while it plays just goes on from the next step)
                 state_changed = 1;
             }
             irq_restore(f);
