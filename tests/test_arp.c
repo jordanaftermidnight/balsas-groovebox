@@ -184,7 +184,27 @@ static void settings_are_clamped(void) {
     arp_set_t d; arp_set_defaults(&d);
     assert(d.mode == AM_OFF && d.rate == AL_SIXTEENTH && d.octaves == 1 && d.gate == 60 && d.swing == 50 && d.prob == 100 && d.random == 0 && !d.latch && d.chord == CH_OFF);
 }
+static void turning_a_knob_changes_one_setting_within_its_range(void) {
+    arp_set_t s; arp_set_defaults(&s);
+    assert(arp_turn(&s, ARP_MODE, 1) && s.mode == AM_UP && arp_turn(&s, ARP_MODE, 99) && s.mode == AM_ORDER && !arp_turn(&s, ARP_MODE, 1));
+    assert(arp_turn(&s, ARP_MODE, -99) && s.mode == AM_OFF && !arp_turn(&s, ARP_MODE, -1));
+    assert(arp_turn(&s, ARP_RATE, 1) && s.rate == AL_SIXTEENTH_T && arp_turn(&s, ARP_RATE, -9) && s.rate == AL_QUARTER);
+    assert(arp_turn(&s, ARP_OCTAVES, 2) && s.octaves == 3 && arp_turn(&s, ARP_OCTAVES, 9) && s.octaves == 4 && !arp_turn(&s, ARP_OCTAVES, 1));
+    assert(arp_turn(&s, ARP_GATE, -1) && s.gate == 55 && arp_turn(&s, ARP_GATE, 99) && s.gate == 100 && arp_turn(&s, ARP_GATE, -99) && s.gate == 5);
+    assert(arp_turn(&s, ARP_SWING, 3) && s.swing == 53 && arp_turn(&s, ARP_SWING, 99) && s.swing == 75 && arp_turn(&s, ARP_SWING, -99) && s.swing == 50);
+    assert(arp_turn(&s, ARP_PROB, -2) && s.prob == 90 && arp_turn(&s, ARP_PROB, -99) && s.prob == 0);
+    assert(arp_turn(&s, ARP_RANDOM, 3) && s.random == 15 && arp_turn(&s, ARP_RANDOM, 99) && s.random == 100);
+    assert(arp_turn(&s, ARP_LATCH, 1) && s.latch == 1 && !arp_turn(&s, ARP_LATCH, 1) && arp_turn(&s, ARP_LATCH, -1) && s.latch == 0);
+    assert(arp_turn(&s, ARP_CHORD, 4) && s.chord == CH_MAJ + 3 && arp_turn(&s, ARP_CHORD, 99) && s.chord == CH_5 && !arp_turn(&s, ARP_CHORD, 1));
+    assert(!arp_turn(&s, 99, 1) && !arp_turn(&s, -1, 1));
+}
+static void words_for_the_page(void) {
+    assert(!strcmp(arp_mode_name(AM_OFF), "OFF") && !strcmp(arp_mode_name(AM_UPDN), "UPDN") && !strcmp(arp_mode_name(AM_ORDER), "ORDER"));
+    assert(!strcmp(arp_rate_name(AL_SIXTEENTH), "1/16") && !strcmp(arp_rate_name(AL_EIGHTH_T), "1/8T") && !strcmp(arp_rate_name(AL_THIRTYSECOND), "1/32"));
+    assert(strlen(arp_mode_name(99)) && strlen(arp_rate_name(99)));
+}
 int main(void) {
+    turning_a_knob_changes_one_setting_within_its_range(); words_for_the_page();
     settings_are_clamped(); up_down_updn_and_order_walk_the_pool(); velocity_is_the_last_keys(); rand_stays_in_the_pool();
     rates_space_the_steps_exactly(); the_first_key_of_a_group_waits_for_the_next_step_boundary();
     gate_ends_the_note_early_and_100_joins_steps(); swing_delays_every_second_step();

@@ -4,6 +4,7 @@
 // panel.h and font.h. No hardware access.
 #ifndef VIEW_H
 #define VIEW_H
+#include "arp.h"
 #include <stdint.h>
 
 #define COL_WHITE 0xFFFFu
@@ -323,6 +324,56 @@ static void view_seq_rec(view_t *v, int free, int state, int sync) {
     if (state)
         view_text(v, 5, c, state == 1 ? " LIVE" : " STEP");
     view_text(v, 6, view_text(v, 6, 0, "K4 SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);
+}
+
+// The arpeggiator's page (1..3). held: the notes it holds, as names ("" none)
+static void view_arp(view_t *v, int list_place, int page, const arp_set_t *s, const char *held) {
+    static const char *const label[3][4] = {{"K1 MODE", "K2 RATE", "K3 OCTAVES", "K4 GATE"},
+                                           {"K1 SWING", "K2 PROB", "K3 RANDOM", "K4 LATCH"}, {"K1 CHORD", "", "", ""}};
+    const int pg = page - PG_ARP_1 < 0 ? 0 : page - PG_ARP_1 > 2 ? 2 : page - PG_ARP_1;
+    char t[8];
+    int i;
+    view_clear(v);
+    view_parts(v, list_place);
+    view_num(v, 1, view_text(v, 1, 0, "ARP "), pg + 1);
+    view_text(v, 1, 5, "/3");
+    for (i = 0; i < 4; i++) {
+        const int id = pg * 4 + i;
+        const char *w = 0;
+        if (!label[pg][i][0])
+            continue;
+        view_text(v, 2 + i, 0, label[pg][i]);
+        t[0] = 0;
+        switch (id) {
+        case ARP_MODE: w = arp_mode_name(s->mode); break;
+        case ARP_RATE: w = arp_rate_name(s->rate); break;
+        case ARP_LATCH: w = s->latch ? "ON" : "OFF"; break;
+        case ARP_CHORD: w = chord_name(s->chord); break;
+        default: break;
+        }
+        if (w) {
+            int len = 0;
+            while (w[len])
+                len++;
+            view_text(v, 2 + i, VIEW_COLS - len, w);
+        } else {
+            const int val = id == ARP_OCTAVES ? s->octaves : id == ARP_GATE ? s->gate : id == ARP_SWING ? s->swing
+                          : id == ARP_PROB ? s->prob : s->random;
+            int n = 0, d;
+            for (d = 100; d > 1 && val < d; d /= 10)
+                ;
+            for (; d; d /= 10)
+                t[n++] = (char)('0' + (val / d) % 10);
+            t[n] = 0;
+            view_text(v, 2 + i, VIEW_COLS - n, t);
+        }
+    }
+    if (pg == 2) {
+        view_text(v, 3, 0, "PART 4 ALONE");
+        view_text(v, 4, 0, "ELSE THROUGH THE ARP");
+    }
+    if (held[0])
+        view_text(v, 7, view_text(v, 7, 0, "HOLD "), held);
 }
 
 // knob: the four values of the lane's layer on show

@@ -51,6 +51,40 @@ static void arp_set_clamp(arp_set_t *s) {
     s->chord = arp_c(s->chord, 0, CH_COUNT - 1);
 }
 
+// the settings by number, as the page's knobs reach them
+enum { ARP_MODE, ARP_RATE, ARP_OCTAVES, ARP_GATE, ARP_SWING, ARP_PROB, ARP_RANDOM, ARP_LATCH, ARP_CHORD, ARP_SETTINGS };
+
+// A knob turned by `detents`: gate, probability and randomise go by 5, the rest by 1. 1 = the setting changed.
+static int arp_turn(arp_set_t *s, int id, int detents) {
+    uint8_t *f, was;
+    int lo = 0, hi = 1, by = 1;
+    if (id < 0 || id >= ARP_SETTINGS)
+        return 0;
+    f = &s->mode + id;
+    switch (id) {
+    case ARP_MODE: hi = AM_ORDER; break;
+    case ARP_RATE: hi = AL_COUNT - 1; break;
+    case ARP_OCTAVES: lo = 1; hi = 4; break;
+    case ARP_GATE: lo = 5; hi = 100; by = 5; break;
+    case ARP_SWING: lo = 50; hi = 75; break;
+    case ARP_PROB:
+    case ARP_RANDOM: hi = 100; by = 5; break;
+    case ARP_CHORD: hi = CH_COUNT - 1; break;
+    default: break;
+    }
+    was = *f;
+    *f = arp_c((int)*f + detents * by, lo, hi);
+    return *f != was;
+}
+static const char *arp_mode_name(int m) {
+    static const char *const name[6] = {"OFF", "UP", "DOWN", "UPDN", "RAND", "ORDER"};
+    return name[m < 0 || m > AM_ORDER ? 0 : m];
+}
+static const char *arp_rate_name(int r) {
+    static const char *const name[AL_COUNT] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+    return name[r < 0 || r >= AL_COUNT ? AL_SIXTEENTH : r];
+}
+
 static void arp_init(arp_t *a, uint32_t seed) {
     uint8_t *p = (uint8_t *)a;
     uint32_t i;

@@ -137,7 +137,13 @@ static void cursor_shows_on_the_step_row_in_step_record(void) {
     in.blink = 0; run(); assert(!lit(KEY(white[3])) && glow(KEY(white[3])) && lit(KEY(white[0])));
     in.rec = 1; in.blink = 1; run(); assert(!lit(KEY(white[3])));                                  /* only in step record */
 }
+static void arp_is_lit_while_its_page_is_open_or_this_parts_arp_runs(void) {
+    fresh(); run(); assert(glow(BT_ARP) && !lit(BT_ARP));
+    for (int page = PG_ARP_1; page <= PG_ARP_3; page++) { fresh(); in.page = page; run(); assert(lit(BT_ARP)); }
+    fresh(); in.arp_on = 1; run(); assert(lit(BT_ARP));
+}
 int main(void) {
+    arp_is_lit_while_its_page_is_open_or_this_parts_arp_runs();
     rec_is_red_while_armed_and_blinks_in_step_record();
     cursor_shows_on_the_step_row_in_step_record();
     step_view_shows_the_steps();

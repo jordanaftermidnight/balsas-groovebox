@@ -9,7 +9,7 @@
 
 // PG_SENDS .. PG_CHORUS: the four FX pages, in SELECT's order
 enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS, PG_DELAY, PG_REVERB, PG_CHORUS,
-       PG_SAVE, PG_GLO, PG_SEQ };
+       PG_SAVE, PG_GLO, PG_SEQ, PG_ARP_1, PG_ARP_2, PG_ARP_3 };
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
@@ -25,6 +25,7 @@ enum { PA_NONE, PA_DRAW, PA_OPEN_SAVE, PA_DO, PA_UNDO, PA_REDO, PA_PLAY, PA_REC,
 
 static void panel_home(panel_t *p) { p->page = PG_HOME; }
 static int panel_fx_page(int page) { return page >= PG_SENDS && page <= PG_CHORUS; }
+static int panel_arp_page(int page) { return page >= PG_ARP_1 && page <= PG_ARP_3; }
 // Call while HOME is held (loading time): an open SAVE closes, so nothing can be written by a later press that was
 // meant to open it. 1 = it was open.
 static int panel_home_held(panel_t *p) {
@@ -43,8 +44,14 @@ static int panel_press(panel_t *p, int button, int drums) {
         return PA_PLAY;
     if (button == BT_REC)
         return PA_REC;
-    if (button == BT_ARP)                            // REST in step record, else nothing yet
-        return p->rec_step ? PA_REST : PA_NONE;
+    if (button == BT_ARP) {                          // REST in step record, else the arpeggiator's page (not on the drums)
+        if (p->rec_step)
+            return PA_REST;
+        if (drums)
+            return PA_NONE;
+        p->page = (uint8_t)(panel_arp_page(p->page) ? PG_HOME : PG_ARP_1);
+        return PA_DRAW;
+    }
     if (drums && button != BT_GLO && button != BT_SAVE && button != BT_FX && button != BT_SEQ)
         return PA_NONE;
     switch (button) {
@@ -92,6 +99,8 @@ static void panel_turn_page(panel_t *p, int dir) {
         p->page = PG_ENV_AMP;
     else if (panel_fx_page(p->page) && panel_fx_page(p->page + (dir > 0 ? 1 : -1)))
         p->page = (uint8_t)(p->page + (dir > 0 ? 1 : -1));
+    else if (panel_arp_page(p->page) && panel_arp_page(p->page + (dir > 0 ? 1 : -1)))
+        p->page = (uint8_t)(p->page + (dir > 0 ? 1 : -1));
 }
 // SELECT on the SAVE page: sound, set or pattern. 1 = it changed (set the place anew). The drums have no sound places: their
 // SOUND is only for INIT.
@@ -128,7 +137,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE, R_ARP };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -192,6 +201,22 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_RECMODE;
         } else if (k == 3) {
             r.kind = R_SYNC;
+        }
+        return r;
+    }
+    if (panel_arp_page(p->page)) {                   // the arpeggiator's three pages: its nine settings on the knobs
+        if (encoder == EN_PRESETS) {
+            r.kind = R_SOUND;
+        } else if (encoder == EN_SELECT) {
+            r.kind = R_PAGE;
+        } else if (k >= 0 && k < 4) {
+            const int id = p->page == PG_ARP_3 ? (k == 0 ? 8 : -1) : (p->page - PG_ARP_1) * 4 + k;
+            if (id >= 0) {
+                r.kind = R_ARP;
+                r.id = (int8_t)id;
+            }
+        } else {
+            r.kind = R_SHAPE;
         }
         return r;
     }

@@ -344,6 +344,24 @@ static void view_build(view_t *v)
                 view_seq_step(v, 0, x->velocity, x->length, x->chance, x->ratchet, x->nudge, n, id, val);
             }
         }
+    } else if (panel_arp_page(panel.page)) {
+        char held[16] = "";
+        int i, at = 0;
+        for (i = 0; i < arps[selected < SQ_SYNTHS ? selected : 0].nheld; i++) {
+            char nm[5];
+            int k = 0;
+            view_note_name(arps[selected < SQ_SYNTHS ? selected : 0].held[i], nm);
+            while (nm[k])
+                k++;
+            if (at + k + 1 > 15)
+                break;
+            if (at)
+                held[at++] = ' ';
+            for (k = 0; nm[k]; k++)
+                held[at++] = nm[k];
+            held[at] = 0;
+        }
+        view_arp(v, (int)part_place_of(selected), panel.page, &arps[selected < SQ_SYNTHS ? selected : 0].set, held);
     } else if (panel.page == PG_GLO) {
         view_glo(v, (int)part_place_of(selected), &scaling, (int)(tempo_bpm(&tempo) + 0.5f),
                  tempo_external(&tempo, audio_us), save_wait,
@@ -858,6 +876,18 @@ static int turn_apply(int encoder, int steps, int sel)
     case R_STEP:
     case R_LOCK:
         return seq_edit_step(r.kind, r.id, steps);
+    case R_ARP:                                      // the arpeggiator of the selected part
+        if (selected != MIDI_DRUMS) {
+            uint32_t f = irq_save();
+            arp_set_t *s = &arps[selected];
+            if (arp_turn(s, r.id, steps)) {
+                if (r.id == ARP_MODE || r.id == ARP_LATCH || r.id == ARP_CHORD)
+                    arp_part_off(selected);          // what the old setting played ends
+                state_changed = 1;
+            }
+            irq_restore(f);
+        }
+        break;
     case R_SYNC:
         seq_sync = (uint8_t)(seq_sync + dir < 0 ? 0 : seq_sync + dir > SYNC_START ? SYNC_START : seq_sync + dir);
         state_changed = 1;
@@ -959,6 +989,7 @@ static void leds_poll(void)
     in.running = seq_running;
     in.steps = se_lights(&stepedit, &pattern, seq_track());
     in.valid = se_valid(&stepedit, &pattern, seq_track());
+    in.arp_on = selected != MIDI_DRUMS && selected < SQ_SYNTHS && arps[selected].set.mode != AM_OFF;
     in.rec = seqrec.armed ? (uint8_t)(seq_running ? 1 : 2) : 0;
     in.cursor_plus1 = 0;
     if (in.rec == 2) {

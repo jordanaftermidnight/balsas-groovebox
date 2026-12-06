@@ -20,7 +20,7 @@ static void page_buttons_open_and_close(void) {
     panel_t p = home();
     panel_press(&p, BT_ENV, 0); panel_press(&p, BT_LFO, 0);
     assert(p.page == PG_LFO);                                   /* straight from one page to another */
-    assert(panel_press(&p, 10 /* ARP: nothing yet */, 0) == PA_NONE && p.page == PG_LFO);
+    assert(panel_press(&p, 10 /* ARP */, 0) == PA_DRAW && p.page == PG_ARP_1);
 }
 static void env_has_two_pages_on_select(void) {
     panel_t p = home();
@@ -355,8 +355,8 @@ static void rec_press_is_pa_rec_on_every_page(void) {
 static void arp_is_rest_only_in_step_record(void) {
     for (int drums = 0; drums < 2; drums++) {
         panel_t p = home();
-        assert(panel_press(&p, BT_ARP, drums) == PA_NONE);
-        p.rec_step = 1;
+        assert(panel_press(&p, BT_ARP, drums) == (drums ? PA_NONE : PA_DRAW));
+        p = home(); p.rec_step = 1;
         assert(panel_press(&p, BT_ARP, drums) == PA_REST && p.page == PG_HOME);
     }
 }
@@ -386,7 +386,40 @@ static void drums_pattern_offers_all_actions(void) {
     assert(panel_turn_kind(&p, -1, 1) && !p.set && !p.pat && p.action == AC_INIT);          // SOUND on the drums: INIT only
     assert(!panel_turn_action(&p, -1, 1));
 }
+static void arp_opens_and_leaves_on_every_synth_part_not_the_drums(void) {
+    panel_t p = home();
+    assert(panel_press(&p, BT_ARP, 0) == PA_DRAW && p.page == PG_ARP_1);
+    assert(panel_press(&p, BT_ARP, 0) == PA_DRAW && p.page == PG_HOME);
+    panel_press(&p, BT_ARP, 0); panel_home(&p); assert(p.page == PG_HOME);
+    p = home(); assert(panel_press(&p, BT_ARP, 1) == PA_NONE && p.page == PG_HOME);                 /* the drums have no arp */
+    p = home(); p.rec_step = 1; assert(panel_press(&p, BT_ARP, 0) == PA_REST && p.page == PG_HOME);  /* the rest wins in step record */
+    p = home(); panel_press(&p, BT_ARP, 0); assert(panel_press(&p, BT_ENV, 0) == PA_DRAW && p.page == PG_ENV_AMP);   /* straight to another page */
+    p = home(); panel_press(&p, BT_ARP, 0); p.page = PG_ARP_3; assert(panel_press(&p, BT_ARP, 0) == PA_DRAW && p.page == PG_HOME);
+    assert(panel_arp_page(PG_ARP_1) && panel_arp_page(PG_ARP_2) && panel_arp_page(PG_ARP_3) && !panel_arp_page(PG_SEQ) && !panel_arp_page(PG_HOME));
+}
+static void select_turns_the_three_arp_pages(void) {
+    panel_t p = home();
+    panel_press(&p, BT_ARP, 0);
+    assert(is(panel_route(&p, 0, 0, 0), R_PAGE, 0));
+    panel_turn_page(&p, 1); assert(p.page == PG_ARP_2);
+    panel_turn_page(&p, 1); assert(p.page == PG_ARP_3);
+    panel_turn_page(&p, 1); assert(p.page == PG_ARP_3);
+    panel_turn_page(&p, -1); panel_turn_page(&p, -1); assert(p.page == PG_ARP_1);
+    panel_turn_page(&p, -1); assert(p.page == PG_ARP_1);
+}
+static void arp_knobs_route_to_the_nine_settings(void) {
+    panel_t p = home();
+    panel_press(&p, BT_ARP, 0);
+    for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_ARP, k));
+    p.page = PG_ARP_2; for (int k = 0; k < 4; k++) assert(is(panel_route(&p, 2 + k, 0, 0), R_ARP, 4 + k));
+    p.page = PG_ARP_3; assert(is(panel_route(&p, 2, 0, 0), R_ARP, 8));
+    for (int k = 1; k < 4; k++) assert(panel_route(&p, 2 + k, 0, 0).kind == R_NONE);
+    assert(panel_route(&p, 6, 0, 0).kind == R_SOUND && panel_route(&p, 1, 0, 0).kind == R_SHAPE);
+}
 int main(void) {
+    arp_opens_and_leaves_on_every_synth_part_not_the_drums();
+    select_turns_the_three_arp_pages();
+    arp_knobs_route_to_the_nine_settings();
     select_walks_sound_set_pattern_and_back();
     drums_pattern_offers_all_actions();
     rec_press_is_pa_rec_on_every_page();

@@ -8,6 +8,7 @@
 #include "../firmware/scale.h"
 #include "../firmware/panel.h"
 #include "../firmware/font.h"
+#include "../firmware/arp.h"
 #include "../firmware/view.h"
 
 static int px[240][240];                     // -1: untouched in this redraw
@@ -339,7 +340,29 @@ static void seq_view_rec(void) {
     assert(has(&v, "STEP 05 C3") && !has(&v, "K4 SYNC"));        /* a held step keeps the view */
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
+static void arp_view(void) {
+    view_t v;
+    arp_set_t s; arp_set_defaults(&s);
+    s.mode = AM_UPDN; s.rate = AL_EIGHTH_T; s.octaves = 3; s.gate = 80;
+    view_arp(&v, 3, PG_ARP_1, &s, "C3 E3 G3");
+    assert(has(&v, "ARP 1/3") && has(&v, "K1 MODE") && has(&v, "UPDN") && has(&v, "K2 RATE") && has(&v, "1/8T") && has(&v, "K3 OCTAVES") && has(&v, "3")
+           && has(&v, "K4 GATE") && has(&v, "80") && has(&v, "HOLD C3 E3 G3") && v.row[0].mark_from == 9);
+    s.swing = 62; s.prob = 70; s.random = 25; s.latch = 1;
+    view_arp(&v, 3, PG_ARP_2, &s, "");
+    assert(has(&v, "ARP 2/3") && has(&v, "K1 SWING") && has(&v, "62") && has(&v, "K2 PROB") && has(&v, "70") && has(&v, "K3 RANDOM") && has(&v, "25")
+           && has(&v, "K4 LATCH") && has(&v, "ON") && !has(&v, "HOLD"));
+    s.chord = CH_SUS4;
+    view_arp(&v, 1, PG_ARP_3, &s, "");
+    assert(has(&v, "ARP 3/3") && has(&v, "K1 CHORD") && has(&v, "SUS4") && has(&v, "PART 4 ALONE"));
+    for (int page = PG_ARP_1; page <= PG_ARP_3; page++)
+        for (int m = 0; m < 6; m++) {
+            s.mode = (uint8_t)m; s.rate = (uint8_t)(m % AL_COUNT); s.chord = (uint8_t)(m + 3);
+            view_arp(&v, m % 6, page, &s, "C#-2 D#-2 G#8 A#8 B-2");
+            for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+        }
+}
 int main(void) {
+    arp_view();
     seq_view_detail();
     seq_view_rec();
     seq_view();
