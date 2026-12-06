@@ -262,4 +262,21 @@ static int sq_stop(sq_player_t *q, sq_event_t *out, int max) {
     return o.n;
 }
 
+// The ticks that fall in the next `samples` of audio at 44100 Hz: 96 a beat. Never more than one in 32 samples up to
+// 300 BPM. left: samples until the next tick starts.
+typedef struct { float left; } sq_clock_t;
+static void sq_clock_reset(sq_clock_t *c) { c->left = 0.f; }               // a tick at once
+static int sq_clock_ticks(sq_clock_t *c, float bpm, int samples) {
+    const float per = 44100.f * 60.f / (96.f * (bpm >= 20.f && bpm <= 300.f ? bpm : bpm > 300.f ? 300.f : 20.f));
+    int n = 0;
+    if (!(c->left >= 0.f && c->left < 1e6f))
+        c->left = 0.f;
+    while (c->left < (float)samples) {
+        n++;
+        c->left += per;
+    }
+    c->left -= (float)samples;
+    return n;
+}
+
 #endif

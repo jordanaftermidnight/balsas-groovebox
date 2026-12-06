@@ -147,6 +147,58 @@ static void junk_in_a_pattern_does_no_harm(void) {
     for (int t = 0; t < 100; t++) assert(sq_tick(&pl, &pat, ev, SQ_MAX_EVENTS) == 0);
 }
 
+static int ticks_over(sq_clock_t *c, float bpm, int seconds, int *most) {
+    int n = 0;
+    *most = 0;
+    for (int i = 0; i < seconds * 44100 / 32; i++) {
+        const int k = sq_clock_ticks(c, bpm, 32);
+        assert(k >= 0);
+        n += k;
+        *most = k > *most ? k : *most;
+    }
+    return n;
+}
+static void clock_gives_the_right_number_of_ticks(void) {
+    const float bpm[3] = {120.f, 87.3f, 240.f};
+    for (int b = 0; b < 3; b++) {
+        sq_clock_t c; int most;
+        sq_clock_reset(&c);
+        const int n = ticks_over(&c, bpm[b], 60, &most);
+        const float want = bpm[b] * 96.f;                              // ticks in 60 s
+        assert(n >= (int)want - 1 && n <= (int)want + 2);
+        assert(most <= 1);                                             // never two in one slice
+    }
+}
+static void clock_follows_a_tempo_change(void) {
+    sq_clock_t c; int most;
+    sq_clock_reset(&c);
+    const int n = ticks_over(&c, 100.f, 60, &most) + ticks_over(&c, 140.f, 60, &most);
+    assert(n >= 9600 + 13440 - 2 && n <= 9600 + 13440 + 3);
+}
+static void clock_never_gives_two_ticks_up_to_300_bpm(void) {
+    sq_clock_t c; int most;
+    sq_clock_reset(&c);
+    ticks_over(&c, 300.f, 20, &most);
+    assert(most == 1);
+}
+static void clock_reset_starts_a_fresh_tick(void) {
+    sq_clock_t c;
+    sq_clock_reset(&c);
+    assert(sq_clock_ticks(&c, 120.f, 32) == 1);
+    for (int i = 0; i < 100; i++) sq_clock_ticks(&c, 120.f, 32);
+    sq_clock_reset(&c);
+    assert(sq_clock_ticks(&c, 120.f, 32) == 1);
+}
+static void clock_bad_tempo_is_clamped(void) {
+    const float bad[5] = {0.f, -5.f, 1e9f, 1e-9f, 0.f / 0.f};
+    for (int b = 0; b < 5; b++) {
+        sq_clock_t c; int most;
+        sq_clock_reset(&c);
+        const int n = ticks_over(&c, bad[b], 5, &most);
+        assert(n >= 0 && n <= 5 * 300 * 96 / 60 + 3 && most <= 1);
+    }
+}
+
 int main(void) {
     an_empty_pattern_is_silent();
     a_note_starts_on_its_step_and_ends_after_its_length();
@@ -161,6 +213,11 @@ int main(void) {
     drum_lanes_hit_and_lock_on_their_own();
     a_full_pattern_never_overflows_a_tick();
     junk_in_a_pattern_does_no_harm();
+    clock_gives_the_right_number_of_ticks();
+    clock_follows_a_tempo_change();
+    clock_never_gives_two_ticks_up_to_300_bpm();
+    clock_reset_starts_a_fresh_tick();
+    clock_bad_tempo_is_clamped();
     puts("seq: ok");
     return 0;
 }
