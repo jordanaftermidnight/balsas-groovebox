@@ -1,53 +1,97 @@
 # Sequencer
 
-Date: 2026-12-06. Status: **DRAFT. Not approved.** Written while the owner was away.
+Date: 2026-12-06. Status: **waiting for approval.**
 
-Marks: **[you]** decided by the owner earlier. **[call]** the writer's choice, change freely. **[open]** needs the owner.
+Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs the owner.
 
-## What is built so far
+## Intent
 
-Only the timing core (`firmware/seq.h`, tested on the Mac): given a pattern and a stream of ticks it says which notes
-start and stop, which drum lanes hit, and which settings are locked. Nothing on the unit uses it. No panel, screen,
-saving or tempo wiring.
+Punch in a pattern or record a melody, then jam; follow Push 3 when connected. [you]
 
-## Already decided
+## What exists
 
-- A lane for the drums and one for each synth part. [you]
-- 16 steps a page, up to 64. [call, 2026-12-03]
-- Notes, velocity, length, parameter locks (per drum lane), ratchets 1 to 4, nudge, probability, swing. [you: locks,
-  ratchets, nudge, probability]
-- A locked drum step changes only that lane. [call, 2026-12-03]
-- No step conditions. [you]
-- Follows Push 3's clock when connected. [you]
-- Motion recording on 2 knobs; whether it fits the processor is to be measured first. [you want to know]
+The timing core (`firmware/seq.h`, tested on the Mac, not wired to the unit): steps, lane lengths, swing, nudge,
+ratchets, probability, locks, chords, drum lanes.
 
-## The core's choices
+## Decided
 
-- **Resolution:** 96 ticks a beat; a step (1/16) is 24. MIDI clock gives one in four, the rest are filled in. [call]
-- **Each lane has its own length**, 1 to 64, so lanes can drift against each other. [call]
-- **Swing:** one amount for the pattern, 50 to 75 %. 75 puts every second step half a step late. [call]
-- **Nudge:** up to 11 ticks (just under half a step) early or late. A first step nudged early plays at the start when
-  playback begins. [call]
-- **Ratchet:** 2 to 4 even hits inside the step. [call]
-- **Probability:** rolled once per step and pass; its ratchet hits go together. [call]
-- **Chords:** part 4's steps hold up to 4 notes. Other parts play one. [call]
-- **Locks:** up to 4 on a synth step, 2 on a drum hit. A lock holds until the next step of that lane that plays, then
-  the knob's value returns. [call]
-- **A new step while a note still sounds** ends it first. No ties or slides yet. [call]
+- A lane for the drums and one for each synth part; notes, velocity, length, parameter locks (per drum lane),
+  ratchets, nudge, probability, swing; no step conditions. [you]
+- Step entry: **SEQ** opens a step view, the 16 white keys are the 16 steps, hold a step to set its note or lock a
+  setting. [you]
+- Live recording both ways, switchable: snapped to steps, or keeping your timing. [you]
+- Push: following its start and stop is a setting; tempo is followed either way. [you]
+- Patterns: one per set, and separate ones. [you] Read as: every set carries its own pattern, and there is also a bank
+  of patterns to load into any set. [call: say if you meant something else]
+- Saving while playing takes a snapshot and writes it when the music stops. [you]
+- Arpeggiator and chords come after, with morphing, probability and swing. [you]
+- Motion recording: you want to know it fits the processor before relying on it. [you]
 
-## Open questions for the owner
+## Controls [call, all of it]
 
-1. **Entering steps.** Proposed: SEQ opens a step view; the 16 white keys are the 16 steps; hold a step and play a key
-   for its note, or turn a knob to lock it. Does that match how you want to punch in a pattern?
-2. **Live recording.** Proposed: REC while playing records what you play, snapped to the step. Snap fully, or keep your
-   timing as nudge?
-3. **PLAY and Push.** Should the sequencer also start and stop with Push's transport, or only follow its tempo?
-4. **Where patterns are saved.** Proposed: a pattern belongs to a set (8 sets, 8 patterns). Or separate patterns you can
-   combine with any set? This changes what is stored on the unit.
-5. **Saving while playing.** A flash write mutes the audio. Proposed (your idea from 2026-12-05): a snapshot taken at
-   once and written when the music stops.
-6. **Arpeggiator and chords** (next after this): anything the sequencer should leave room for?
+| Control | In the step view (SEQ) |
+|---|---|
+| 16 white keys | steps 1 to 16 of the page. Lit: has a note. The playing step blinks |
+| Tap a step | on or off, with the last note you played |
+| Hold a step + another key | sets its note. On part 4, more keys add or remove chord notes |
+| Hold a step + K1 to K4 | locks that setting, as the current page shows it |
+| Hold a step + ALGORITHM, SELECT, PRESETS | velocity, length, probability |
+| Hold a step + SEL, then ALGORITHM, SELECT | ratchet, nudge |
+| OCT-, OCT+ | step page 1 to 4 |
+| Drums: black keys | choose the lane; the white keys are that lane's steps |
+| SEQ again | back to playing the keys; the pattern goes on |
 
-## Not in the first sequencer build
+- **PLAY/STOP** starts and stops. **REC** arms live recording; knobs turned while recording are written as locks
+  (this is the motion recording).
+- **SEQ held** opens its settings: K1 length of this lane, K2 swing, K3 record (SNAP or FREE), K4 sync (OWN, CLOCK, or
+  CLOCK + START).
+- **SAVE** menu: SELECT gains **PATTERN** beside SOUND and SET, with SAVE, LOAD, CLEAR and INIT.
+- Lights: PLAY green while running, REC red while armed.
 
-Ties and slides, pattern chaining, sequence morph, MIDI out of the sequencer, step conditions.
+## Behaviour [call]
+
+- Resolution 96 ticks a beat, a step is a sixteenth. Without clock the tempo is the GLO BPM.
+- Each lane has its own length, 1 to 64. Swing is one amount for the pattern, 50 to 75 %.
+- Nudge up to just under half a step either way. A first step nudged early plays at the start.
+- Probability is rolled once per step and pass; its ratchet hits go together.
+- A lock holds until the next step of that lane that plays; then the knob's value returns. Up to 4 locks a synth step,
+  2 a drum hit.
+- A new step ends a note still sounding. No ties or slides yet.
+- Undo keeps one earlier version of the pattern, separate from the 4 setup steps.
+
+## Storage, and the one trade-off [open]
+
+A pattern is stored packed, at most 4 KB. Proposed: **8 set patterns and 16 in the bank**.
+
+- The room has to come from the **user drum kit area**: it would shrink from 212 KB to about 100 KB. Your kit 4 kit
+  uses 60 KB, so it still fits, with about 40 KB to spare instead of 150 KB.
+- If you want to keep that room, the alternative is fewer patterns: 8 set patterns and 4 in the bank.
+- A pattern too full to pack into 4 KB (every step of every lane with locks) would be refused with a message.
+
+Today's sounds, sets and kit are not touched.
+
+Code room is also getting short: about 38 KB remain before the build's own safety margin (100 KB kept free ahead of
+the built-in kits). That margin is a rule of ours and can be lowered. [call: lower it to 40 KB when needed]
+
+## Built in three steps [call]
+
+1. **Play and step entry:** PLAY/STOP, step view for notes and drum hits, lane length, swing, tempo and clock. Patterns
+   held in working memory only, so lost at power off.
+2. **Detail and recording:** locks, velocity, length, probability, ratchet, nudge, live and motion recording. Measured.
+3. **Keeping patterns:** per set and bank, snapshot saving, undo, Push start and stop.
+
+## Done means
+
+1. A pattern entered on the unit plays in time with the effects running, with no late blocks.
+2. With Push's clock it stays in time; with CLOCK + START it starts and stops with Push.
+3. Everything entered is there after power off (step 3), and today's saves are unchanged.
+
+## Not in these builds
+
+Ties and slides, pattern chaining, sequence morph, MIDI out of the sequencer, arpeggiator and chords.
+
+## Questions
+
+1. Storage: take the room from the drum kit area (8 + 16 patterns), or keep it and have 8 + 4?
+2. Do the controls above feel right, especially "hold a step + another key" for its note?
+3. Is the three-step order good?
