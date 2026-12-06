@@ -337,6 +337,8 @@ extern "C" void gb_render_lfo(void) {
 
 extern "C" void gb_fx_weight(int voices_) { fxWeight = clampi(voices_, 0, 8); }
 
+extern "C" int gb_fx_weight_now(void) { return fxWeight; }
+
 extern "C" void gb_effects_silence(void) {
     gb_fx_silence();
     forgetHeld();

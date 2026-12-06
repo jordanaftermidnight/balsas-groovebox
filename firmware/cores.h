@@ -9,7 +9,8 @@
 #define CHECK_WORDS 1024u
 #define CHECK_STEP 64u
 
-static uint32_t check_word(uint32_t i) { return i * 0x9E3779B1u; }
+// Every other word zero: the misread reported on these chips gives 0x00200000 where RAM holds 0.
+static uint32_t check_word(uint32_t i) { return (i & 1u) ? i * 0x9E3779B1u : 0u; }
 static void check_fill(uint32_t *pattern) {
     uint32_t i;
     for (i = 0; i < CHECK_WORDS; i++)

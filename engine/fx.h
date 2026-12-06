@@ -37,6 +37,7 @@ int gb_fx_ringing(void);                             // something sent or soundi
 void gb_fx_reverb_allow(int yes);
 #ifdef GB_TEST
 int gb_fx_test_nonzero(void);                        // samples and filter states that are not exactly zero
+void gb_fx_test_positions(uint32_t value);            // every position in the lines set to this, as a misread would
 #endif
 #ifdef __cplusplus
 }

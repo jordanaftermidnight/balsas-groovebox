@@ -220,7 +220,21 @@ static void tails_end_in_zero() {
     assert(gb_fx_test_nonzero() == 0 && !gb_fx_ringing());
 }
 
+// a second core that reads a position wrong must not make the effects reach outside their memory (the build of this
+// test has the address checker)
+static void a_misread_position_stays_inside_the_memory() {
+    for (uint32_t bad : {0x00200000u, 0xFFFFFFFFu, 132304u, 0x80000000u}) {
+        fresh(0.05f);
+        set(FX_FEEDBACK, 100);
+        run(TO_DELAY, burst, 4096);
+        gb_fx_test_positions(bad);
+        auto x = run(TO_DELAY, burst, 4096);
+        peak(x, 0, 4096);
+    }
+}
+
 int main() {
+    a_misread_position_stays_inside_the_memory();
     static_assert(FX_MEM_BYTES <= 0x54000, "the room above the app's RAM");
     no_memory_adds_nothing();
     echo_arrives_on_time();

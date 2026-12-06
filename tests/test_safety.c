@@ -293,6 +293,16 @@ static void one_wrong_word_is_found_within_16_steps(void) {
         assert(wrong >= 1);
     }
 }
+// the misread reported on these chips gives 0x00200000 where RAM holds 0: the pattern must hold plenty of zeros, in
+// every step's stretch of it
+static void every_step_reads_zero_words(void) {
+    check_fill(pattern_);
+    for (uint32_t from = 0; from < CHECK_WORDS; from += CHECK_STEP) {
+        uint32_t zeros = 0;
+        for (uint32_t i = from; i < from + CHECK_STEP; i++) zeros += pattern_[i] == 0;
+        assert(zeros >= CHECK_STEP / 2);
+    }
+}
 // a new build must get both cores again even if the last one gave one up
 static void a_new_build_has_a_new_id(void) {
     uint32_t a = cores_build_id("Dec  5 2026 22:10:01"), b = cores_build_id("Dec  5 2026 22:10:02");
@@ -311,6 +321,7 @@ int main(void) {
     the_notice_says_how_to_get_both_cores_back();
     check_passes_a_whole_pattern_and_covers_it_in_16_steps();
     one_wrong_word_is_found_within_16_steps();
+    every_step_reads_zero_words();
     channels_13_and_14_reach_the_new_parts();
     drum_knobs_and_their_sel_layer();
     midi_channel_10_plays_drum_lanes();

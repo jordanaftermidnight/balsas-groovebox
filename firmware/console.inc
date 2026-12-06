@@ -66,6 +66,7 @@ static void status(void)
     putd("muted_ms=", muted_ms);
     putd("bpm=", (uint32_t)(tempo_bpm(&tempo) + 0.5f));
     putd("ext=", (uint32_t)tempo_external(&tempo, audio_us));
+    putd("weight=", (uint32_t)gb_fx_weight_now());
     putd("cores=", fm1_cpu1_on ? 2u : 1u);
     putd("gave=", fm1_cpu1_gave_up);
     putd("jobs=", fm1_cpu1_mb.jobs);
@@ -88,11 +89,9 @@ static void command(char c)
         return;
     }
     if (c == 'w') {                                  // test: how many voices' work the effects count as, 0..8
-        static uint8_t weight = 3;
-        uint32_t f;
-        weight = (uint8_t)((weight + 1u) % 9u);
+        uint32_t f, weight = ((uint32_t)gb_fx_weight_now() + 1u) % 9u;
         f = irq_save();
-        gb_fx_weight(weight);
+        gb_fx_weight((int)weight);
         worst_us = 0;                                // measure this setting
         irq_restore(f);
         putd("weight=", weight);

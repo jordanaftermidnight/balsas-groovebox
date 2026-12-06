@@ -61,12 +61,17 @@ void quieten() {
     fx.dirty = false;
 }
 
+// Positions in the lines are read once a block and checked before use: a second core that reads memory wrong must
+// not make the effects write outside theirs.
 void runDelay(const float *in, float *echo, int n) {
+    uint32_t at = fx.at, written = fx.written;
+    if (at >= FX_DELAY_LEN) at = 0;
+    if (written > FX_DELAY_LEN) written = 0;                   // read nothing old rather than the wrong thing
     for (int i = 0; i < n; i++) {
         fx.time += (fx.target - fx.time) * 0.00015f;           // about 0.15 s: the pitch bends, as on tape
         float y = 0.f;
-        if (fx.time <= static_cast<float>(fx.written)) {       // what was there before a silence is not read
-            float pos = static_cast<float>(fx.at) - fx.time;
+        if (fx.time <= static_cast<float>(written)) {          // what was there before a silence is not read
+            float pos = static_cast<float>(at) - fx.time;
             if (pos < 0.f) pos += static_cast<float>(FX_DELAY_LEN);
             uint32_t a = static_cast<uint32_t>(pos);
             const float fr = pos - static_cast<float>(a);
@@ -84,10 +89,12 @@ void runDelay(const float *in, float *echo, int n) {
         const float blocked = back - fx.dcIn + 0.9985f * fx.dc;   // about 10 Hz: the loop never settles off centre
         fx.dcIn = back;
         fx.dc = flush(blocked);
-        fx.delay[fx.at] = to16(limit(clean(in[i]) + fx.dc * fx.feedback));
-        if (++fx.at >= FX_DELAY_LEN) fx.at = 0;
-        if (fx.written < FX_DELAY_LEN) fx.written++;
+        fx.delay[at] = to16(limit(clean(in[i]) + fx.dc * fx.feedback));
+        if (++at >= FX_DELAY_LEN) at = 0;
+        if (written < FX_DELAY_LEN) written++;
     }
+    fx.at = at;
+    fx.written = written;
 }
 
 void runReverb(const float *in, float *out, int n) {          // adds
@@ -97,6 +104,7 @@ void runReverb(const float *in, float *out, int n) {          // adds
         float *buf = fx.comb[c], lp = fx.combLp[c];
         int at = fx.combAt[c];
         const int len = kComb[c];
+        if (static_cast<unsigned>(at) >= static_cast<unsigned>(len)) at = 0;
         for (int i = 0; i < n; i++) {
             const float y = buf[at];
             lp = flush(y + (lp - y) * fx.damp);
@@ -111,6 +119,7 @@ void runReverb(const float *in, float *out, int n) {          // adds
         float *buf = fx.pass[p];
         int at = fx.passAt[p];
         const int len = kPass[p];
+        if (static_cast<unsigned>(at) >= static_cast<unsigned>(len)) at = 0;
         for (int i = 0; i < n; i++) {
             const float y = buf[at];
             buf[at] = flush(wet[i] + y * 0.5f);
@@ -123,19 +132,21 @@ void runReverb(const float *in, float *out, int n) {          // adds
 }
 
 void runChorus(const float *in, float *out, int n) {          // adds
+    uint32_t at = fx.chorusAt & (FX_CHORUS_LEN - 1u);
     for (int i = 0; i < n; i++) {
-        fx.chorus[fx.chorusAt] = to16(limit(clean(in[i])));
+        fx.chorus[at] = to16(limit(clean(in[i])));
         fx.phase += fx.chorusHz * (1.f / kSr);
         if (fx.phase >= 1.f) fx.phase -= 1.f;
         const float tri = fx.phase < 0.5f ? fx.phase * 2.f : 2.f - fx.phase * 2.f;
-        float pos = static_cast<float>(fx.chorusAt + FX_CHORUS_LEN) - (441.f + tri * fx.chorusDepth);
+        float pos = static_cast<float>(at + FX_CHORUS_LEN) - (441.f + tri * fx.chorusDepth);
         const uint32_t whole = static_cast<uint32_t>(pos);
         const float fr = pos - static_cast<float>(whole);
         const float s0 = from16(fx.chorus[whole & (FX_CHORUS_LEN - 1u)]);
         const float s1 = from16(fx.chorus[(whole + 1u) & (FX_CHORUS_LEN - 1u)]);
         out[i] += (s0 + (s1 - s0) * fr) * fx.chorusLevel;
-        fx.chorusAt = (fx.chorusAt + 1u) & (FX_CHORUS_LEN - 1u);
+        at = (at + 1u) & (FX_CHORUS_LEN - 1u);
     }
+    fx.chorusAt = at;
 }
 
 }  // namespace
@@ -243,6 +254,11 @@ extern "C" void gb_fx_reverb_allow(int yes) {
 }
 
 #ifdef GB_TEST
+extern "C" void gb_fx_test_positions(uint32_t value) {
+    for (int i = 0; i < kCombs; i++) fx.combAt[i] = static_cast<int>(value);
+    for (int i = 0; i < kPasses; i++) fx.passAt[i] = static_cast<int>(value);
+    fx.at = fx.chorusAt = fx.written = value;
+}
 extern "C" int gb_fx_test_nonzero(void) {
     int n = 0;
     if (!fx.delay) return 0;

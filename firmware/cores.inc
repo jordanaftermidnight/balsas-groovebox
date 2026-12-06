@@ -43,8 +43,11 @@ static void cores_render(float *mono)              // one slice, in the audio in
     }
     gb_render_lfo();                               // also deals the voices out
     handed = fm1_cpu1_run(core1_job, 0);
-    if (!handed)                                   // refused: nothing runs there, this core does it all
+    if (!handed) {                                 // refused: this core does it all
+        if (fm1_cpu1_on)
+            fm1_cpu1_retire(FM1_CPU1_LATE);        // a job still outstanding would share the effects with us: hold it
         gb_render_effects(core1_wet, GB_BLOCK);
+    }
     gb_render_voices(mono, GB_BLOCK, handed ? 0 : -1);
     if (handed) {
         if (fm1_cpu1_wait()) {                     // retired (and held): this slice goes without its work
