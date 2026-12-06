@@ -122,3 +122,4 @@
 | 2026-12-06 | tidy build at weight 1, 30-minute busy jam with every send up | slowest block 1.94 ms throughout, load 48 to 62 %, no late blocks, no wrong memory reads, second core on to the end, stack 724 B |
 | 2026-12-06 | sequencer step 1 installed (seq1): every step of every lane and a chord on part 4 playing, sends and effects as set, two cores | slowest block 2.10 ms of 2.90 (drop line 2.47), load 65 to 66 %, no late blocks, 15 voices |
 | 2026-12-06 | sequencer step 1: ticks against MIDI clock from the Mac over USB, 10 s each | 90 BPM: 344 clocks, 1376 ticks; 120: 459, 1836; 174: 665, 2660. Exactly 4 a clock, off by 0 |
+| 2026-12-06 | sequencer step 1 build (seq1): crash tests X and Y | X: update mode after 5.3 s. Y: two boots crashed after 3 s, update mode after 11.0 s |
