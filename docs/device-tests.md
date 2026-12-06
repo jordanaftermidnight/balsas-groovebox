@@ -138,3 +138,4 @@
 | 2026-12-06 | chord alone on part 4 (POLY, CHORD MAJ, arp OFF): one key on channel 1 (`build/key_midi.py`); a played triad with the chord off | one key: 3 voices while held, 0 after release; owner: correct. Triad with chord off: 3 voices, 0 after the release time |
 | 2026-12-06 | arp: USB cable pulled with a chord held on an arp part, then plugged in | owner: arp stops at once and does not restart; unit afterwards: voices 0, failed 0, late 0, no storage or memory errors, two cores |
 
+| 2026-12-06 | arp: settings after power off and on (arp on part 2, CHORD MAJ on part 4) | owner: settings persist |
