@@ -47,6 +47,7 @@
 #include "view.h"
 #include "undo.h"
 #include "tempo.h"
+#include "lockmix.h"
 #include "cores.h"
 
 #define EMU_CON (*(volatile uint32_t *)0x1EEF0D0u)
@@ -83,6 +84,7 @@ static uint8_t countdown_on;                          // the update countdown co
 #include "audio.inc"
 #include "drums.inc"
 #include "midi.inc"
+#include "seqlocks.inc"
 
 // Every reset we choose goes through here first, so it does not count as a failed boot.
 static void go_reboot(void)

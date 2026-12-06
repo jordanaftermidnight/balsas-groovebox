@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The parameter locks in force: per lane (0..4 synth parts, 5..12 drum lanes) a setting id and the value it is held at.
+// The sequencer fills it from its lock events; the sound is rebuilt from the base values with the locks laid over, so
+// the sound's own values are never touched. No hardware access, no C library.
+#ifndef LOCKMIX_H
+#define LOCKMIX_H
+#include <stdint.h>
+
+#define LM_LANES 13
+#define LM_IDS 32
+
+typedef struct {
+    uint32_t mask[LM_LANES];                       // bit id: that setting is locked
+    uint8_t value[LM_LANES][LM_IDS];
+    uint16_t dirty;                                // bit lane: changed since lm_take
+} lockmix_t;
+
+static void lm_clear(lockmix_t *m) {
+    int l, i;
+    for (l = 0; l < LM_LANES; l++) {
+        if (m->mask[l])
+            m->dirty |= (uint16_t)(1u << l);
+        m->mask[l] = 0;
+        for (i = 0; i < LM_IDS; i++)
+            m->value[l][i] = 0;
+    }
+}
+static void lm_lock(lockmix_t *m, int lane, int id, int value) {
+    if (lane < 0 || lane >= LM_LANES || id < 0 || id >= LM_IDS)
+        return;
+    m->mask[lane] |= 1u << id;
+    m->value[lane][id] = (uint8_t)value;
+    m->dirty |= (uint16_t)(1u << lane);
+}
+static void lm_unlock(lockmix_t *m, int lane, int id) {
+    if (lane < 0 || lane >= LM_LANES || id < 0 || id >= LM_IDS)
+        return;
+    m->mask[lane] &= ~(1u << id);
+    m->dirty |= (uint16_t)(1u << lane);
+}
+static int lm_dirty(const lockmix_t *m, int lane) { return lane >= 0 && lane < LM_LANES && ((m->dirty >> lane) & 1u); }
+static void lm_take(lockmix_t *m, int lane) {
+    if (lane >= 0 && lane < LM_LANES)
+        m->dirty &= (uint16_t)~(1u << lane);
+}
+// out[0..count): base with the locked ids replaced
+static void lm_values(const lockmix_t *m, int lane, const uint8_t *base, uint8_t *out, int count) {
+    int i;
+    for (i = 0; i < count; i++)
+        out[i] = lane >= 0 && lane < LM_LANES && i < LM_IDS && ((m->mask[lane] >> i) & 1u) ? m->value[lane][i] : base[i];
+}
+
+#endif

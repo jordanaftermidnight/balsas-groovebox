@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Locks in force: what the sound gets while a step's setting holds.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "../firmware/lockmix.h"
+
+static void lock_replaces_only_the_locked_id(void) {
+    lockmix_t m; lm_clear(&m);
+    uint8_t base[25], out[25];
+    for (int i = 0; i < 25; i++) base[i] = (uint8_t)i;
+    lm_lock(&m, 1, 3, 99);
+    lm_values(&m, 1, base, out, 25);
+    for (int i = 0; i < 25; i++) assert(out[i] == (i == 3 ? 99 : i));
+    lm_values(&m, 0, base, out, 25);                              // another lane is untouched
+    assert(!memcmp(out, base, 25));
+}
+static void unlock_returns_the_base(void) {
+    lockmix_t m; lm_clear(&m);
+    uint8_t base[25] = {0}, out[25];
+    base[3] = 7;
+    lm_lock(&m, 2, 3, 99); lm_unlock(&m, 2, 3);
+    lm_values(&m, 2, base, out, 25);
+    assert(out[3] == 7);
+}
+static void two_locks_one_slice_one_dirty_flag(void) {
+    lockmix_t m; lm_clear(&m); lm_take(&m, 0);
+    assert(!lm_dirty(&m, 0));
+    lm_lock(&m, 0, 1, 5); lm_lock(&m, 0, 2, 6); lm_unlock(&m, 0, 1);
+    assert(lm_dirty(&m, 0) && !lm_dirty(&m, 1));
+    lm_take(&m, 0);
+    assert(!lm_dirty(&m, 0));
+}
+static void clear_unlocks_everything_and_marks_the_lanes(void) {
+    lockmix_t m; lm_clear(&m);
+    lm_lock(&m, 4, 1, 5); lm_lock(&m, 12, 2, 6);
+    for (int l = 0; l < LM_LANES; l++) lm_take(&m, l);
+    lm_clear(&m);
+    assert(lm_dirty(&m, 4) && lm_dirty(&m, 12) && !lm_dirty(&m, 3));   // only lanes that had a lock need a new sound
+    uint8_t base[25] = {0}, out[25];
+    lm_values(&m, 4, base, out, 25);
+    assert(!memcmp(out, base, 25));
+}
+static void base_change_while_locked_keeps_the_lock(void) {
+    lockmix_t m; lm_clear(&m);
+    uint8_t base[25] = {0}, out[25];
+    lm_lock(&m, 0, 4, 50);
+    base[4] = 10; base[5] = 20;
+    lm_values(&m, 0, base, out, 25);
+    assert(out[4] == 50 && out[5] == 20);
+}
+static void junk_is_ignored(void) {
+    lockmix_t m; lm_clear(&m);
+    lm_lock(&m, -1, 1, 1); lm_lock(&m, LM_LANES, 1, 1); lm_lock(&m, 0, 200, 1); lm_unlock(&m, 99, 1);
+    assert(!lm_dirty(&m, 99) && !lm_dirty(&m, -1));
+    uint8_t base[25] = {0}, out[25];
+    lm_values(&m, 0, base, out, 25);
+    assert(!memcmp(out, base, 25));
+}
+int main(void) {
+    lock_replaces_only_the_locked_id(); unlock_returns_the_base(); two_locks_one_slice_one_dirty_flag();
+    clear_unlocks_everything_and_marks_the_lanes(); base_change_while_locked_keeps_the_lock(); junk_is_ignored();
+    puts("lockmix: ok");
+    return 0;
+}

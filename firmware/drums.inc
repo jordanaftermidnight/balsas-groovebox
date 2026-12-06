@@ -19,6 +19,22 @@ static void lane_send(uint32_t lane)
     irq_restore(f);
 }
 
+// In the audio interrupt (the sequencer's locks): the lane's settings with the locks laid over. No irq_save here: its
+// irq_restore would turn interrupts on.
+static void drum_lane_apply(uint32_t lane, const lockmix_t *m)
+{
+    uint8_t base[8], v[8];
+    uint32_t i;
+    for (i = 0; i < 3u; i++)
+        base[i] = drum_lane[lane][i];
+    for (i = 0; i < 5u; i++)
+        base[3u + i] = drum_shape_[lane][i];
+    lm_values(m, SQ_SYNTHS + (int)lane, base, v, 8);
+    gb_drum_lane((int)lane, v[0], v[1], v[2]);
+    gb_drum_shape((int)lane, v[3], v[4], v[5], v[6]);
+    gb_drum_send((int)lane, v[7]);
+}
+
 static void kit_select(int kit)
 {
     uint32_t f;

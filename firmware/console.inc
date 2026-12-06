@@ -112,10 +112,21 @@ static void command(char c)
                     x->note[0] = (uint8_t)(36 + 7 * t + s % 12);
                     x->note[1] = (uint8_t)(x->note[0] + 4); x->note[2] = (uint8_t)(x->note[0] + 7); x->note[3] = (uint8_t)(x->note[0] + 11);
                     x->length = 20;
+                    x->ratchet = (uint8_t)(s & 1 ? 4 : 1);                // the worst case: four locks, ratchets
+                    x->lock[0].id = SP_CUTOFF; x->lock[0].value = (uint8_t)(40 + (s * 7) % 80);
+                    x->lock[1].id = SP_RESONANCE; x->lock[1].value = (uint8_t)(20 + (s * 5) % 60);
+                    x->lock[2].id = SP_TIMBRE; x->lock[2].value = (uint8_t)((s * 11) % 128);
+                    x->lock[3].id = SP_COLOR; x->lock[3].value = (uint8_t)((s * 13) % 128);
                 }
             for (s = 0; s < SQ_STEPS; s++)
                 for (l = 0; l < SQ_LANES; l++)
-                    pattern.drum[s][l].velocity = (uint8_t)(70 + l * 5);
+                {
+                    sq_hit_t *h = &pattern.drum[s][l];
+                    h->velocity = (uint8_t)(70 + l * 5);
+                    h->ratchet = (uint8_t)(s & 1 ? 4 : 1);
+                    h->lock[0].id = D_TUNE; h->lock[0].value = (uint8_t)(30 + (s * 9) % 90);
+                    h->lock[1].id = D_DECAY; h->lock[1].value = (uint8_t)(30 + (s * 6) % 90);
+                }
             for (t = 0; t < SQ_TRACKS; t++)
                 pattern.length[t] = 16;
         }

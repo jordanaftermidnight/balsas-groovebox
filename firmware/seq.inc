@@ -5,6 +5,8 @@
 static sq_pattern_t pattern;
 static sq_player_t player;
 static sq_clock_t seq_clock;
+static lockmix_t lockmix;                             // the locks in force, laid over the sounds (seqlocks.inc)
+static void seq_apply_locks(void);
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
 static volatile uint8_t seq_running;
@@ -24,7 +26,9 @@ static void seq_play(const sq_event_t *e)             // in the audio interrupt,
     case SQ_ON: gb_part_note_on(e->track, e->a, e->b); break;
     case SQ_OFF: gb_part_note_off(e->track, e->a); break;
     case SQ_HIT: gb_drum_hit(e->track, e->a); break;
-    default: break;                                   // locks: the next step
+    case SQ_LOCK: lm_lock(&lockmix, e->track, e->a, e->b); break;      // applied once for each slice
+    case SQ_UNLOCK: lm_unlock(&lockmix, e->track, e->a); break;
+    default: break;
     }
 }
 
@@ -36,8 +40,7 @@ static int sound_busy(void) { return music_on() || gb_fx_ringing(); }
 static sq_follow_t seq_follow;                        // following MIDI clock: the ticks held to its clocks
 static uint8_t seq_following;
 
-// Once for each 32 samples, before they are rendered
-static void seq_slice(void)
+static void seq_slice_run(void)
 {
     sq_event_t ev[SQ_MAX_EVENTS];
     int n, i, ticks;
@@ -47,6 +50,7 @@ static void seq_slice(void)
         if (r == 1 && !seq_running) {
             sq_start(&player, audio_us | 1u);
             sq_clock_reset(&seq_clock);
+            lm_clear(&lockmix);
             seq_following = 0;
             seq_running = 1;
         } else if (r == 2 && seq_running) {
@@ -74,6 +78,13 @@ static void seq_slice(void)
             seq_play(&ev[i]);
         seq_ticks++;
     }
+}
+
+// Once for each 32 samples, before they are rendered
+static void seq_slice(void)
+{
+    seq_slice_run();
+    seq_apply_locks();
 }
 
 // a panic (and all sound off) stops the sequencer too: its notes are gone, so it must not go on
