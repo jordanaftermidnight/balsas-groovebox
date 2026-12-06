@@ -378,7 +378,9 @@ static void view_build(view_t *v)
             view_text(v, 0, 18, t);
         }
     }
-    if (pat_full_until)
+    if (clear_note_until)
+        view_text(v, 7, 0, "TRACK CLEARED       ");
+    else if (pat_full_until)
         view_text(v, 7, 0, "PATTERN TOO FULL    ");
     else if (save_failed_until)
         view_text(v, 7, 0, "SOUND NOT SAVED     ");
@@ -751,6 +753,18 @@ static int button_pressed(int button, uint32_t now)
         seq_reset_step();                            // a step is held: SEQ resets it, the view stays
         return 1;
     }
+    if (button == BT_PLAY && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
+        uint32_t f;                                  // EDIT + PLAY: CLEAR, this track's steps (all drum lanes); undoable
+        pattern_keep_for_undo();
+        f = irq_save();
+        sr_clear_track(&pattern, seq_track());
+        seq_release_locked(seq_track());
+        stepedit.held = stepedit.acted = 0;
+        pattern_touched();
+        irq_restore(f);
+        clear_note_until = now + NOTE_MS;
+        return 1;
+    }
     if (button == BT_REC && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
         uint32_t f;                                  // EDIT + REC: QUANTIZE, this track's notes back on the grid
         pattern_keep_for_undo();
@@ -1062,6 +1076,10 @@ static void controls_poll(uint32_t now)
         }
         if (waiting != bank_dirty) {
             waiting = bank_dirty;
+            changed = 1;
+        }
+        if (clear_note_until && (int32_t)(now - clear_note_until) >= 0) {
+            clear_note_until = 0;
             changed = 1;
         }
         if (pat_full_until && (int32_t)(now - pat_full_until) >= 0) {

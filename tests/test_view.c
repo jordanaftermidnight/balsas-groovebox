@@ -76,7 +76,9 @@ static void menu_rows(void) {
     view_menu(&v, 1, 2, AC_SAVE, 0, "", 0);
     assert(has(&v, "EMPTY"));
     view_menu(&v, 1, 2, AC_INIT, 0, "", 0);
-    assert(has(&v, "PLACE  -") && has(&v, "TO DEFAULTS"));
+    assert(has(&v, "PLACE  -") && has(&v, "EMPTIES THE PATTERN") && !has(&v, "TO DEFAULTS"));
+    view_menu(&v, 1, 1, AC_INIT, 0, "", 0);
+    assert(has(&v, "TO DEFAULTS"));
     view_menu(&v, 3, 0, AC_CLEAR, 4, "SOFT PAD", 0);
     assert(has(&v, "WHAT   SOUND P4") && has(&v, "ACTION CLEAR") && has(&v, "PLACE  U05") && has(&v, "CLEARS SOFT PAD")
            && has(&v, "SAVE: DO IT") && has(&v, "HOME: CANCEL") && v.row[0].mark_from == 9);

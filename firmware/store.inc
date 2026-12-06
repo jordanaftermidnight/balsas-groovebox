@@ -30,6 +30,7 @@ static uint8_t bank_dirty;                            // own sounds changed in R
 static uint8_t save_wait;                             // GLO: a SAVE press waits for echoes too
 
 // The patterns in the flash (patstore.h). Like every write these mute the audio and run only while nothing sounds.
+static uint32_t clear_note_until;                     // the screen says a track was cleared
 static uint32_t pat_full_until;                        // the screen says a pattern was too full to keep
 static uint8_t pending_pat[PAT_PAYLOAD];              // the pattern as it was when a set's SAVE was pressed
 static int pending_patlen;                            // its length; 0: none to write

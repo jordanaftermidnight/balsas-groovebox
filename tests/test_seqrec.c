@@ -126,7 +126,21 @@ static void the_record_mode_cycles_from_quarter_to_free_and_stops_at_the_ends(vo
     assert(sr_mode_turn(&r, 1) == 1 && r.mode == SR_EIGHTH && sr_mode_turn(&r, 1) == 1 && r.mode == SR_SIXTEENTH
            && sr_mode_turn(&r, 1) == 1 && r.mode == SR_FREE && sr_mode_turn(&r, 1) == 0 && r.mode == SR_FREE);
 }
+static void clear_track_empties_one_lane_and_keeps_its_length(void) {
+    fresh(0);
+    for (int t = 0; t < 3; t++) { pat.length[t] = 20; for (int s = 0; s < 20; s++) { sq_step_t *x = &pat.synth[t][s]; x->count = 2; x->note[0] = 60; x->velocity = 30; x->ratchet = 3; x->lock[0].id = 1; } }
+    pat.swing = 60;
+    assert(sr_clear_track(&pat, 1) == 20);
+    for (int s = 0; s < 20; s++) assert(pat.synth[1][s].count == 0 && pat.synth[1][s].velocity == 100 && pat.synth[1][s].ratchet == 1 && pat.synth[1][s].lock[0].id == SQ_NONE);
+    assert(pat.synth[0][3].count == 2 && pat.synth[2][19].count == 2 && pat.length[1] == 20 && pat.swing == 60);
+    assert(sr_clear_track(&pat, 1) == 0);                                  // nothing left
+    for (int s = 0; s < 64; s++) for (int l = 0; l < SQ_LANES; l++) { pat.drum[s][l].velocity = 90; pat.drum[s][l].nudge = 3; pat.drum[s][l].lock[1].id = 2; }
+    assert(sr_clear_track(&pat, SQ_DRUMS) == 64 * SQ_LANES);
+    for (int s = 0; s < 64; s++) for (int l = 0; l < SQ_LANES; l++) assert(!pat.drum[s][l].velocity && !pat.drum[s][l].nudge && pat.drum[s][l].lock[1].id == SQ_NONE && pat.drum[s][l].chance == 100);
+    assert(sr_clear_track(&pat, 99) == 0 && sr_clear_track(&pat, -1) == 0);
+}
 int main(void) {
+    clear_track_empties_one_lane_and_keeps_its_length();
     snapping_to_a_coarser_grid(); quantize_takes_the_nudge_out(); the_record_mode_cycles_from_quarter_to_free_and_stops_at_the_ends();
     a_recorded_note_remembers_its_step_and_takes_its_length_from_the_key();
     snap_rounds_to_the_nearest_step(); snap_wraps_at_the_loop_end(); free_keeps_the_timing_as_nudge();

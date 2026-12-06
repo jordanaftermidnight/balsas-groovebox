@@ -53,6 +53,31 @@ static int sr_place(const seqrec_t *r, int len, int pos, int *offset) {
     return sr_nearest_grid(len, pos, r->mode == SR_FREE ? 1 : sr_grid(r), offset);
 }
 
+// CLEAR: every step of the lane (track 0..4, or SQ_DRUMS for all the drum lanes) is empty and plain again; its length and
+// the pattern's swing stay. How many steps or hits were on.
+static int sr_clear_track(sq_pattern_t *p, int track) {
+    int s, l, n = 0;
+    if (track < 0 || track > SQ_DRUMS)
+        return 0;
+    for (s = 0; s < SQ_STEPS; s++) {
+        if (track < SQ_DRUMS) {
+            sq_step_t *x = &p->synth[track][s];
+            n += x->count != 0;
+            x->count = 0;
+            sd_step_reset(x);
+        } else {
+            for (l = 0; l < SQ_LANES; l++) {
+                sq_hit_t *h = &p->drum[s][l];
+                n += h->velocity != 0;
+                h->velocity = 0;
+                sd_hit_reset(h);
+                h->velocity = 0;                   // sd_hit_reset keeps a hit on at the default; here it goes
+            }
+        }
+    }
+    return n;
+}
+
 // QUANTIZE: the lane's steps (track 0..4, or SQ_DRUMS for the drum lanes) go back on the grid: no nudge. How many moved.
 static int sr_quantize(sq_pattern_t *p, int track) {
     const int len = sr_len(p, track);

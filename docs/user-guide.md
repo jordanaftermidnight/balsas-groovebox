@@ -137,6 +137,10 @@ returns to the sound's own when the next step of that lane plays without that lo
 **1/16** (the default) or **FREE**. On a grid, each note goes to the nearest step of that grid (1/8 means every second
 step, 1/4 every fourth) with no nudge. FREE keeps your timing as nudge. **EDIT + REC quantizes** the selected part (or
 all the drum lanes): the nudge of every step is taken out, so the pattern sits on the grid. **EDIT + SEQ** undoes it.
+
+**Clearing.** **EDIT + PLAY** clears the selected part's steps (or all eight drum lanes): empty steps, lengths and swing
+stay, the screen says TRACK CLEARED, and **EDIT + SEQ** brings it back. To empty the whole pattern, use **SAVE**, SELECT
+on PATTERN, ALGORITHM on INIT, **SAVE**.
 - **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
   the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
 - **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor

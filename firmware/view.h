@@ -185,7 +185,7 @@ static void view_menu(view_t *v, int list_place, int set, int action, int place,
     if (blocked)
         view_text(v, 5, 0, "WAIT: STILL SAVING");
     else if (action == AC_INIT)
-        view_text(v, 5, 0, "TO DEFAULTS");
+        view_text(v, 5, 0, set == 2 ? "EMPTIES THE PATTERN" : "TO DEFAULTS");
     else if (held[0])
         view_text(v, 5, view_text(v, 5, 0, verb[action]), held);
     else
