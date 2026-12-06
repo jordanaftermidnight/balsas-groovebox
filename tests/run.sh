@@ -35,5 +35,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_tempo test
 build/test_tempo
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_undo tests/test_undo.c
 build/test_undo
+cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_seq tests/test_seq.c
+build/test_seq
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
