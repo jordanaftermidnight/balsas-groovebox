@@ -55,5 +55,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o b
 build/test_patundo
 cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_chord tests/test_chord.c
 build/test_chord
+cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_arp tests/test_arp.c
+build/test_arp
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload
