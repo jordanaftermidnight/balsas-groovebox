@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FM-1 groovebox: cheat sheet</title>
+<style>
+@page { size: A4; margin: 10mm }
+body { font: 10.5px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #111; margin: 0; padding: 14px; max-width: 1060px }
+h1 { font-size: 16px; margin: 0 0 2px } .sub { color: #555; margin-bottom: 10px }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+section { border: 1.5px solid #111; padding: 6px 8px; break-inside: avoid }
+h2 { font-size: 11px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1.5px solid #111 }
+table { border-collapse: collapse; width: 100% } td { padding: 1.5px 3px 1.5px 0; vertical-align: top } td:first-child { white-space: nowrap; font-weight: 700; padding-right: 6px }
+.n { color: #555; font-size: 9.5px; margin-top: 6px }
+</style></head><body>
+<h1>FM-1 groovebox: cheat sheet</h1>
+<div class="sub">Own firmware for the M-VAVE FM-1. Controls as found on the unit: K1&ndash;K4 are the four knobs, SELECT, ALGORITHM and PRESETS the other three.</div>
+<div class="grid">
+
+<section><h2>Parts and pages</h2><table>
+<tr><td>EDIT + OP1</td><td>drums</td></tr><tr><td>EDIT + OP2&ndash;OP6</td><td>parts 2&ndash;6</td></tr>
+<tr><td>K1&ndash;K4</td><td>cutoff, reso, timbre, colour</td></tr>
+<tr><td>SELECT</td><td>filter envelope amount</td></tr>
+<tr><td>ALGORITHM</td><td>shape (parts 2&ndash;4)</td></tr>
+<tr><td>PRESETS</td><td>sounds</td></tr>
+<tr><td>ENV / LFO</td><td>envelope (SELECT: 2 pages) / LFO</td></tr>
+<tr><td>SEL</td><td>filter type, level</td></tr>
+<tr><td>EDIT + PIT</td><td>octave, semi, glide, bend</td></tr>
+<tr><td>EDIT + MONO/POLY</td><td>part 4 voices</td></tr>
+<tr><td>HOME</td><td>home page</td></tr></table></section>
+
+<section><h2>Drums</h2><table>
+<tr><td>white keys 1&ndash;8</td><td>hit the lanes</td></tr>
+<tr><td>K1&ndash;K4</td><td>level, tune, decay, filter</td></tr>
+<tr><td>SEL held</td><td>drive, sweep, crunch, send</td></tr>
+<tr><td>PRESETS</td><td>kit</td></tr></table>
+<h2 style="margin-top:8px">Effects (FX)</h2><table>
+<tr><td>FX</td><td>sends: delay, reverb, chorus</td></tr>
+<tr><td>SELECT</td><td>pages: delay, reverb, chorus</td></tr>
+<tr><td>GLO K4</td><td>BPM (or MIDI clock)</td></tr></table></section>
+
+<section><h2>Keep</h2><table>
+<tr><td>SAVE</td><td>menu</td></tr>
+<tr><td>SELECT</td><td>sound / set / pattern</td></tr>
+<tr><td>ALGORITHM</td><td>save, load, clear, init</td></tr>
+<tr><td>PRESETS</td><td>place</td></tr>
+<tr><td>SAVE again</td><td>do it</td></tr><tr><td>HOME</td><td>cancel</td></tr>
+<tr><td>HOLD HOME + key</td><td>load a set</td></tr>
+<tr><td>GLO, SEL / ENV</td><td>undo / redo (4 steps)</td></tr>
+<tr><td>EDIT + SEQ</td><td>pattern undo / redo</td></tr></table>
+<div class="n">Autosave about 3 s after the last change, once nothing sounds.</div></section>
+
+<section><h2>Sequencer (SEQ view)</h2><table>
+<tr><td>white keys</td><td>the 16 steps of a page</td></tr>
+<tr><td>tap a step</td><td>on / off</td></tr>
+<tr><td>hold step + key</td><td>its note (part 4: chord)</td></tr>
+<tr><td>hold + ALGORITHM</td><td>velocity</td></tr>
+<tr><td>hold + SELECT</td><td>length</td></tr>
+<tr><td>hold + PRESETS</td><td>probability</td></tr>
+<tr><td>hold + SEL + ALGO</td><td>ratchet</td></tr>
+<tr><td>hold + SEL + SELECT</td><td>nudge</td></tr>
+<tr><td>hold + K1&ndash;K4</td><td>lock a setting on the step</td></tr>
+<tr><td>hold + SEQ</td><td>reset the step</td></tr>
+<tr><td>drums: black keys</td><td>choose the lane</td></tr></table></section>
+
+<section><h2>Sequencer: more</h2><table>
+<tr><td>PLAY/STOP</td><td>run / stop</td></tr>
+<tr><td>K1 / K2</td><td>length / swing</td></tr>
+<tr><td>K3</td><td>quantize 1/4, 1/8, 1/16, FREE</td></tr>
+<tr><td>K4</td><td>sync OWN / CLOCK / CLOCK+START</td></tr>
+<tr><td>SELECT</td><td>page of steps</td></tr>
+<tr><td>ALGORITHM</td><td>randomise 0&ndash;100</td></tr>
+<tr><td>OCT- / OCT+</td><td>octave of notes you enter</td></tr>
+<tr><td>EDIT + REC</td><td>quantize this part</td></tr>
+<tr><td>EDIT + PLAY</td><td>clear this part's steps</td></tr></table></section>
+
+<section><h2>Record</h2><table>
+<tr><td>REC (playing)</td><td>keys go to the nearest step; the hold is the note length; knobs become locks</td></tr>
+<tr><td>REC (stopped)</td><td>step record: each key writes and moves on; ARP is a rest</td></tr></table></section>
+
+<section><h2>Arpeggiator (ARP)</h2><table>
+<tr><td>page 1</td><td>mode, rate, octaves, gate</td></tr>
+<tr><td>page 2</td><td>swing, probability, random, latch</td></tr>
+<tr><td>page 3</td><td>chord (part 4 alone, else via the arp)</td></tr>
+<tr><td>modes</td><td>off, up, down, updn, rand, order</td></tr>
+<tr><td>chords</td><td>maj, min, 7, min7, maj7, sus2, sus4, dim, 5</td></tr></table></section>
+
+<section><h2>If something goes wrong</h2><table>
+<tr><td>OCT- + OCT+ 5 s</td><td>update mode</td></tr>
+<tr><td>EDIT+HOME+SAVE at power on, 3 s</td><td>erase everything saved (let go to cancel)</td></tr></table>
+<div class="n">Two crashes at start also give update mode. Kits and firmware are never erased by the reset.</div></section>
+</div>
+<div class="n" style="margin-top:8px">Firmware 1.0 draft. Not made, approved or supported by M-VAVE. Print: browser, A4 landscape.</div>
+</body></html>
