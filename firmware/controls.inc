@@ -260,7 +260,7 @@ static int turn_apply(int encoder, int steps, int sel)
     case R_ARP:                                      // the arpeggiator of the selected part
         if (selected != MIDI_DRUMS) {
             uint32_t f = irq_save();
-            arp_set_t *s = &arps[selected];
+            arp_set_t *s = &arps[selected].set;
             if (arp_turn(s, r.id, steps)) {
                 if ((r.id == ARP_MODE && s->mode == AM_OFF) || (r.id == ARP_LATCH && !s->latch))
                     arp_part_off(selected);          // switched off, or let go of what was latched: the notes end (a change

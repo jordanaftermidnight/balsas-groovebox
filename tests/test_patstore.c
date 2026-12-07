@@ -149,7 +149,20 @@ static void the_journal_lies_inside_the_pattern_area_and_never_touches_the_sound
     for (int i = 0; i < 0x1000; i++) assert(flash[SOUNDS_BASE + i] == 0x5A);
     assert(PAT_JOURNAL1 + 0x1000 == PAT_END && pat_sector(24, 0) + 0x1000 == PAT_JOURNAL0);
 }
+// an older firmware writes slot records without the journal: what was journalled before must not come back over them
+static void a_stale_journal_cannot_overwrite_what_an_older_firmware_wrote(void) {
+    uint8_t a[100], b[100], out[200]; fill(a, 100, 1); fill(b, 100, 9);
+    blank();
+    for (int i = 0; i < 6; i++) assert(pat_write(&io, 3, a, 100) == 0);        // journal seq well past 1
+    pat_head_t h = {PAT_MAGIC, 100, 0, 1, 0};                                   // the older firmware: seq 1, rsv 0, no journal
+    h.crc = pat_crc(&h, b);
+    assert(pat_put(&io, pat_sector(3, 0), &h, b) == 0);
+    assert(pat_heal(&io, heal_buf) == 0);
+    assert(pat_read(&io, 3, out, sizeof out) == 100 && !memcmp(out, b, 100));  // its work stands
+    assert(pat_clear(&io, 3) == 0 && pat_heal(&io, heal_buf) == 0 && pat_read(&io, 3, out, sizeof out) == 0);   // and a clear stays a clear
+}
 int main(void) {
+    a_stale_journal_cannot_overwrite_what_an_older_firmware_wrote();
     a_power_cut_in_a_set_write_keeps_the_old_or_the_new_after_healing();
     healing_a_clean_store_changes_nothing_and_clear_removes_the_journal_copy();
     the_journal_lies_inside_the_pattern_area_and_never_touches_the_sounds();

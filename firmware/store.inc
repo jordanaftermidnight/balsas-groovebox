@@ -231,12 +231,16 @@ static void store_boot(void)                          // after midi_init (the de
 // Every pass of the main loop: write the autosave once the changes have settled and it is quiet.
 static void store_autosave(int changed, uint32_t now)
 {
+    static uint8_t pfails, sfails;                    // writes that failed in a row: tried again, a few times, per change
     static autosave_t pautos;
     static uint32_t seen_edits;
     state_t s;
     const int edited = pattern_edits != seen_edits;
     seen_edits = pattern_edits;
-    static uint8_t pfails, sfails;                    // writes that failed in a row: tried again, a few times
+    if (edited)
+        pfails = 0;                                   // a new change: its writes are tried afresh
+    if (changed)
+        sfails = 0;
     if (autosave_due(&pautos, edited, music_on(), gb_fx_ringing(), now) && pattern_unsaved) {
         const int n = pp_pack(&pattern, pat_buf, PP_MAX);
         const uint32_t sum = n > 0 ? store_crc(0xFFFFFFFFu, pat_buf, (uint32_t)n) : 0;
@@ -251,10 +255,12 @@ static void store_autosave(int changed, uint32_t now)
         } else if (n < 0) {
             pat_full_until = now + 1500u;
             screen_dirty = 1;
-        } else if (++pfails <= AUTOSAVE_RETRIES) {
-            pautos.pending = 1;                       // the chip refused: again after the usual wait
-            pautos.since = now;
-            autosave_failed_until = now + 1500u;
+        } else {
+            if (++pfails <= AUTOSAVE_RETRIES) {
+                pautos.pending = 1;                   // the chip refused: again after the usual wait
+                pautos.since = now;
+            }
+            autosave_failed_until = now + 1500u;      // and the screen always says so
             screen_dirty = 1;
         }
     }
@@ -266,9 +272,11 @@ static void store_autosave(int changed, uint32_t now)
     if (!state_write(0, &s)) {
         st_copy(&autosaved, &s, sizeof s);
         sfails = 0;
-    } else if (++sfails <= AUTOSAVE_RETRIES) {
-        autos.pending = 1;
-        autos.since = now;
+    } else {
+        if (++sfails <= AUTOSAVE_RETRIES) {
+            autos.pending = 1;
+            autos.since = now;
+        }
         autosave_failed_until = now + 1500u;
         screen_dirty = 1;
     }

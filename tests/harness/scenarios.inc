@@ -210,7 +210,7 @@ static void sc_power_cut_at_every_operation_of_a_bank_pattern_save(int phase)
         h_cut_after(h_param);                     // armed before the save: the writes happen as soon as it is quiet
         h_save_menu_do(2, -1);
         h_poll(6000);
-        if (h_flash_budget > 0) { CHECK(h_flash_ops >= 3); h_power_back(); exit(SC_DONE); }   // it did write
+        if (h_flash_budget > 0) { CHECK(h_flash_ops >= 3 && (bankpat_used & 1u)); h_power_back(); exit(SC_DONE); }   // it did write: the bank place is marked
         h_flash_budget = -1;
         h_power_cycle(2);
     }
@@ -234,7 +234,7 @@ static void sc_power_cut_at_every_operation_of_a_set_save(int phase)
         h_cut_after(h_param);                     // armed before the save: the writes happen as soon as it is quiet
         h_save_menu_do(1, -1);
         h_poll(6000);
-        if (h_flash_budget > 0) { CHECK(h_flash_ops >= 6); h_power_back(); exit(SC_DONE); }
+        if (h_flash_budget > 0) { CHECK(h_flash_ops >= 6 && (slot_used[1] || slot_used[2] || slot_used[3])); h_power_back(); exit(SC_DONE); }
         h_flash_budget = -1;
         h_power_cycle(2);
     }
@@ -416,6 +416,24 @@ static void sc_a_pattern_edit_that_changes_nothing_is_not_written_again(int phas
     h_clean();
 }
 
+static void sc_a_failing_autosave_keeps_saying_so(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_cut_after(0);                               // the chip refuses every write, for good
+    for (int i = 0; i < 9; i++) {
+        h_turn(EN_K1, i & 1 ? -1 : 1);
+        h_poll(3300);                             // 3 s of peace, then the write, then the note
+    }
+    CHECK(autosave_failed_until != 0);            // it still says so after more failures than it retries
+    h_power_back();
+    h_poll(12000);
+    state_t s;
+    CHECK(store_load(&st_io, 0, &s));             // and once the chip works, the next change is kept again
+    h_clean();
+}
+
 typedef struct { const char *name; void (*fn)(int phase); int sweep; int red; } sc_t;
 static const sc_t SC[] = {
     {"boot_on_blank_flash_gives_defaults", sc_boot_on_blank_flash_gives_defaults, 0, 0},
@@ -430,6 +448,7 @@ static const sc_t SC[] = {
     {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
+    {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},
     {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 0},
     {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 0},
 };

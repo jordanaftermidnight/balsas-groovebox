@@ -361,14 +361,14 @@ off and, when busy, drum hits and then the quietest synth notes are dropped. Pow
 ## If a save fails, and starting again from nothing
 
 - **SAVE FAILED** on the bottom line means the memory refused a write. The unit tries again by itself a few times, three
-  seconds apart; if it keeps failing, your last changes are not saved: write down what matters and tell me (see below).
+  seconds apart; if it keeps failing, your last changes are not saved: write down what matters, and report what you were doing to the project.
 - **Power cuts** during a save cannot lose what was already saved: sounds, sets and the autosave keep two copies, and a
   pattern written to a set or the bank goes through a journal that is finished at the next start.
 - **Factory reset:** hold **EDIT + HOME + SAVE** while you switch the unit on. The screen counts 3, 2, 1 and erases
   everything you saved (sounds, sets, patterns, the autosave); let go before it reaches 0 to cancel. Kits and the firmware
   itself are not touched, and nothing else resets the saved data.
-- Going back to an older version of this firmware: your sounds and sets load, but patterns written by a newer version show
-  as empty, and a record from a newer version is ignored rather than guessed at.
+- Going back to an earlier build of this firmware is not covered by the tests. If you do, do a factory reset afterwards: an
+  earlier build does not know the newer records, and this build ignores a record from a newer build rather than guessing.
 
 ## Installing and recovery
 

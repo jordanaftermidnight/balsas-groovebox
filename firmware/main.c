@@ -146,6 +146,7 @@ static void app_main(void)
 {
     hold_t hold = {0, 0};
     factory_t factory = {0, 0};
+    uint8_t factory_pending = 0;
     uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
     int crash;
     {
@@ -233,7 +234,10 @@ static void app_main(void)
                 factory_shown = fr;
                 screen_dirty = 1;
             }
-            if (fr == FR_GO && !music_on()) {
+            if (fr == FR_GO)
+                factory_pending = 1;                  // held for 3 s: done as soon as nothing sounds (a note or the Push's clock)
+            if (factory_pending && !music_on()) {
+                factory_pending = 0;
                 lcd_rect(0, 0, 240, 240, BLK);
                 factory_reset();
                 go_reboot();

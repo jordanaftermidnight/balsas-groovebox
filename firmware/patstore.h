@@ -122,13 +122,17 @@ static int pat_heal(const flash_io_t *io, uint8_t *buf) {
         slot = (int)h.rsv;
         if (io->read(jo[j] + PAT_HEAD, buf, h.len))
             continue;
-        if (pat_check(io, pat_sector(slot, 0), &cur) && (int32_t)(cur.seq - h.seq) >= 0)
-            continue;                              // the slot is as new as the journal, or newer
+        if (pat_check(io, pat_sector(slot, 0), &cur) && (int32_t)(cur.seq - h.seq) >= 0) {
+            io->erase(jo[j]);                      // the slot is as new as the journal, or newer: nothing left to finish
+            continue;
+        }
         {
             pat_head_t nh = {PAT_MAGIC, h.len, 0, h.seq, 0};
             nh.crc = pat_crc(&nh, buf);
-            if (!pat_put(io, pat_sector(slot, 0), &nh, buf))
+            if (!pat_put(io, pat_sector(slot, 0), &nh, buf)) {
                 healed++;
+                io->erase(jo[j]);                  // done: a journal that stays could undo later work by an older firmware
+            }
         }
     }
     return healed;
@@ -137,7 +141,7 @@ static int pat_heal(const flash_io_t *io, uint8_t *buf) {
 // 0 = written and read back. The buffer is in RAM (the flash driver programs from there).
 static int pat_write(const flash_io_t *io, int slot, const uint8_t *packed, int len) {
     pat_head_t h = {PAT_MAGIC, (uint16_t)len, 0, 1, 0}, now, back;
-    uint32_t off;
+    uint32_t off, jrn = 0;
     if (slot < 0 || slot >= PAT_SLOTS || len < 1 || len > (int)PAT_PAYLOAD || !packed)
         return -1;
     if (slot > 0) {                                // a set's or the bank's: through the journal
@@ -155,6 +159,7 @@ static int pat_write(const flash_io_t *io, int slot, const uint8_t *packed, int 
         if (pat_put(io, jo[into], &j, packed))
             return -2;                             // nothing of the slot has been touched
         h.seq = j.seq;
+        jrn = jo[into];
     }
     if (slot == 0) {
         const uint32_t cur = pat_find(io, 0, &now);
@@ -168,9 +173,14 @@ static int pat_write(const flash_io_t *io, int slot, const uint8_t *packed, int 
         off = pat_sector(slot, 0);
     }
     h.crc = pat_crc(&h, packed);
-    if (pat_put(io, off, &h, packed))
+    if (pat_put(io, off, &h, packed) || !(pat_check(io, off, &back) && back.crc == h.crc)) {
+        if (jrn)
+            io->erase(jrn);                        // a chip that refuses (not a power cut): the journal must not finish it later
         return -2;
-    return pat_check(io, off, &back) && back.crc == h.crc ? 0 : -3;
+    }
+    if (jrn)
+        io->erase(jrn);                            // the slot holds it: the journal's job is done
+    return 0;
 }
 
 // 0 = the slot is empty now (both sectors of slot 0)

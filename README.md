@@ -37,7 +37,7 @@ The drum kits are built from samples that you supply in `samples/` (none are inc
 ## Tests
 
 `sh tests/run.sh` runs everything that does not need the unit, including a host harness that runs the firmware's own
-wiring against a stand-in for the hardware (`tests/harness`), with a power cut at every flash operation of every save.
+wiring against a stand-in for the hardware (`tests/harness`), with a power cut simulated at every flash operation of the autosave and of saving a set or a bank pattern.
 
 ## Licences
 
