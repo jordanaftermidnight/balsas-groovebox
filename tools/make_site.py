@@ -153,7 +153,7 @@ BODY = """
 <h2 id="play">Play it without a unit</h2>
 <p>The FM-1 emulator by Joakim Eriksson runs a firmware package unchanged, in the browser, on your computer, and as an AU, VST3 or CLAP plugin in your DAW. Open this firmware in it:</p>
 <div class="cta"><a class="btn solid" href="https://joakimeriksson.github.io/fm1-emu/?package=@PACKAGE_URL@&amp;name=Balsas%20Groovebox">Play in the browser</a><a class="btn" href="https://github.com/joakimeriksson/fm1-emu/releases">Emulator and plugin downloads</a></div>
-<p>In the plugin, choose <i>Load firmware</i> and pick <code>balsas-groovebox-@VERSION@.fwsc</code>. Play with the computer keyboard, the mouse or a MIDI keyboard. I have not yet run this firmware in the emulator myself, so if something looks wrong there, <a href="@REPO@/issues">tell me</a>: the emulator is a model of the unit, not the unit.</p>
+<p>In the plugin, choose <i>Load firmware</i> and pick <code>balsas-groovebox-@VERSION@.fwsc</code>. Play with the computer keyboard, the mouse or a MIDI keyboard. I have run this package in the emulator, in the browser and on the command line, including the newer flash chip and one core only. If something looks wrong there, <a href="@REPO@/issues">tell me</a>: the emulator is a model of the unit, not the unit.</p>
 
 <h2>Install</h2>
 <div class="warn"><b>It replaces the firmware M-VAVE ships.</b> Back up your unit first, and know the way back: update mode is OCT- and OCT+ held for 5 seconds, and a firmware that crashes twice at start puts the unit there by itself. To return to M-VAVE's firmware you need M-VAVE's own firmware file, which this project does not provide. This version is tested on one unit.</div>
