@@ -65,7 +65,8 @@ static void test_hold(void) {
 }
 static void test_flash_part(void) {
     assert(flash_part_ok(0x856014));
-    assert(!flash_part_ok(0xB36014) && !flash_part_ok(0) && !flash_part_ok(0xFFFFFF));
+    assert(flash_part_ok(0xB36014));                                   /* UC25HQ80: units sold since autumn 2026, 1 MiB, the same commands */
+    assert(!flash_part_ok(0) && !flash_part_ok(0xFFFFFF) && !flash_part_ok(0x856015) && !flash_part_ok(0xB36015));
 }
 static void one_long_block_does_not_shed(void) {
     shed_t s = {0};

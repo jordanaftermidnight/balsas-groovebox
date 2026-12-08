@@ -95,6 +95,9 @@ static uint32_t hold_step(hold_t *h, int both, uint32_t now_ms) {
 }
 
 // The one flash part this firmware's update may write (this unit's: Puya P25Q80).
-static int flash_part_ok(uint32_t jedec) { return jedec == 0x856014u; }
+// The 1 MiB parts an FM-1 is sold with: the Puya P25Q80 (0x856014) and, on units sold since autumn 2026, the UC25HQ80
+// (0xB36014): the same size and the same plain SPI NOR commands (as reported by The Firmware Hub; this project has only run on
+// the first). Any other part: nothing is written.
+static int flash_part_ok(uint32_t jedec) { return jedec == 0x856014u || jedec == 0xB36014u; }
 
 #endif
