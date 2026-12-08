@@ -97,6 +97,13 @@ CSS = """
 .fm #panel .c.key rect.f{fill:#dedcd2}.fm #panel .c.black rect.f{fill:#171822}
 .fm #panel .c:hover .f,.fm #panel .c:focus .f,.fm #panel .c.on .f{stroke:var(--accent);stroke-width:3}.fm #panel .c.on .f{fill:#0c3a47}.fm #panel .c.on.key .f{fill:#9fe9ff}
 .fm #panel text{font:11px ui-monospace,Menlo,monospace;fill:var(--dim);pointer-events:none}.fm #panel .c.on text{fill:var(--accent)}
+.fm .fsbtn{margin:0 0 .8rem}.fm .fsclose{display:none}
+.fm .panelbox.full{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:row;align-items:stretch;gap:.5rem;padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left));overflow:hidden;height:100dvh}
+.fm .panelbox.full #panelwrap{flex:1 1 0;min-width:0;min-height:0;display:flex}.fm .panelbox.full #panel{flex:1;min-width:0;min-height:0;height:100%;border:0}
+.fm .panelbox.full #info{flex:0 0 28%;min-height:0;max-height:none;overflow:auto;padding:.5rem .7rem;font-size:.72rem;line-height:1.35}.fm .panelbox.full #info h3{font-size:.85rem;margin:.1rem 0 .3rem}.fm .panelbox.full #info dt{font-size:.7rem;margin-top:.4rem}.fm .panelbox.full #info dd{margin:0}.fm .panelbox.full #info img{display:none}
+.fm .panelbox.full .fsclose{display:block;position:absolute;bottom:max(.5rem,env(safe-area-inset-bottom));right:max(.5rem,env(safe-area-inset-right));z-index:2;padding:.3rem .7rem;font-size:.8rem}
+@media(orientation:portrait) and (max-width:700px){.fm .panelbox.full:not(.norot){inset:auto;top:0;left:0;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}}
+body.fsopen{overflow:hidden}
 .fm #info{border:1px solid var(--line);background:var(--panel);padding:1rem 1.1rem;min-height:12rem}
 .fm #info h3{margin:0 0 .5rem;color:var(--accent)}.fm #info dt{color:var(--gold);font:600 .78rem ui-monospace,Menlo,monospace;margin-top:.5rem;text-transform:uppercase}.fm #info dd{margin:0 0 .1rem}
 .fm #info img{width:100%;max-width:240px;image-rendering:pixelated;border:1px solid var(--line);margin-top:.9rem;background:#000;display:block}
@@ -128,7 +135,8 @@ BODY = """
 
 <h2 id="panel-title">The panel</h2>
 <p>Tap a knob, a button or a key to see what it does, depending on where you are.</p>
-<div class="panelbox"><div id="panelwrap"></div>
+<p class="fsbtn"><button class="btn" id="fsopen" type="button" aria-controls="panelbox">Full screen</button></p>
+<div class="panelbox" id="panelbox"><button class="btn fsclose" id="fsclose" type="button">Close</button><div id="panelwrap"></div>
 <div id="info" aria-live="polite"><h3>Choose a control</h3><p>Every control has more than one job: the page you are on decides.</p></div></div>
 
 <h2>What it does</h2>
@@ -190,6 +198,13 @@ L.controls.slice().sort(function(a,b){return order[a.kind]-order[b.kind]}).forEa
  g.addEventListener("click",go);g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
 });
 document.getElementById("panelwrap").appendChild(svg);
+var box=document.getElementById("panelbox"),openB=document.getElementById("fsopen"),closeB=document.getElementById("fsclose");
+function fs(on){box.classList.toggle("full",on);document.body.classList.toggle("fsopen",on);
+ if(on){var r=window.matchMedia&&matchMedia("(orientation:portrait) and (max-width:700px)").matches?null:(box.requestFullscreen||box.webkitRequestFullscreen);if(r){try{var p=r.call(box);if(p&&p.catch)p.catch(function(){})}catch(e){}}closeB.focus()}
+ else{var x=document.fullscreenElement||document.webkitFullscreenElement;if(x){var q=document.exitFullscreen||document.webkitExitFullscreen;if(q){try{q.call(document)}catch(e){}}}openB.focus()}}
+openB.addEventListener("click",function(){fs(true)});closeB.addEventListener("click",function(){fs(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&box.classList.contains("full"))fs(false)});
+document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&box.classList.contains("full"))fs(false)});
 })();
 """
 
@@ -218,7 +233,7 @@ def build(site: Path):
     shots = "".join(f'<figure><img src="img/{n}.png" alt="{t}" loading="lazy"><figcaption><b>{t}</b>{c}</figcaption></figure>' for n, t, c in SCREENS)
     body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
-    head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             f'<title>Balsas Groovebox, FM-1 edition v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, eight drum lanes, effects, a sequencer, an arpeggiator. Open source.">'
             '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
             f'<meta property="og:title" content="Balsas Groovebox, FM-1 edition"><meta property="og:image" content="https://jordanaftermidnight.com/balsas/fm-1/img/poster.jpg">'
