@@ -401,7 +401,6 @@ static void view_splash(view_t *v, const char *version) {
     }
     line[n] = 0;
     view_text(v, 4, 0, line);
-    v->row[4].colour = COL_GREY;
     view_text(v, 6, 9, "BY");
     v->row[6].colour = COL_GREY;
     view_text(v, 7, 0, "JORDANAFTERMIDNIGHT");

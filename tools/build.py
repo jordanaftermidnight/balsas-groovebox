@@ -263,6 +263,7 @@ def main():
     ap.add_argument("--ota", type=Path, help="package this loader instead of building the BSP's")
     ap.add_argument("--product", default=PRODUCT)
     ap.add_argument("--version", default=VERSION, help="the release's version, shown on the start screen and in the status line")
+    ap.add_argument("--public", action="store_true", help="the public package: the built-in kit is the one made by tools/synth_kit.py, no samples of anyone else")
     ap.add_argument("--debug", action="store_true", help="a developer build: the console answers its test commands too")
     a = ap.parse_args()
     source = (ROOT / a.source).resolve()
@@ -277,7 +278,12 @@ def main():
     if source.parent == ROOT / "firmware":
         import make_kits
         OUT.mkdir(parents=True, exist_ok=True)
-        kits = make_kits.build(ROOT / "tools" / "kits.json", ROOT / "samples")
+        if a.public:                                  # nothing of anyone else: the kit is made by code
+            import synth_kit
+            synth_kit.write(OUT / "synth_samples" / "balsas")
+            kits = make_kits.build(ROOT / "tools" / "kits.public.json", OUT / "synth_samples")
+        else:
+            kits = make_kits.build(ROOT / "tools" / "kits.json", ROOT / "samples")
         (OUT / "kits.bin").write_bytes(kits)
         n = len(kits) if len(kits) > 8 else 0
         defines += [f"-DKITS_ADDR={kits_address(len(kits)) if n else 0:#x}u", f"-DKITS_BYTES={n}u"]

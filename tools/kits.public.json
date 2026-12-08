@@ -1,0 +1,11 @@
+{
+  "comment": "The public kit: made by tools/synth_kit.py, no one else's samples. Lanes in order: kick, snare, closed hat, open hat, clap, tom, cymbal, rim.",
+  "kits": [
+    {
+      "name": "BALSAS",
+      "dir": "balsas",
+      "choke": [0, 0, 1, 1, 0, 0, 0, 0],
+      "lanes": ["Kick", "Snare", "Hi Hat Closed", "Hi Hat Open", "Clap", "Tom", "Cymbal", "Rim"]
+    }
+  ]
+}
