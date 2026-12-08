@@ -134,8 +134,9 @@ static uint32_t fm1_uart1_rx_take(void) { return 0; }
 static void fm1_uart1_midi_init(uint8_t *ring, uint32_t n) { (void)ring; (void)n; }
 
 // ---- flash, the rest
-#define KITS_ADDR 0u
-#define KITS_BYTES 0u
+static uint32_t h_kits_off, h_kits_bytes;           // where a test or the demo put a kit in the flash image (none: 0 bytes)
+#define KITS_ADDR ((uintptr_t)(h_flash + h_kits_off))
+#define KITS_BYTES h_kits_bytes
 static void fl_plain_window_init(void) {}
 static void fm1_input_init(void) {}
 static void fm1_adc_init(void) {}

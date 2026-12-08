@@ -1,0 +1,456 @@
+{
+ "width": 760,
+ "height": 440,
+ "controls": [
+  {
+   "id": "MASTER",
+   "label": "MASTER",
+   "kind": "knob",
+   "x": 50,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "SELECT",
+   "label": "SELECT",
+   "kind": "knob",
+   "x": 140,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "ALGORITHM",
+   "label": "ALGORITHM",
+   "kind": "knob",
+   "x": 230,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "PRESETS",
+   "label": "PRESETS",
+   "kind": "knob",
+   "x": 320,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "K1",
+   "label": "K1",
+   "kind": "knob",
+   "x": 470,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "K2",
+   "label": "K2",
+   "kind": "knob",
+   "x": 550,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "K3",
+   "label": "K3",
+   "kind": "knob",
+   "x": 630,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "K4",
+   "label": "K4",
+   "kind": "knob",
+   "x": 710,
+   "y": 44,
+   "r": 22
+  },
+  {
+   "id": "FX",
+   "label": "FX",
+   "kind": "button",
+   "x": 300,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "SEL",
+   "label": "SEL",
+   "kind": "button",
+   "x": 374,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "ENV",
+   "label": "ENV",
+   "kind": "button",
+   "x": 448,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "LFO",
+   "label": "LFO",
+   "kind": "button",
+   "x": 522,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "EDIT",
+   "label": "EDIT",
+   "kind": "button",
+   "x": 596,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "GLO",
+   "label": "GLO",
+   "kind": "button",
+   "x": 670,
+   "y": 118,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "HOME",
+   "label": "HOME",
+   "kind": "button",
+   "x": 300,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "SAVE",
+   "label": "SAVE",
+   "kind": "button",
+   "x": 374,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "ARP",
+   "label": "ARP",
+   "kind": "button",
+   "x": 448,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "SEQ",
+   "label": "SEQ",
+   "kind": "button",
+   "x": 522,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "PLAY",
+   "label": "PLAY",
+   "kind": "button",
+   "x": 596,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "REC",
+   "label": "REC",
+   "kind": "button",
+   "x": 670,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "OCT-",
+   "label": "OCT-",
+   "kind": "button",
+   "x": 50,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "OCT+",
+   "label": "OCT+",
+   "kind": "button",
+   "x": 122,
+   "y": 168,
+   "w": 62,
+   "h": 34
+  },
+  {
+   "id": "KEY0",
+   "label": "1",
+   "kind": "key",
+   "x": 30,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 1
+  },
+  {
+   "id": "KEY2",
+   "label": "2",
+   "kind": "key",
+   "x": 74,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 2
+  },
+  {
+   "id": "KEY4",
+   "label": "3",
+   "kind": "key",
+   "x": 118,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 3
+  },
+  {
+   "id": "KEY6",
+   "label": "4",
+   "kind": "key",
+   "x": 162,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 4
+  },
+  {
+   "id": "KEY7",
+   "label": "5",
+   "kind": "key",
+   "x": 206,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 5
+  },
+  {
+   "id": "KEY9",
+   "label": "6",
+   "kind": "key",
+   "x": 250,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 6
+  },
+  {
+   "id": "KEY11",
+   "label": "7",
+   "kind": "key",
+   "x": 294,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 7
+  },
+  {
+   "id": "KEY12",
+   "label": "8",
+   "kind": "key",
+   "x": 338,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 8
+  },
+  {
+   "id": "KEY14",
+   "label": "9",
+   "kind": "key",
+   "x": 382,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 9
+  },
+  {
+   "id": "KEY16",
+   "label": "10",
+   "kind": "key",
+   "x": 426,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 10
+  },
+  {
+   "id": "KEY18",
+   "label": "11",
+   "kind": "key",
+   "x": 470,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 11
+  },
+  {
+   "id": "KEY19",
+   "label": "12",
+   "kind": "key",
+   "x": 514,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 12
+  },
+  {
+   "id": "KEY21",
+   "label": "13",
+   "kind": "key",
+   "x": 558,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 13
+  },
+  {
+   "id": "KEY23",
+   "label": "14",
+   "kind": "key",
+   "x": 602,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 14
+  },
+  {
+   "id": "KEY24",
+   "label": "15",
+   "kind": "key",
+   "x": 646,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 15
+  },
+  {
+   "id": "KEY26",
+   "label": "16",
+   "kind": "key",
+   "x": 690,
+   "y": 262,
+   "w": 41,
+   "h": 150,
+   "step": 16
+  },
+  {
+   "id": "OP1",
+   "label": "OP1",
+   "kind": "black",
+   "x": 60,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 1
+  },
+  {
+   "id": "OP2",
+   "label": "OP2",
+   "kind": "black",
+   "x": 104,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 3
+  },
+  {
+   "id": "OP3",
+   "label": "OP3",
+   "kind": "black",
+   "x": 148,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 5
+  },
+  {
+   "id": "OP4",
+   "label": "OP4",
+   "kind": "black",
+   "x": 236,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 8
+  },
+  {
+   "id": "OP5",
+   "label": "OP5",
+   "kind": "black",
+   "x": 280,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 10
+  },
+  {
+   "id": "OP6",
+   "label": "OP6",
+   "kind": "black",
+   "x": 368,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 13
+  },
+  {
+   "id": "PIT",
+   "label": "PIT",
+   "kind": "black",
+   "x": 412,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 15
+  },
+  {
+   "id": "GLO",
+   "label": "GLO",
+   "kind": "black",
+   "x": 456,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 17
+  },
+  {
+   "id": "MONO",
+   "label": "MONO",
+   "kind": "black",
+   "x": 544,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 20
+  },
+  {
+   "id": "POLY",
+   "label": "POLY",
+   "kind": "black",
+   "x": 588,
+   "y": 262,
+   "w": 26,
+   "h": 92,
+   "key": 22
+  }
+ ]
+}
