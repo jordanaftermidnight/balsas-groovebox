@@ -173,6 +173,11 @@ static int button_pressed(int button, uint32_t now)
         irq_restore(f);
         return 1;
     }
+    if (button == BT_SEQ && ((fm1_in.buttons >> BT_SEL) & 1u)) {
+        panel.page = (uint8_t)(panel.page == PG_SONG ? PG_HOME : PG_SONG);   // SEL + SEQ: the song page
+        panel.held = 0;
+        return 1;
+    }
     if (button == BT_SEQ && ((fm1_in.buttons >> BT_EDIT) & 1u)) {
         pattern_undo();                              // EDIT + SEQ: the pattern before the last load, init or clear; again: redo
         return 1;
@@ -289,6 +294,37 @@ static int turn_apply(int encoder, int steps, int sel)
         if (sr_mode_turn(&seqrec, dir))
             state_changed = 1;
         break;
+    case R_SONGCUR: {                                // the cursor: the entries, and the place after the last
+        const int top = song.len < SONG_MAX ? song.len : SONG_MAX - 1, v = song_cur + dir;
+        if (v < 0 || v > top)
+            return 0;
+        song_cur = (uint8_t)v;
+        break;
+    }
+    case R_SONGPAT:
+    case R_SONGREP:
+    case R_SONGINS:
+    case R_SONGON: {
+        uint32_t f = irq_save();
+        int ok = 0;
+        if (r.kind == R_SONGPAT)
+            ok = song_turn_slot(&song, song_cur, dir);
+        else if (r.kind == R_SONGREP)
+            ok = song_turn_reps(&song, song_cur, dir);
+        else if (r.kind == R_SONGINS)
+            ok = dir > 0 ? song_insert(&song, song_cur) : song_delete(&song, song_cur);
+        else if (song.on != (dir > 0)) {
+            song.on = (uint8_t)(dir > 0);
+            ok = 1;
+        }
+        if (song_cur > (song.len < SONG_MAX ? song.len : SONG_MAX - 1))
+            song_cur = (uint8_t)(song.len < SONG_MAX ? song.len : SONG_MAX - 1);
+        irq_restore(f);
+        if (!ok)
+            return 0;
+        state_changed = 1;
+        break;
+    }
     case R_COUNTIN:                                  // OFF, 1 BAR, 2 BARS; no wrap at the ends
     {
         const int v = (int)countin_bars + dir;
@@ -353,7 +389,7 @@ static int knob_turned(int encoder, int steps, int sel, uint32_t now)
     r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
     kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS;
     if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION
-        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE || r.kind == R_SEQRAND || r.kind == R_COUNTIN || r.kind == R_ARP)   // the pattern has no undo yet
+        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE || r.kind == R_SEQRAND || r.kind == R_COUNTIN || r.kind == R_ARP || (r.kind >= R_SONGCUR && r.kind <= R_SONGON))   // the pattern has no undo yet
         return turn_apply(encoder, steps, sel);
     fresh = turn_begin(kind, now);
     drawn = turn_apply(encoder, steps, sel);
@@ -401,7 +437,13 @@ static void controls_poll(uint32_t now)
     for (i = 0; i < 27u; i++) {
         if (!(pressed & (1u << i)))
             continue;
-        if (panel.page == PG_SEQ) {                  // the step view: the white keys are the steps
+        if (panel.page == PG_SONG) {                 // the song page: a white key jumps to that entry
+            const int e = se_step_of_key((int)i);
+            if (e >= 0 && e <= (song.len < SONG_MAX ? song.len : SONG_MAX - 1)) {
+                song_cur = (uint8_t)e;
+                changed = 1;
+            }
+        } else if (panel.page == PG_SEQ) {           // the step view: the white keys are the steps
             seq_key(1, (int)i, scale_key(&scaling, (int)i, oct.octave));
             changed = 1;
         } else if (selected == MIDI_DRUMS) {

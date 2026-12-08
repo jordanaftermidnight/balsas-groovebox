@@ -5,6 +5,7 @@
 #ifndef VIEW_H
 #define VIEW_H
 #include "arp.h"
+#include "song.h"
 #include <stdint.h>
 
 #define COL_WHITE 0xFFFFu
@@ -338,6 +339,44 @@ static void view_seq_rec(view_t *v, int free, int state, int sync) {
     if (state)
         view_text(v, 5, c, state == 1 ? " LIVE" : " STEP");
     view_text(v, 6, view_text(v, 6, 0, "K4 SYNC "), word[sync < 0 || sync > 2 ? 1 : sync]);
+}
+
+// The song page: the chain around the cursor, six lines. playing: the entry that plays (-1 none). The cursor's line is white,
+// the others a mid grey. The place after the last entry shows as NEW.
+static void view_two(view_t *v, int row, int col, int n) {      // two digits, a leading zero
+    char t[3] = {(char)('0' + n / 10 % 10), (char)('0' + n % 10), 0};
+    view_text(v, row, col, t);
+}
+static void view_song(view_t *v, const song_t *s, int cursor, int playing) {
+    int top, r, c;
+    view_clear(v);
+    c = view_text(v, 0, 0, s->on ? "SONG ON  K4 " : "SONG OFF K4 ");
+    c = view_num(v, 0, c, s->len);
+    view_text(v, 0, c, "/16");
+    top = cursor < 3 ? 0 : cursor - 2;
+    if (top + 6 > SONG_MAX)
+        top = SONG_MAX - 6;
+    for (r = 0; r < 6; r++) {
+        const int i = top + r, row = 1 + r;
+        if (i > s->len || i >= SONG_MAX)
+            break;
+        view_text(v, row, 0, i == cursor ? "*" : " ");
+        view_two(v, row, 1, i + 1);
+        if (i == s->len) {
+            view_text(v, row, 4, "NEW");
+        } else {
+            view_text(v, row, 4, "PAT ");
+            if (s->e[i][0])
+                view_two(v, row, 8, s->e[i][0]);
+            else
+                view_text(v, row, 8, "--");
+            view_num(v, row, view_text(v, row, 11, "X"), s->e[i][1]);
+            if (i == playing)
+                view_text(v, row, 16, "PLAY");
+        }
+        v->row[row].colour = i == cursor ? COL_WHITE : 0x8410u;
+    }
+    view_text(v, 7, 0, "K1 PAT K2 X K3 +/-");
 }
 
 // The arpeggiator's page (1..3). held: the notes it holds, as names ("" none)

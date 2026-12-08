@@ -514,6 +514,39 @@ static void sc_the_chain_is_kept(int phase)
     h_poll(9000);
 }
 
+static void sc_the_song_page_builds_a_chain_with_the_knobs_and_keys(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    fm1_in.buttons |= 1u << BT_SEL;               // SEL + SEQ opens the page
+    h_press(BT_SEQ);
+    fm1_in.buttons &= ~(1u << BT_SEL);
+    h_poll(30);
+    CHECK(panel.page == PG_SONG);
+    h_turn(EN_K1, 3);                             // the place after the last: turning up adds an entry (pattern 1, then 2, 3)
+    CHECK(song.len == 1 && song.e[0][0] == 1);
+    h_turn(EN_K1, 1);
+    CHECK(song.e[0][0] == 2);
+    h_turn(EN_K1 + 1, 1);                         // K2: repeats
+    CHECK(song.e[0][1] == 2);
+    h_turn(EN_SELECT, 1);                         // the cursor to the place after the last
+    h_turn(EN_K1, 1);
+    CHECK(song.len == 2 && song.e[1][0] == 1);
+    h_turn(EN_K1 + 3, 1);                         // K4: song on
+    CHECK(song.on == 1);
+    h_key(3, 1); h_key(3, 0);                     // a white key jumps to entry 1 (key index 0 is the lowest F: the first white key)
+    h_turn(EN_K1 + 2, 1);                         // K3 right: insert a copy of the entry under the cursor
+    CHECK(song.len >= 2);
+    h_turn(EN_K1 + 2, -1);                        // K3 left: delete it
+    h_press(BT_HOME);
+    CHECK(panel.page == PG_HOME);
+    h_poll(9000);                                 // and the autosave keeps it
+    state_t s;
+    CHECK(store_load(&st_io, 0, &s) && s.song.on == 1 && s.song.len == song.len && s.song.e[0][0] == 2);
+    h_clean();
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -598,6 +631,7 @@ static const sc_t SC[] = {
     {"a_chain_skips_empty_slots_and_song_off_plays_the_pattern_as_it_is", sc_a_chain_skips_empty_slots_and_song_off_plays_the_pattern_as_it_is, 0, 0},
     {"stop_and_play_starts_the_chain_again_and_no_note_hangs", sc_stop_and_play_starts_the_chain_again_and_no_note_hangs, 0, 0},
     {"the_chain_is_kept", sc_the_chain_is_kept, 0, 0},
+    {"the_song_page_builds_a_chain_with_the_knobs_and_keys", sc_the_song_page_builds_a_chain_with_the_knobs_and_keys, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},

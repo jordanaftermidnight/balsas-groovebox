@@ -313,6 +313,16 @@ static void seq_page_knobs(void) {
         assert(is(panel_route(&p, 6, drums, 0), R_COUNTIN, 0));                  /* PRESETS: the count-in */
     }
 }
+static void song_page_knobs(void) {
+    panel_t p = home();
+    p.page = PG_SONG;
+    for (int drums = 0; drums < 2; drums++) {
+        assert(is(panel_route(&p, EN_SELECT, drums, 0), R_SONGCUR, 0) && is(panel_route(&p, 2, drums, 0), R_SONGPAT, 0));
+        assert(is(panel_route(&p, 3, drums, 0), R_SONGREP, 0) && is(panel_route(&p, 4, drums, 0), R_SONGINS, 0));
+        assert(is(panel_route(&p, 5, drums, 0), R_SONGON, 0) && panel_route(&p, EN_ALGORITHM, drums, 0).kind == R_NONE);
+        assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
+    }
+}
 static void seq_knobs_with_a_step_held(void) {
     panel_t p = home();
     panel_press(&p, BT_SEQ, 0);
@@ -429,6 +439,7 @@ int main(void) {
     seq_opens_and_closes_its_page();
     play_press_is_play_on_any_page_and_changes_none();
     seq_page_knobs();
+    song_page_knobs();
     presets_rests_on_init();
     sel_opens_the_filter_page();
     fx_opens_the_sends_and_select_walks_the_pages();

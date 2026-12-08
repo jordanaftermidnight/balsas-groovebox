@@ -343,6 +343,21 @@ static void seq_view_random(void) {
     assert(has(&v, "ALGO RANDOM 0"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
+static void the_song_page(void) {
+    view_t v; defaults();
+    song_t s; song_defaults(&s);
+    view_song(&v, &s, 0, -1);
+    assert(has(&v, "SONG OFF") && has(&v, "0/16") && has(&v, "NEW"));
+    s.on = 1; s.len = 3;
+    s.e[0][0] = 7; s.e[0][1] = 2; s.e[1][0] = 0; s.e[2][0] = 16; s.e[2][1] = 8;
+    view_song(&v, &s, 1, 2);
+    assert(has(&v, "SONG ON") && has(&v, "3/16") && has(&v, "PAT 07 X2") && has(&v, "PAT -- X1") && has(&v, "PAT 16 X8") && has(&v, "PLAY") && has(&v, "NEW"));
+    assert(v.row[2].colour == COL_WHITE && v.row[1].colour != COL_WHITE && v.row[3].colour != COL_WHITE);   /* the cursor's line is white, the rest grey */
+    s.len = SONG_MAX;                                           /* a full chain: the window follows the cursor and ends at 16 */
+    view_song(&v, &s, 15, -1);
+    assert(has(&v, "16 PAT") && !has(&v, "NEW"));
+    for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+}
 static void seq_view_rec(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
@@ -397,6 +412,7 @@ int main(void) {
     splash_has_the_name_the_version_and_the_maker_within_20_columns();
     arp_view();
     seq_view_random();
+    the_song_page();
     seq_view_detail();
     seq_view_rec();
     seq_view();

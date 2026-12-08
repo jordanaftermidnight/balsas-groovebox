@@ -92,7 +92,7 @@ static void leds_work(const led_in_t *in, leds_t *out) {
         lit |= (uint64_t)1 << BT_SAVE;
     else if (in->page == PG_GLO)
         lit |= (uint64_t)1 << BT_GLO;
-    else if (in->page == PG_SEQ)
+    else if (in->page == PG_SEQ || in->page == PG_SONG)
         lit |= (uint64_t)1 << BT_SEQ;
     if (panel_arp_page(in->page) || in->arp_on)
         lit |= (uint64_t)1 << BT_ARP;

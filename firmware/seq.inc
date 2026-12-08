@@ -16,6 +16,7 @@ static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop, 4 start with the count-in; taken by the interrupt
 static volatile uint8_t seq_running;
 // The song chain (song.h). The audio interrupt follows it from bar to bar; the main loop (songrun.inc) brings the next pattern.
+static uint8_t song_cur;                              // the song page's cursor
 static song_t song;                                   // the chain of the loaded set; the main loop edits it inside an irq_save stretch
 static songplay_t songp;                              // where the player is in it (the interrupt's)
 static volatile uint8_t song_run;                     // a chain is playing

@@ -72,6 +72,8 @@ static void view_build(view_t *v)
         }
         view_menu(v, (int)part_place_of(selected), panel.what, panel.action, panel.place, held,
                   menu_blocked(panel.what, panel.action, panel.place, pending.slot, bankpat_slot));
+    } else if (panel.page == PG_SONG) {
+        view_song(v, &song, song_cur, song_run ? songp.idx : -1);
     } else if (panel.page == PG_SEQ) {
         const int track = seq_track(), length = pattern.length[track], pages = (length + 15) / 16 > 4 ? 4 : (length + 15) / 16;
         char note[5] = "";

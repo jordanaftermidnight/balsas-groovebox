@@ -9,7 +9,7 @@
 
 // PG_SENDS .. PG_CHORUS: the four FX pages, in SELECT's order
 enum { PG_HOME, PG_ENV_AMP, PG_ENV_FILTER, PG_LFO, PG_FILTER, PG_PITCH, PG_SENDS, PG_DELAY, PG_REVERB, PG_CHORUS,
-       PG_SAVE, PG_GLO, PG_SEQ, PG_ARP_1, PG_ARP_2, PG_ARP_3 };
+       PG_SAVE, PG_GLO, PG_SEQ, PG_ARP_1, PG_ARP_2, PG_ARP_3, PG_SONG };
 // button bits and encoder numbers: docs/panel.md
 enum { BT_OCT_DOWN = 0, BT_OCT_UP = 1, BT_FX = 2, BT_SEL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
        BT_HOME = 8, BT_SAVE = 9, BT_ARP = 10, BT_SEQ = 11, BT_PLAY = 12, BT_REC = 13 };
@@ -136,7 +136,7 @@ static int save_place(const browse_t *b, const soundlist_t *l) {
     return 0;
 }
 
-enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE, R_ARP, R_SEQRAND, R_COUNTIN };
+enum { R_NONE, R_PARAM, R_PAGE, R_SOUND, R_KIT, R_DRUM, R_PLACE, R_SHAPE, R_GLOBAL, R_KIND, R_FX, R_ACTION, R_SEQ, R_STEP, R_LOCK, R_RECMODE, R_SYNC, R_SEQPAGE, R_ARP, R_SEQRAND, R_COUNTIN, R_SONGCUR, R_SONGPAT, R_SONGREP, R_SONGINS, R_SONGON };
 typedef struct { uint8_t kind; int8_t id; } route_t;             // id: SP_* for R_PARAM, D_* for R_DRUM, FX_* for R_FX
 
 static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
@@ -174,6 +174,19 @@ static route_t panel_route(const panel_t *p, int encoder, int drums, int sel) {
             r.kind = R_KIND;
         else if (encoder == EN_ALGORITHM)
             r.kind = R_ACTION;
+        return r;
+    }
+    if (p->page == PG_SONG) {                        // the song page: SELECT moves the cursor; the knobs edit its entry
+        if (encoder == EN_SELECT)
+            r.kind = R_SONGCUR;
+        else if (k == 0)
+            r.kind = R_SONGPAT;
+        else if (k == 1)
+            r.kind = R_SONGREP;
+        else if (k == 2)
+            r.kind = R_SONGINS;
+        else if (k == 3)
+            r.kind = R_SONGON;
         return r;
     }
     if (p->page == PG_SEQ) {                         // the step view
