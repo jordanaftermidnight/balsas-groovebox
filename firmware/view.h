@@ -383,6 +383,36 @@ static void view_arp(view_t *v, int list_place, int page, const arp_set_t *s, co
         view_text(v, 7, view_text(v, 7, 0, "HOLD "), held);
 }
 
+// The start screen: the name, the edition with the version (cut to what fits), the maker. The mark above it is drawn by
+// view_splash_mark: seven bars, the middle one lit.
+static void view_splash(view_t *v, const char *version) {
+    char line[VIEW_COLS + 1];
+    int n = 0, i;
+    view_clear(v);
+    view_text(v, 3, 2, "BALSAS GROOVEBOX");
+    for (const char *s = "FM-1 EDITION"; *s; s++)
+        line[n++] = *s;
+    if (version && version[0]) {
+        line[n++] = ' ';
+        line[n++] = ' ';
+        line[n++] = 'V';
+        for (i = 0; version[i] && n < VIEW_COLS; i++)
+            line[n++] = version[i];
+    }
+    line[n] = 0;
+    view_text(v, 4, 0, line);
+    v->row[4].colour = COL_GREY;
+    view_text(v, 6, 9, "BY");
+    v->row[6].colour = COL_GREY;
+    view_text(v, 7, 0, "JORDANAFTERMIDNIGHT");
+}
+static void view_splash_mark(rect_fn rect) {
+    static const uint32_t h[7] = {14, 26, 40, 58, 40, 26, 14};
+    int i;
+    for (i = 0; i < 7; i++)
+        rect(36u + (uint32_t)i * 24u, 86u - h[i], 16, h[i], i == 3 ? COL_WHITE : COL_GREY);
+}
+
 // knob: the four values of the lane's layer on show
 static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *kit, int sel) {
     static const char *const name[2][4] = {{"LEVEL", "TUNE", "DECAY", "FILTER"}, {"DRIVE", "SWEEP", "CRUNCH", "SEND"}};

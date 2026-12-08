@@ -127,6 +127,11 @@ static void go_update_mode(void)
 #include "store.inc"
 #include "upload.inc"
 #include "controls.inc"
+#ifndef FM1_VERSION
+#define FM1_VERSION "0.0.0-dev"                      // tools/build.py passes the release's version
+#endif
+#define SPLASH_MS 1200u                               // the start screen stays at least this long
+
 #ifndef FM1_HARNESS
 #include "console.inc"
 
@@ -147,6 +152,7 @@ static void app_main(void)
     hold_t hold = {0, 0};
     factory_t factory = {0, 0};
     uint8_t factory_pending = 0;
+    uint32_t splash_at = 0;
     uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
     int crash;
     {
@@ -161,6 +167,14 @@ static void app_main(void)
     seq_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, BG);
+    {                                                 // the start screen, while the rest starts up
+        static view_t splash_shown;
+        view_t splash;
+        view_splash(&splash, FM1_VERSION);
+        view_draw(&splash_shown, &splash, 1, lcd_rect, lcd_blit);
+        view_splash_mark(lcd_rect);
+        splash_at = fm1_ticks();
+    }
     controls_init();
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     drums_boot();                                     // the built-in kits
@@ -176,6 +190,11 @@ static void app_main(void)
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_lcd_backlight(1);
+    while ((fm1_ticks() - splash_at) / (1000u * FM1_TICKS_PER_US) < SPLASH_MS)   // seen for at least this long
+        fm1_wdt_feed();
+    lcd_rect(0, 0, 240, 240, BG);
+    drawn_kind = -1;
+    controls_draw();
     crash = guard_take_crash(&guard);                 // the crash tests: 'X' faults here, 'Y' in the loop below
     if (crash == CRASH_AT_BOOT)
         *(volatile uint32_t *)0 = 1;

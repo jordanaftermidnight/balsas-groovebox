@@ -32,7 +32,7 @@ static volatile float fpu_a = 1.5f, fpu_b = 3.0f;   // volatile: the sum is done
 
 static void status(void)
 {
-    puts_("gb id=" FELUCCA_ID " ");
+    puts_("gb id=" FELUCCA_ID " ver=" FM1_VERSION " ");
     putd("ms=", ms);
     puthex("btn=", fm1_in.buttons);
     puthex("keys=", fm1_in.notes);

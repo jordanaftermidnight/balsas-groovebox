@@ -27,9 +27,10 @@ APP_XIP = 0x02000120                # app.bin offset 0 in the XIP map; the SPL j
 APP_SLOT = 0x8DFBC
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
-PRODUCT = "FM-1_701"
+PRODUCT = "FM-1_70090"                 # an own number: 701 and the version digits (0.9.0)
+VERSION = "0.9.0"
 # the installer finds the unit by its port name (bsp/tools/fm1_install.py PORT_RE): the name must match it
-USB_PRODUCT = "Groovebox FM-1"
+USB_PRODUCT = "Balsas Groovebox FM-1"           # must match the installer's port pattern (fm-1)
 CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
 FPU = ["-mcpu=r3", "-mfprev1", "-ffp-contract=off"]      # the single-precision FPU; the app only
 
@@ -261,6 +262,7 @@ def main():
     ap.add_argument("source", nargs="?", default="firmware/main.c")
     ap.add_argument("--ota", type=Path, help="package this loader instead of building the BSP's")
     ap.add_argument("--product", default=PRODUCT)
+    ap.add_argument("--version", default=VERSION, help="the release's version, shown on the start screen and in the status line")
     ap.add_argument("--debug", action="store_true", help="a developer build: the console answers its test commands too")
     a = ap.parse_args()
     source = (ROOT / a.source).resolve()
@@ -269,8 +271,8 @@ def main():
     defines = []
     if source.parent == ROOT / "firmware":
         check_names(a.product, USB_PRODUCT)
-        defines = [f"-DFM1_DEBUG={1 if a.debug else 0}", f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
-                   '-DFELUCCA_USB_MANUFACTURER="Groovebox"']
+        defines = [f"-DFM1_DEBUG={1 if a.debug else 0}", f'-DFM1_VERSION="{a.version}"', f'-DFELUCCA_ID="{a.product}"', f'-DFELUCCA_USB_PRODUCT="{USB_PRODUCT}"',
+                   '-DFELUCCA_USB_MANUFACTURER="jordanaftermidnight"']
     kits = b""
     if source.parent == ROOT / "firmware":
         import make_kits
