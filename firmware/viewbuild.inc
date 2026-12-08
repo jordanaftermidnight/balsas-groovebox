@@ -196,7 +196,7 @@ static uint8_t clear_bands, slots_stale, whole_pending;
 // so that keys are read in between.
 static void controls_draw(void)
 {
-    int kind = view_shown ? 1 : 0;
+    int kind = view_shown && factory_shown <= 0 ? 1 : 0;      // the reset count is a line of the normal view, not of the sets
     if (kind != drawn_kind) {                       // another view
         drawn_kind = kind;
         if (kind) {

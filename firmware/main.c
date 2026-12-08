@@ -151,7 +151,7 @@ static void app_main(void)
 {
     hold_t hold = {0, 0};
     factory_t factory = {0, 0};
-    uint8_t factory_pending = 0;
+    uint8_t factory_pending = 0, safe_boot = 0, flash_was = 0;
     uint32_t splash_at = 0;
     uint32_t healthy = 0, shown_hold = 0, shown_dot = 0xFF;
     int crash;
@@ -178,9 +178,21 @@ static void app_main(void)
     controls_init();
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     drums_boot();                                     // the built-in kits
-    store_boot();                                     // as it was left
-    controls_draw();
     fm1_input_init();
+    {                                                 // EDIT + HOME + SAVE held at power on: start WITHOUT reading the saved data, so
+        const uint32_t all = (1u << FR_EDIT) | (1u << FR_HOME) | (1u << FR_SAVE);   // a record that stops the start can still be erased
+        uint32_t i;
+        for (i = 0; i < 40; i++)
+            fm1_input_scan();                         // polled frames, enough to debounce
+        safe_boot = fm1_in.buttons == all;
+    }
+    if (safe_boot) {
+        flash_was = flash_ok;                         // nothing may be written meanwhile: letting go reboots as usual,
+        flash_ok = 0;                                 // so nothing the person had is touched
+    } else {
+        store_boot();                                 // as it was left
+    }
+    controls_draw();
     fm1_adc_init();
     usb_start();
     clock_start(&msclock, fm1_ticks());
@@ -255,8 +267,12 @@ static void app_main(void)
             }
             if (fr == FR_GO)
                 factory_pending = 1;                  // held for 3 s: done as soon as nothing sounds (a note or the Push's clock)
+            if (safe_boot && fr == 0 && !factory_pending && !factory.holding)
+                go_reboot();                          // let go before 0: nothing was erased, start as usual
             if (factory_pending && !music_on()) {
                 factory_pending = 0;
+                if (safe_boot)
+                    flash_ok = flash_was;             // (only the reset itself writes, and then the unit restarts)
                 lcd_rect(0, 0, 240, 240, BLK);
                 factory_reset();
                 go_reboot();
