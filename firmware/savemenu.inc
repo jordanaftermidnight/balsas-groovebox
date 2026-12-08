@@ -25,6 +25,7 @@ static void slot_load(int slot, uint32_t now)
     select_part(s.selected);                         // releases keys held on the old part
     state_apply(&s);
     arps_apply(&s);
+    song_apply(&s);
     pattern_load_set(slot);
     current_slot = (uint8_t)slot;
     state_changed = 1;
@@ -72,6 +73,7 @@ static int set_action(int action, int slot, uint32_t now)
         state_init(&s, &current, &bank);
         state_apply(&s);
         arps_apply(&s);
+        song_apply(&s);
         pattern_load_packed(0, 0);
         current_slot = 0;
         step_if_changed(ST_INIT);

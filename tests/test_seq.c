@@ -331,8 +331,31 @@ static void drum_ghosts_and_dropouts(void) {
     }
     assert(ghosts > 0 && real > 0 && real < 2 * 300);
 }
+static void a_switch_ends_notes_and_locks_and_restarts_the_lanes_but_keeps_playing(void) {
+    sq_event_t ev[SQ_MAX_EVENTS];
+    fresh();
+    sq_step_t *x = note(2, 0, 60);
+    x->length = 200;                                   /* a long note, still sounding at the switch */
+    x->lock[0].id = 3; x->lock[0].value = 77;
+    pat.length[2] = 4;
+    run(0, 30);                                        /* the note is on, its lock in force */
+    assert(count(SQ_ON) == 1 && count(SQ_OFF) == 0);
+    const uint32_t tick = pl.tick;
+    int n = sq_switch(&pl, ev, SQ_MAX_EVENTS);
+    int offs = 0, unlocks = 0;
+    for (int i = 0; i < n; i++) { offs += ev[i].kind == SQ_OFF && ev[i].a == 60; unlocks += ev[i].kind == SQ_UNLOCK && ev[i].a == 3; }
+    assert(offs == 1 && unlocks == 1);
+    assert(pl.playing && pl.tick == tick);             /* the clock goes on */
+    for (int t = 0; t < SQ_TRACKS; t++) assert(pl.pos[t] == 0);
+    nseen = 0;
+    run(0, 1);
+    assert(count(SQ_ON) == 1);                         /* step 1 sounds on the very next tick */
+    sq_stop(&pl, ev, SQ_MAX_EVENTS);
+    assert(sq_switch(&pl, ev, SQ_MAX_EVENTS) == 0 && !pl.playing);   /* a stopped player is not started by it */
+}
 int main(void) {
     ghost_notes_are_picked_from_all_of_the_lanes_notes();
+    a_switch_ends_notes_and_locks_and_restarts_the_lanes_but_keeps_playing();
     random_zero_changes_nothing(); dropouts_follow_the_chance();
     ghost_notes_come_only_from_the_lanes_own_notes_and_an_empty_lane_stays_silent(); drum_ghosts_and_dropouts();
     swung_and_nudged_steps_landing_together_never_overflow_a_tick();

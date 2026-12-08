@@ -86,6 +86,7 @@ static void state_capture(state_t *s)
     s->save_wait = save_wait;
     s->rec_free = seqrec.mode;
     s->countin = countin_bars;
+    s->song = song;
     for (p = 0; p < SQ_SYNTHS; p++)
         st_copy(s->arp[p], &arps[p].set, sizeof arps[p].set);
     s->seq_sync = seq_sync;
@@ -107,6 +108,16 @@ static void arps_apply(const state_t *s)
         arp_part_off(p);
         st_copy(&arps[p].set, s->arp[p], sizeof arps[p].set);
     }
+    irq_restore(f);
+}
+
+// The song chain of a set (loading one, INIT, boot). A chain that was running is let go: the pattern goes on as it is.
+static void song_apply(const state_t *s)
+{
+    uint32_t f = irq_save();
+    song = s->song;
+    song_run = 0;
+    next_ready = 0;
     irq_restore(f);
 }
 
@@ -210,6 +221,7 @@ static void store_boot(void)                          // after midi_init (the de
     if (store_load(&st_io, 0, &s)) {
         state_apply(&s);
         arps_apply(&s);
+        song_apply(&s);
         seqrec.mode = s.rec_free;                     // the instrument's own: not part of a load or an undo
         countin_bars = s.countin;
         seq_sync = s.seq_sync;

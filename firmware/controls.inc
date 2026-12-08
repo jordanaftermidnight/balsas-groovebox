@@ -481,6 +481,8 @@ static void controls_poll(uint32_t now)
                 changed = 1;
         }
     }
+    if (song_service(now))
+        changed = 1;
     panel.rec_step = seqrec.armed && !seq_running && !ci.on;
     {
         static uint8_t was_beats;

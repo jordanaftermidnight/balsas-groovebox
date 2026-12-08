@@ -15,6 +15,22 @@ static void seq_release_locked(int track) { seq_unlock |= track >= SQ_DRUMS ? 0x
 static stepedit_t stepedit;
 static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop, 4 start with the count-in; taken by the interrupt
 static volatile uint8_t seq_running;
+// The song chain (song.h). The audio interrupt follows it from bar to bar; the main loop (songrun.inc) brings the next pattern.
+static song_t song;                                   // the chain of the loaded set; the main loop edits it inside an irq_save stretch
+static songplay_t songp;                              // where the player is in it (the interrupt's)
+static volatile uint8_t song_run;                     // a chain is playing
+static volatile uint8_t song_wait;                    // ... and waits for the main loop to bring its first pattern
+static volatile uint8_t song_want;                    // the bank slot (1..16) of that first pattern
+static volatile uint8_t song_switched;                // a pattern took over: the main loop tidies its screen state
+static volatile uint16_t song_used;                   // which bank places hold a pattern (a copy of bankpat_used for the interrupt)
+static volatile uint8_t next_ready;                   // pattern_next holds the unpacked pattern of entry next_idx
+static volatile int8_t next_idx;
+static sq_pattern_t pattern_next;                     // written by the main loop only while next_ready is 0, read by the interrupt after
+#ifdef FM1_HARNESS
+static uint32_t h_switch_tick[16];
+static int h_switches;
+#endif
+static int song_service(uint32_t now);                // songrun.inc
 static volatile uint8_t countin_bars;                 // 0 off, 1 or 2: the bars counted before a recording starts (saved; countin.h)
 static volatile countin_t ci;                          // the count itself: the audio interrupt owns it
 #ifdef FM1_HARNESS
@@ -102,9 +118,61 @@ static int seq_pull_ticks(void)
     return ticks;
 }
 
+// How long the pattern's bar is: its longest lane, in ticks (a pattern with no lane on counts four beats)
+static uint32_t pattern_bar_ticks(void)
+{
+    int t, longest = 0;
+    for (t = 0; t < SQ_TRACKS; t++)
+        if (pattern.length[t] > longest)
+            longest = pattern.length[t];
+    return longest ? (uint32_t)longest * SQ_STEP_TICKS : 4u * 96u;
+}
+
+// At the start of a tick, in the audio interrupt: if the bar is over, the next bar of the entry, or the next entry's pattern.
+static void song_bar_check(void)
+{
+    sq_event_t ev[SQ_MAX_EVENTS];
+    int another, i, slot = 0, n, k;
+    if (songp.ticks < pattern_bar_ticks())
+        return;
+    i = songplay_peek(&songp, &song, song_used, &another);
+    if (!another) {                                   // more bars of this entry: the pattern simply goes round
+        songp.left--;
+        songp.ticks = 0;
+        return;
+    }
+    songp.ticks = 0;
+    if (i < 0 || !next_ready || next_idx != i) {      // not ready, or the chain changed under us: this pattern once more
+        songp.left = 1;
+        return;
+    }
+    n = sq_switch(&player, ev, SQ_MAX_EVENTS);
+    for (k = 0; k < n; k++)
+        seq_play(&ev[k]);
+    {
+        const uint8_t *from = (const uint8_t *)&pattern_next;
+        uint8_t *to = (uint8_t *)&pattern;
+        for (k = 0; k < (int)sizeof pattern; k++)
+            to[k] = from[k];
+    }
+    songplay_bar(&songp, &song, song_used, &slot);
+    next_ready = 0;
+    song_switched = 1;
+    pattern_touched();
+#ifdef FM1_HARNESS
+    if (h_switches < 16)
+        h_switch_tick[h_switches++] = player.tick;
+#endif
+}
+
 static void seq_begin_play(void)
 {
+    const int first = songplay_begin(&songp, &song, song_used);   // a chain: the main loop brings the first pattern, then it runs
     ci.on = 0;
+    song_run = first > 0;
+    song_wait = first > 0;
+    song_want = (uint8_t)first;
+    next_ready = 0;
     sq_start(&player, audio_us | 1u);
     arps_restart();
     sq_clock_reset(&seq_clock);
@@ -125,6 +193,7 @@ static void seq_slice_run(void)
             for (i = 0; i < n; i++)
                 seq_play(&ev[i]);
             seq_running = 0;
+            song_run = song_wait = 0;
             arps_restart();
         }
         if (r == 4 && !seq_running && !ci.on && countin_bars) {       // recording: one or two bars first
@@ -140,6 +209,7 @@ static void seq_slice_run(void)
             for (i = 0; i < n; i++)
                 seq_play(&ev[i]);
             seq_running = 0;
+            song_run = song_wait = 0;
             arps_restart();                           // they count their own ticks again
         }
     }
@@ -174,11 +244,17 @@ static void seq_slice_run(void)
     if (!seq_running)
         return;
     ticks = seq_pull_ticks();
+    if (song_wait)
+        return;                                       // the chain's first pattern is on its way: no tick yet
     for (; ticks > 0; ticks--) {
         const uint32_t at = player.tick;
+        if (song_run)
+            song_bar_check();
         n = sq_tick(&player, &pattern, ev, SQ_MAX_EVENTS);
         for (i = 0; i < n; i++)
             seq_play(&ev[i]);
+        if (song_run)
+            songp.ticks++;
         arp_all_tick(at);                         // the arpeggiators count the sequencer's ticks while it runs
         seq_ticks++;
     }

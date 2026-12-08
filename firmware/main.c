@@ -128,6 +128,7 @@ static void go_update_mode(void)
 #include "store.inc"
 #include "upload.inc"
 #include "controls.inc"
+#include "songrun.inc"
 #ifndef FM1_VERSION
 #define FM1_VERSION "0.0.0-dev"                      // tools/build.py passes the release's version
 #endif

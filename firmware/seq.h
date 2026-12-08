@@ -336,6 +336,19 @@ static int sq_stop(sq_player_t *q, sq_event_t *out, int max) {
     return o.n;
 }
 
+// A new pattern takes over on a bar line (the song chain): every note off, every lock gone, every lane back at its first step,
+// and the player goes on with the same tick count. A stopped player stays stopped.
+static int sq_switch(sq_player_t *q, sq_event_t *out, int max) {
+    int t, n;
+    if (!q->playing)
+        return 0;
+    n = sq_stop(q, out, max);
+    for (t = 0; t < SQ_TRACKS; t++)
+        q->pos[t] = 0;
+    q->playing = 1;
+    return n;
+}
+
 // The ticks that fall in the next `samples` of audio at 44100 Hz: 96 a beat. Never more than one in 32 samples up to
 // 300 BPM. left: samples until the next tick starts.
 typedef struct { float left; } sq_clock_t;

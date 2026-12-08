@@ -416,6 +416,104 @@ static void sc_the_count_in_setting_is_kept(int phase)
     h_poll(9000);
 }
 
+// a bank of three patterns (notes 61, 62, 63 in places 1..3) and the chain slot -> repeats given
+static void h_song_setup(int n, const int *slot, const int *reps)
+{
+    h_blank();
+    h_boot();
+    for (int i = 0; i < 3; i++) {
+        h_make_pattern(61 + i);
+        h_save_menu_do(2, i);
+        h_poll(3000);
+    }
+    h_make_pattern(40);                           // the pattern in RAM when the chain starts: it is replaced
+    uint32_t f = irq_save();
+    song_defaults(&song);
+    song.on = 1;
+    song.len = (uint8_t)n;
+    for (int i = 0; i < n; i++) { song.e[i][0] = (uint8_t)slot[i]; song.e[i][1] = (uint8_t)reps[i]; }
+    irq_restore(f);
+}
+
+static void sc_the_chain_plays_in_order_repeats_and_loops_on_bar_lines(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 2, 3}, reps[] = {2, 1, 1};
+    h_song_setup(3, slot, reps);
+    h_flash_ops = 0;
+    h_press(BT_PLAY);
+    CHECK(seq_running);
+    h_poll(500);   CHECK(h_pattern_note() == 61);          // 120 BPM: a bar of 16 steps is 2 s
+    h_poll(2000);  CHECK(h_pattern_note() == 61);          // its second bar: no switch
+    h_poll(2000);  CHECK(h_pattern_note() == 62);
+    h_poll(2000);  CHECK(h_pattern_note() == 63);
+    h_poll(2000);  CHECK(h_pattern_note() == 61);          // round again
+    CHECK(seq_running && h_flash_ops == 0);                // only reads while it plays
+    CHECK(h_switches == 3);                                // at 4, 6 and 8 s
+    for (int i = 0; i < h_switches; i++) CHECK(h_switch_tick[i] % 384u == 0);   // each on a bar line (4 beats of 96 ticks)
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_a_chain_skips_empty_slots_and_song_off_plays_the_pattern_as_it_is(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 9, 3}, reps[] = {1, 1, 1};     // place 9 of the bank is empty
+    h_song_setup(3, slot, reps);
+    h_press(BT_PLAY);
+    h_poll(500);   CHECK(h_pattern_note() == 61);
+    h_poll(2000);  CHECK(h_pattern_note() == 63);         // the empty one is passed over
+    h_poll(2000);  CHECK(h_pattern_note() == 61);
+    h_press(BT_PLAY);
+    h_poll(300);
+    uint32_t f = irq_save();
+    song.on = 0;
+    irq_restore(f);
+    h_make_pattern(50);
+    h_press(BT_PLAY);
+    h_poll(5000);
+    CHECK(h_pattern_note() == 50 && h_switches == 2);     // no new switches: the pattern as it is
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_stop_and_play_starts_the_chain_again_and_no_note_hangs(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 2}, reps[] = {1, 1};
+    h_song_setup(2, slot, reps);
+    h_press(BT_PLAY);
+    h_poll(2500);  CHECK(h_pattern_note() == 62);
+    h_press(BT_PLAY);                                     // stop
+    h_poll(1500);
+    CHECK(!seq_running && !music_on());                   // nothing is left sounding
+    h_press(BT_PLAY);                                     // and again: from the first entry
+    h_poll(500);   CHECK(h_pattern_note() == 61);
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_the_chain_is_kept(int phase)
+{
+    if (phase == 2) {
+        h_load_flash();
+        h_boot();
+        CHECK(song.on == 1 && song.len == 2 && song.e[0][0] == 3 && song.e[0][1] == 2 && song.e[1][0] == 1);
+        h_clean();
+        return;
+    }
+    h_blank();
+    h_boot();
+    uint32_t f = irq_save();
+    song_defaults(&song);
+    song.on = 1; song.len = 2;
+    song.e[0][0] = 3; song.e[0][1] = 2; song.e[1][0] = 1;
+    irq_restore(f);
+    state_changed = 1;
+    h_turn(EN_K1, 1);                                     // a change: the autosave goes
+    h_poll(9000);
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -496,6 +594,10 @@ static const sc_t SC[] = {
     {"without_recording_or_with_the_count_off_play_starts_at_once", sc_without_recording_or_with_the_count_off_play_starts_at_once, 0, 0},
     {"keys_during_the_count_are_not_recorded", sc_keys_during_the_count_are_not_recorded, 0, 0},
     {"the_count_in_setting_is_kept", sc_the_count_in_setting_is_kept, 0, 0},
+    {"the_chain_plays_in_order_repeats_and_loops_on_bar_lines", sc_the_chain_plays_in_order_repeats_and_loops_on_bar_lines, 0, 0},
+    {"a_chain_skips_empty_slots_and_song_off_plays_the_pattern_as_it_is", sc_a_chain_skips_empty_slots_and_song_off_plays_the_pattern_as_it_is, 0, 0},
+    {"stop_and_play_starts_the_chain_again_and_no_note_hangs", sc_stop_and_play_starts_the_chain_again_and_no_note_hangs, 0, 0},
+    {"the_chain_is_kept", sc_the_chain_is_kept, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},

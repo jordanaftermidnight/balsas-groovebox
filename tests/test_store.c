@@ -57,6 +57,7 @@ static state_t sample(int k) {
     s.bpm = BPM_DEFAULT;
     s.seq_sync = SYNC_CLOCK;
     for (int p = 0; p < 5; p++) { arp_set_t d; arp_set_defaults(&d); memcpy(s.arp[p], &d, sizeof d); }
+    song_defaults(&s.song);
     return s;
 }
 static int same(const state_t *a, const state_t *b) { return !memcmp(a, b, sizeof *a); }

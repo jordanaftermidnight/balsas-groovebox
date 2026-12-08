@@ -6,6 +6,7 @@
 #define STORE_H
 #include "arp.h"
 #include "countin.h"
+#include "song.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "sounds.h"
@@ -16,7 +17,7 @@
 #define STORE_OBJECTS 9                           // 0 = autosave, 1..8 = slots
 #define STORE_SECTOR 4096u
 #define STORE_MAGIC 0x31534247u                   // "GBS1"
-#define STORE_VERSION 9u
+#define STORE_VERSION 10u
 #define STORE_DRUMS 5                             // `selected` for the drums; before version 5 it was 3
 #define SOUNDS_BASE 0xCC000u                      // two sectors, up to STORE_BASE
 #define STORE_EXT (SP_STORED - 11)                 // the sound settings added after version 3
@@ -52,6 +53,7 @@ typedef struct {
     uint8_t save_wait;                            // a SAVE press waits for: 0 notes, 1 the effects' echoes too
     uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (seqrec.h) and sync
     uint8_t arp[5][9];                            // version 9: each synth part's arpeggiator (arp_set_t)
+    song_t song;                                  // version 10: the song chain (song.h); a set carries its own
 } state_t;
 _Static_assert(sizeof(arp_set_t) == 9, "an arp setting is nine bytes");
 
@@ -112,6 +114,7 @@ static void state_defaults(state_t *s) {
     st_copy(s->fx, FX_DEFAULT, FX_COUNT);
     s->bpm = BPM_DEFAULT;
     s->seq_sync = SYNC_CLOCK;
+    song_defaults(&s->song);
     for (p = 0; p < 5; p++) {
         arp_set_t d;
         arp_set_defaults(&d);
@@ -188,6 +191,7 @@ static void state_clamp(state_t *s) {
     }
     if (s->countin > CI_MAX_BARS)
         s->countin = 0;
+    song_clamp(&s->song);
     if (s->rec_free > 3)                          // the record mode: 0 1/16, 1 free, 2 1/8, 3 1/4
         s->rec_free = 0;
     if (s->seq_sync > SYNC_START)
