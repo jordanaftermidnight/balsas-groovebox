@@ -1,0 +1,12 @@
+{
+  "comment": "An example for tools/upload_kit.py --config tools/kits.example.json MYKIT. Put your own WAV files (mono or stereo, any rate: they are converted) in samples/mykit/, named as the lanes below (an extension is added; the case does not matter). The samples are yours and are never published. 'choke': 1 on a lane stops the other lanes with the same number when it plays (a closed hat cuts an open one). The kit may be up to 100 KB.",
+  "user": [
+    {
+      "name": "MYKIT",
+      "dir": "mykit",
+      "choke": [0, 0, 1, 1, 0, 0, 0, 0],
+      "lanes": ["Kick", "Snare", "Hi Hat Closed", "Hi Hat Open", "Clap", "Tom", "Cymbal", "Rim"]
+    }
+  ],
+  "kits": []
+}

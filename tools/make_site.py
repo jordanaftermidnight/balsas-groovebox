@@ -168,7 +168,7 @@ BODY = """
 <ul><li><b>Update mode:</b> OCT- + OCT+ held 5 seconds.</li><li><b>Erase everything you saved</b> (sounds, sets, patterns): hold EDIT + HOME + SAVE while switching on, until the count reaches 0. Kits and the firmware stay.</li></ul>
 
 <h2>Under the hood</h2>
-<p>About 9,000 lines of C on the unit's two cores, one running the effects. The Balsas oscillator library is by the same author; the board support is felucca-bsp by Leo Kuroshita and contributors. Saves keep two copies and a journal, and the whole save logic runs on a computer in a simulator that cuts the power at every flash operation. The source, tests and licences (GPL-3.0-or-later and MPL-2.0) are at <a href="@REPO@">the repository</a>. It is listed on <a href="https://thefirmwarehub.com/">The Firmware Hub</a>.</p>
+<p>About 9,000 lines of C on the unit's two cores, one running the effects. The Balsas oscillator library is by the same author; the board support is felucca-bsp by Leo Kuroshita and contributors. Saves keep two copies and a journal, and the whole save logic runs on a computer in a simulator that cuts the power at every flash operation. The source, tests and licences (GPL-3.0-or-later and MPL-2.0) are at <a href="@REPO@">the repository</a>. It is made for <a href="https://thefirmwarehub.com/">The Firmware Hub</a>.</p>
 </main>
 <footer><div class="wrap">Balsas Groovebox, v@VERSION@, by jordanaftermidnight. Not made, approved or supported by M-VAVE. <a href="/balsas/">The BALSAS oscillator guide</a> &middot; <a href="@REPO@">Source</a></div></footer>
 """

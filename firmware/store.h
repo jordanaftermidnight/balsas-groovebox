@@ -222,9 +222,23 @@ static int store_check(const flash_io_t *io, uint32_t pair, int copy, store_head
     return h->crc == ~c;
 }
 
-// the newer good copy, -1 if neither is good
+// 1 = a copy with a whole header from a NEWER firmware: this pair is theirs, and is neither read nor written here, or the
+// older copy beside it would load as "the last save" and the next save would overwrite the newer record
+static int store_foreign(const flash_io_t *io, uint32_t pair) {
+    store_head_t h;
+    int copy;
+    for (copy = 0; copy < 2; copy++)
+        if (!io->read(pair + (uint32_t)copy * STORE_SECTOR, &h, STORE_HEAD) && h.magic == STORE_MAGIC &&
+            h.len <= STORE_PAYLOAD_MAX && h.version > STORE_VERSION && h.version != 0xFFFFu)
+            return 1;
+    return 0;
+}
+
+// the newer good copy, -1 if neither is good (or the pair is a newer firmware's)
 static int store_current(const flash_io_t *io, uint32_t pair, store_head_t *h) {
     store_head_t a, b;
+    if (store_foreign(io, pair))
+        return -1;
     int ga = store_check(io, pair, 0, &a), gb = store_check(io, pair, 1, &b);
     if (ga && (!gb || (int32_t)(a.seq - b.seq) > 0)) {
         *h = a;
@@ -280,7 +294,10 @@ static int store_load(const flash_io_t *io, int obj, state_t *out) {
 static int store_next(const flash_io_t *io, uint32_t pair, uint16_t version, const void *data, uint32_t len) {
     store_head_t h;
     uint32_t seq = 1;
-    int copy = store_current(io, pair, &h);
+    int copy;
+    if (store_foreign(io, pair))
+        return -4;                                // a newer firmware's record is there: not ours to overwrite
+    copy = store_current(io, pair, &h);
     if (copy >= 0)
         seq = h.seq + 1u;
     return store_write_record(io, pair, copy == 0 ? 1 : 0, version, seq, (const uint8_t *)data, len);

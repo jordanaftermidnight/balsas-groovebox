@@ -344,14 +344,15 @@ The controller messages apply to the synth parts. Effects have no MIDI controlle
 
 ## Drum kits
 
-Three kits are built in. One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory
-above it keeps the saved patterns):
+One kit is built in: BALSAS, eight sounds (kick, snare, two hats, clap, tom, cymbal, rim) that the firmware makes by code.
+One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory above it keeps the saved
+patterns). Copy `tools/kits.example.json`, put your own WAV files in `samples/<dir>/` as it says, and run:
 
 ```
-venv/bin/python tools/upload_kit.py NAME
+python3 tools/upload_kit.py --config my-kits.json NAME
 ```
 
-NAME is a kit listed in `tools/kits.json`.
+(needs the `mido` and `python-rtmidi` packages). The samples are yours; this project contains no one else's.
 
 ## If the screen says ONE CORE
 
@@ -360,15 +361,15 @@ off and, when busy, drum hits and then the quietest synth notes are dropped. Pow
 
 ## If a save fails, and starting again from nothing
 
-- **SAVE FAILED** on the bottom line means the memory refused a write. The unit tries again by itself a few times, three
-  seconds apart; if it keeps failing, your last changes are not saved: write down what matters, and report what you were doing to the project.
+- **SAVE FAILED** on the bottom line means the memory refused a write. The autosave tries again by itself a few times, three
+  seconds apart (a sound, set or bank save you asked for is not repeated: do it again); if it keeps failing, your last changes are not saved: write down what matters, and report what you were doing to the project.
 - **Power cuts** during a save cannot lose what was already saved: sounds, sets and the autosave keep two copies, and a
   pattern written to a set or the bank goes through a journal that is finished at the next start.
 - **Factory reset:** hold **EDIT + HOME + SAVE** while you switch the unit on. The screen counts 3, 2, 1 and erases
   everything you saved (sounds, sets, patterns, the autosave); let go before it reaches 0 to cancel. Kits and the firmware
   itself are not touched, and nothing else resets the saved data.
 - Going back to an earlier build of this firmware is not covered by the tests. If you do, do a factory reset afterwards: an
-  earlier build does not know the newer records, and this build ignores a record from a newer build rather than guessing.
+  earlier build does not know the newer records, and this build leaves a record from a newer build alone: it does not load it and does not write over it (SAVE FAILED shows), until a factory reset.
 
 ## Installing and recovery
 

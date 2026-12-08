@@ -291,6 +291,27 @@ static void sc_a_record_from_a_newer_firmware_is_refused(int phase)
     h_clean();
 }
 
+static void sc_a_newer_record_is_neither_loaded_nor_overwritten(int phase)
+{
+    (void)phase;
+    h_blank();
+    state_t s;
+    state_defaults(&s);
+    s.patch[2][SP_CUTOFF] = 70;
+    store_write_record(&st_io, store_pair(0), 0, STORE_VERSION, 1, (const uint8_t *)&s, sizeof s);        // an older copy that is whole
+    s.patch[2][SP_CUTOFF] = 50;
+    store_write_record(&st_io, store_pair(0), 1, STORE_VERSION + 1, 2, (const uint8_t *)&s, sizeof s);    // the newer firmware's
+    const uint32_t newer = store_pair(0) + STORE_SECTOR;
+    uint8_t before[64];
+    memcpy(before, &h_flash[newer], sizeof before);
+    h_boot();
+    CHECK(patches[2].cutoff == 90);               // neither: the older copy is not "the last save" any more
+    h_turn(EN_K1, 3);
+    h_poll(9000);                                 // the autosave tries, and must leave the newer record alone
+    CHECK(memcmp(before, &h_flash[newer], sizeof before) == 0);
+    h_clean();
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -371,6 +392,7 @@ static const sc_t SC[] = {
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},
     {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 0},
     {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 0},
+    {"a_newer_record_is_neither_loaded_nor_overwritten", sc_a_newer_record_is_neither_loaded_nor_overwritten, 0, 0},
 };
 
 static int run_child(const char *name, int phase, int param, const char *file)

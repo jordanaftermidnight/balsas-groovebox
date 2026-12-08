@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Send a kit to the unit's user slot over USB (run with venv/bin/python): upload_kit.py NAME [--slow]
 --slow takes about 20 s (to test pulling the cable).
-NAME is a kit in tools/kits.json ("user" or "kits"). Stop playing first: the unit writes only while silent."""
+NAME is a kit in a kits file ("user" or "kits"): tools/kits.json, or the one given with --config FILE (see tools/kits.example.json). Stop playing first: the unit writes only while silent."""
 import json
 import struct
 import sys
@@ -37,8 +37,11 @@ def pack7(data):
     return out
 
 
+CONFIG = ROOT / "tools" / "kits.json"
+
+
 def blob_for(name):
-    cfg = json.loads((ROOT / "tools" / "kits.json").read_text())
+    cfg = json.loads(CONFIG.read_text())
     for k in cfg.get("user", []) + cfg["kits"]:
         if k["name"].lower() == name.lower():
             files = [make_kits.find(ROOT / "samples" / k["dir"], s) for s in k["lanes"]]
@@ -46,7 +49,7 @@ def blob_for(name):
                 raise SystemExit(f"upload_kit: samples of {name} are missing in samples/{k['dir']}")
             blob = make_kits.kit_blob(k["name"], files, k["choke"])
             return blob
-    raise SystemExit(f"upload_kit: no kit named {name} in tools/kits.json")
+    raise SystemExit(f"upload_kit: no kit named {name} in {CONFIG}")
 
 
 def send(out, inp, cmd, body, tries=8):
@@ -71,9 +74,16 @@ def send(out, inp, cmd, body, tries=8):
 
 
 def main():
+    global CONFIG
     slow = "--slow" in sys.argv
     if slow:
         sys.argv.remove("--slow")
+    if "--config" in sys.argv:
+        i = sys.argv.index("--config")
+        if i + 1 >= len(sys.argv):
+            raise SystemExit(__doc__)
+        CONFIG = Path(sys.argv[i + 1]).resolve()
+        del sys.argv[i:i + 2]
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     blob = blob_for(sys.argv[1])
