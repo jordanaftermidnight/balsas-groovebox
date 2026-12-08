@@ -376,13 +376,13 @@ static void arp_view(void) {
 static void splash_has_the_name_the_version_and_the_maker_within_20_columns(void) {
     view_t v;
     view_splash(&v, "0.9.0");
-    assert(has(&v, "BALSAS GROOVEBOX") && has(&v, "FM-1 EDITION  V0.9.0") && has(&v, "JORDANAFTERMIDNIGHT") && has(&v, "BY"));
+    assert(has(&v, "BALSAS GROOVEBOX") && has(&v, "FM-1  V0.9.0") && has(&v, "JORDANAFTERMIDNIGHT") && has(&v, "BY"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
     view_splash(&v, "10.12.345-RC1");                                  /* a long version is cut, never wrapped over the next row */
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
     assert(has(&v, "BALSAS GROOVEBOX") && has(&v, "JORDANAFTERMIDNIGHT"));
     view_splash(&v, "");
-    assert(has(&v, "FM-1 EDITION"));
+    assert(has(&v, "FM-1"));
     clean();                                                            /* the mark paints each pixel once, inside the screen */
     view_splash_mark(rect);
     assert(painted > 0 && !repaints);

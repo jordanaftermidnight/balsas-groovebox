@@ -1,4 +1,4 @@
-# Balsas Groovebox, FM-1 edition
+# Balsas Groovebox
 
 *by jordanaftermidnight, version 0.9.0*
 

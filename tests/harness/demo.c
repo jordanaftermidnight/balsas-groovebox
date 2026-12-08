@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
     caption("PLAY", "PLAY and STOP, from any page");
     run_s(0.4); h_press(BT_PLAY);
     part_on(2, 69, 100); run_s(0.5); part_off(2, 69); run_s(3.6);
-    caption("", "Balsas Groovebox, FM-1 edition. jordanaftermidnight.com/balsas/fm-1");
+    caption("", "Balsas Groovebox. jordanaftermidnight.com/balsas/fm-1");
     run_s(2.4);
     fclose(caps);
 

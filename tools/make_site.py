@@ -118,10 +118,10 @@ body.fsopen{overflow:hidden}
 
 BODY = """
 <header class="hero"><div class="wrap"><div class="heroflex">
-  <img class="heroimg" src="img/splash.png" alt="The start screen: seven bars, the middle one lit, and the name Balsas Groovebox, FM-1 edition, by jordanaftermidnight" width="240" height="240">
+  <img class="heroimg" src="img/splash.png" alt="The start screen: seven bars, the middle one lit, and the name Balsas Groovebox, by jordanaftermidnight" width="240" height="240">
   <div>
     <h1>Balsas<br>Groovebox</h1>
-    <p class="sub">FM-1 edition &middot; v@VERSION@ &middot; by jordanaftermidnight</p>
+    <p class="sub">for the M-VAVE FM-1 &middot; v@VERSION@ &middot; by jordanaftermidnight</p>
     <p class="lead">A groovebox firmware for the M-VAVE FM-1: six synth parts on the Balsas oscillators, eight drum lanes, effects, a sequencer with locks and recording, an arpeggiator with chords, and a Push 3 for company. Open source.</p>
     <div class="cta"><a class="btn solid" href="@REPO@/releases/latest">Download</a><a class="btn" href="#demo">Watch</a><a class="btn" href="#panel-title">Try the panel</a><a class="btn" href="guide.html">Guide</a></div>
   </div>
@@ -170,7 +170,7 @@ BODY = """
 <h2>Under the hood</h2>
 <p>About 9,000 lines of C on the unit's two cores, one running the effects. The Balsas oscillator library is by the same author; the board support is felucca-bsp by Leo Kuroshita and contributors. Saves keep two copies and a journal, and the whole save logic runs on a computer in a simulator that cuts the power at every flash operation. The source, tests and licences (GPL-3.0-or-later and MPL-2.0) are at <a href="@REPO@">the repository</a>. It is listed on <a href="https://thefirmwarehub.com/">The Firmware Hub</a>.</p>
 </main>
-<footer><div class="wrap">Balsas Groovebox, FM-1 edition, v@VERSION@, by jordanaftermidnight. Not made, approved or supported by M-VAVE. <a href="/balsas/">The BALSAS oscillator guide</a> &middot; <a href="@REPO@">Source</a></div></footer>
+<footer><div class="wrap">Balsas Groovebox, v@VERSION@, by jordanaftermidnight. Not made, approved or supported by M-VAVE. <a href="/balsas/">The BALSAS oscillator guide</a> &middot; <a href="@REPO@">Source</a></div></footer>
 """
 
 SCRIPT = """
@@ -234,9 +234,9 @@ def build(site: Path):
     body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-            f'<title>Balsas Groovebox, FM-1 edition v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, eight drum lanes, effects, a sequencer, an arpeggiator. Open source.">'
+            f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, eight drum lanes, effects, a sequencer, an arpeggiator. Open source.">'
             '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
-            f'<meta property="og:title" content="Balsas Groovebox, FM-1 edition"><meta property="og:image" content="https://jordanaftermidnight.com/balsas/fm-1/img/poster.jpg">'
+            f'<meta property="og:title" content="Balsas Groovebox"><meta property="og:image" content="https://jordanaftermidnight.com/balsas/fm-1/img/poster.jpg">'
             f'<style>{CSS}</style></head><body class="fm">')
     (out / "index.html").write_text(head + body + f"<script>{script}</script></body></html>\n")
     # the guide, from docs/user-guide.md, in the same style
@@ -250,7 +250,7 @@ def build(site: Path):
     astro = (site / "src" / "pages" / "balsas")
     astro.mkdir(parents=True, exist_ok=True)
     page = ('---\nimport Layout from "../../layouts/Layout.astro";\nimport Footer from "../../components/Footer.astro";\n---\n'
-            f'<Layout title="Balsas Groovebox, FM-1 edition v{VERSION}" description="A groovebox firmware for the M-VAVE FM-1.">\n<div class="fm">\n'
+            f'<Layout title="Balsas Groovebox v{VERSION}" description="A groovebox firmware for the M-VAVE FM-1.">\n<div class="fm">\n'
             + body.replace("src=\"img/", "src=\"/balsas/fm-1/img/").replace("src=\"media/", "src=\"/balsas/fm-1/media/").replace("poster=\"img/", "poster=\"/balsas/fm-1/img/")
                   .replace("href=\"guide.html\"", "href=\"/balsas/fm-1/guide.html\"").replace("href=\"cheatsheet.html\"", "href=\"/balsas/fm-1/cheatsheet.html\"")
             + '\n</div>\n<Footer />\n</Layout>\n<style is:global>\n' + CSS.replace("body", "html") + '\n.fm #panel{max-width:100%}\n</style>\n'

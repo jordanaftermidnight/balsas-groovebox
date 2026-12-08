@@ -383,14 +383,14 @@ static void view_arp(view_t *v, int list_place, int page, const arp_set_t *s, co
         view_text(v, 7, view_text(v, 7, 0, "HOLD "), held);
 }
 
-// The start screen: the name, the edition with the version (cut to what fits), the maker. The mark above it is drawn by
+// The start screen: the name, FM-1 with the version (cut to what fits), the maker. The mark above it is drawn by
 // view_splash_mark: seven bars, the middle one lit.
 static void view_splash(view_t *v, const char *version) {
     char line[VIEW_COLS + 1];
     int n = 0, i;
     view_clear(v);
     view_text(v, 3, 2, "BALSAS GROOVEBOX");
-    for (const char *s = "FM-1 EDITION"; *s; s++)
+    for (const char *s = "FM-1"; *s; s++)
         line[n++] = *s;
     if (version && version[0]) {
         line[n++] = ' ';

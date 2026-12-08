@@ -107,7 +107,7 @@ def compose():
         img.paste(screen, (50, 110))
         d.rectangle([48, 108, 531, 591], outline=(38, 40, 55), width=2)
         d.text((50, 30), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
-        d.text((50, 72), "FM-1 EDITION  V0.9.0", font=f_small, fill=(139, 143, 163))
+        d.text((50, 72), "FM-1  V0.9.0", font=f_small, fill=(139, 143, 163))
         if chapter:
             d.text((W - 50 - d.textlength(chapter, font=f_mid), 36), chapter, font=f_mid, fill=(0, 212, 255))
         panel_layout.draw(d, lights, f_mid, f_small, origin=(530, 118), scale=0.94)
