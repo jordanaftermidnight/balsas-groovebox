@@ -96,7 +96,7 @@ static void view_build(view_t *v)
         }
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
-        view_seq_random(v, pattern.random);
+        view_seq_random(v, pattern.random, countin_bars);
         view_seq_rec(v, seqrec.mode, seqrec.armed ? (seq_running ? 1 : 2) : 0, seq_sync);
         if (held >= 0) {
             int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
@@ -172,6 +172,8 @@ static void view_build(view_t *v)
     }
     if (factory_shown > 0 && factory_shown < FR_GO)
         view_num(v, 7, view_text(v, 7, 0, "ERASE ALL SAVED IN "), factory_shown);
+    else if (ci.on)
+        view_count_in(v, ci_beats_left((const countin_t *)&ci));
     else if (autosave_failed_until)
         view_text(v, 7, 0, "SAVE FAILED         ");
     else if (clear_note_until)

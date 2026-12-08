@@ -186,7 +186,7 @@ static int button_pressed(int button, uint32_t now)
         if (!done)
             panel.page = PG_SAVE;                    // nothing happened: the menu stays
     } else if (r == PA_PLAY) {
-        seq_request = seq_running ? 2 : 1;           // the audio interrupt starts or stops it
+        seq_request = (seq_running || ci.on) ? 2 : seqrec.armed ? 4 : 1;   // the audio interrupt starts or stops it; recording counts in first
     } else if (r == PA_REC) {
         seqrec.armed = !seqrec.armed;
         seqrec.cursor = 0;
@@ -289,6 +289,15 @@ static int turn_apply(int encoder, int steps, int sel)
         if (sr_mode_turn(&seqrec, dir))
             state_changed = 1;
         break;
+    case R_COUNTIN:                                  // OFF, 1 BAR, 2 BARS; no wrap at the ends
+    {
+        const int v = (int)countin_bars + dir;
+        if (v >= 0 && v <= CI_MAX_BARS && v != countin_bars) {
+            countin_bars = (uint8_t)v;
+            state_changed = 1;
+        }
+        break;
+    }
     case R_KIND:
         if (panel_turn_kind(&panel, dir, drums))
             save_place_default();
@@ -344,7 +353,7 @@ static int knob_turned(int encoder, int steps, int sel, uint32_t now)
     r = panel_route(&panel, encoder, selected == MIDI_DRUMS, sel);
     kind = r.kind == R_SOUND ? ST_SOUND : ST_KNOBS;
     if (r.kind == R_NONE || r.kind == R_PAGE || r.kind == R_PLACE || r.kind == R_KIND || r.kind == R_ACTION
-        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE || r.kind == R_SEQRAND || r.kind == R_ARP)   // the pattern has no undo yet
+        || r.kind == R_SEQ || r.kind == R_STEP || r.kind == R_LOCK || r.kind == R_RECMODE || r.kind == R_SYNC || r.kind == R_SEQPAGE || r.kind == R_SEQRAND || r.kind == R_COUNTIN || r.kind == R_ARP)   // the pattern has no undo yet
         return turn_apply(encoder, steps, sel);
     fresh = turn_begin(kind, now);
     drawn = turn_apply(encoder, steps, sel);
@@ -472,7 +481,15 @@ static void controls_poll(uint32_t now)
                 changed = 1;
         }
     }
-    panel.rec_step = seqrec.armed && !seq_running;
+    panel.rec_step = seqrec.armed && !seq_running && !ci.on;
+    {
+        static uint8_t was_beats;
+        const uint8_t beats = (uint8_t)ci_beats_left((const countin_t *)&ci);
+        if (beats != was_beats) {
+            was_beats = beats;                       // the count on screen
+            changed = 1;
+        }
+    }
     {
         static uint8_t was_running;
         if (was_running && !seq_running)

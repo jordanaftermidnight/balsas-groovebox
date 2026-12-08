@@ -69,5 +69,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -o build/test_factory tests/test_
 build/test_factory
 cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_arp tests/test_arp.c
 build/test_arp
+cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_countin tests/test_countin.c
+build/test_countin
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload

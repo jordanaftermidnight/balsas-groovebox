@@ -85,6 +85,7 @@ static void state_capture(state_t *s)
     s->bpm = tempo.manual;                            // the knob's: a clocked tempo is never saved
     s->save_wait = save_wait;
     s->rec_free = seqrec.mode;
+    s->countin = countin_bars;
     for (p = 0; p < SQ_SYNTHS; p++)
         st_copy(s->arp[p], &arps[p].set, sizeof arps[p].set);
     s->seq_sync = seq_sync;
@@ -210,6 +211,7 @@ static void store_boot(void)                          // after midi_init (the de
         state_apply(&s);
         arps_apply(&s);
         seqrec.mode = s.rec_free;                     // the instrument's own: not part of a load or an undo
+        countin_bars = s.countin;
         seq_sync = s.seq_sync;
         selected = s.selected;
         current_slot = s.slot;

@@ -329,11 +329,17 @@ static void seq_view_random(void) {
     view_t v; defaults();
     view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1);
     assert(has(&v, "SELECT: STEP PAGE"));
-    view_seq_random(&v, 25);
-    assert(has(&v, "ALGO RANDOM 25") && !has(&v, "SELECT: STEP PAGE"));
-    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_random(&v, 25);
+    view_seq_random(&v, 25, 0);
+    assert(has(&v, "ALGO RANDOM 25") && !has(&v, "SELECT: STEP PAGE") && has(&v, "IN -"));
+    view_seq_random(&v, 100, 2);
+    assert(has(&v, "ALGO RANDOM 100") && has(&v, "IN 2"));
+    view_seq_random(&v, 7, 1);
+    assert(has(&v, "IN 1"));
+    view_count_in(&v, 6);
+    assert(has(&v, "COUNT-IN 6") && !has(&v, "ALGO"));
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "C3", 4); view_seq_random(&v, 25, 1);
     assert(!has(&v, "ALGO RANDOM"));                                                     /* a held step keeps the view */
-    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_random(&v, 0);
+    view_seq(&v, 3, 0, 120, 0, 0, 4, 64, 50, "", -1); view_seq_random(&v, 0, 0);
     assert(has(&v, "ALGO RANDOM 0"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }

@@ -310,7 +310,7 @@ static void seq_page_knobs(void) {
         assert(is(panel_route(&p, 2, drums, 0), R_SEQ, SQK_LENGTH) && is(panel_route(&p, 3, drums, 0), R_SEQ, SQK_SWING));
         assert(is(panel_route(&p, 4, drums, 0), R_RECMODE, 0) && is(panel_route(&p, 5, drums, 0), R_SYNC, 0));
         assert(is(panel_route(&p, 0, drums, 0), R_SEQPAGE, 0) && is(panel_route(&p, 1, drums, 0), R_SEQRAND, 0));   /* SELECT turns the step page */
-        assert(panel_route(&p, 6, drums, 0).kind == R_NONE);
+        assert(is(panel_route(&p, 6, drums, 0), R_COUNTIN, 0));                  /* PRESETS: the count-in */
     }
 }
 static void seq_knobs_with_a_step_held(void) {

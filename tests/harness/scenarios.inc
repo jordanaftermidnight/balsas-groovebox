@@ -328,6 +328,93 @@ static void sc_a_bad_pattern_load_leaves_a_pattern_too_full_to_keep(int phase)
     h_clean();
 }
 
+static void h_count_in_setup(int bars)
+{
+    h_blank();
+    h_boot();
+    h_press(BT_SEQ);                              // the step view: PRESETS is the count-in there
+    for (int i = 0; i < bars; i++)
+        h_turn(EN_PRESETS, 1);
+}
+
+static void sc_count_in_comes_before_a_recording_starts(int phase)
+{
+    (void)phase;
+    h_count_in_setup(1);
+    h_press(BT_REC);
+    h_turn(EN_K1, 2);                             // a change waiting to be saved: nothing is written during the count
+    h_press(BT_PLAY);
+    CHECK(!seq_running && ci.on);                 // counting
+    h_flash_ops = 0;
+    h_poll(1200);                                 // 120 BPM: a bar is 2 s
+    CHECK(!seq_running && ci.on && h_flash_ops == 0);
+    h_poll(1400);
+    CHECK(seq_running && !ci.on);                 // the sequencer started at the end of the bar
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_play_during_the_count_cancels_it(int phase)
+{
+    (void)phase;
+    h_count_in_setup(2);
+    h_press(BT_REC);
+    h_press(BT_PLAY);
+    CHECK(ci.on);
+    h_poll(700);
+    h_press(BT_PLAY);
+    CHECK(!ci.on && !seq_running);
+    h_poll(6000);
+    CHECK(!ci.on && !seq_running);                // and it does not start by itself later
+    h_clean();
+}
+
+static void sc_without_recording_or_with_the_count_off_play_starts_at_once(int phase)
+{
+    (void)phase;
+    h_count_in_setup(1);
+    h_press(BT_PLAY);                             // REC not armed
+    CHECK(seq_running && !ci.on);
+    h_press(BT_PLAY);
+    h_poll(200);
+    h_turn(EN_PRESETS, -1);                       // 1 -> OFF
+    h_press(BT_REC);
+    h_press(BT_PLAY);
+    CHECK(seq_running && !ci.on);
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_keys_during_the_count_are_not_recorded(int phase)
+{
+    (void)phase;
+    h_count_in_setup(1);
+    h_press(BT_REC);
+    h_press(BT_PLAY);
+    CHECK(ci.on);
+    h_key(5, 1);
+    h_key(5, 0);
+    h_press(BT_PLAY);                             // cancel
+    CHECK(!seq_running);
+    for (int t = 0; t < SQ_TRACKS; t++)
+        for (int st = 0; st < SQ_STEPS; st++)
+            if (t < SQ_SYNTHS) CHECK(pattern.synth[t][st].count == 0);
+    h_clean();
+}
+
+static void sc_the_count_in_setting_is_kept(int phase)
+{
+    if (phase == 2) {
+        h_load_flash();
+        h_boot();
+        CHECK(countin_bars == 2);
+        h_clean();
+        return;
+    }
+    h_count_in_setup(2);
+    h_poll(9000);
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -403,6 +490,11 @@ static const sc_t SC[] = {
     {"a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern", sc_a_set_save_with_a_too_full_pattern_leaves_no_stale_pattern, 0, 0},
     {"clear_and_undo_of_a_set_leave_its_pattern", sc_clear_and_undo_of_a_set_leave_its_pattern, 0, 0},
     {"a_power_cut_in_a_set_pattern_write_keeps_the_old_one", sc_a_power_cut_in_a_set_pattern_write_keeps_the_old_one, 1, 0},
+    {"count_in_comes_before_a_recording_starts", sc_count_in_comes_before_a_recording_starts, 0, 0},
+    {"play_during_the_count_cancels_it", sc_play_during_the_count_cancels_it, 0, 0},
+    {"without_recording_or_with_the_count_off_play_starts_at_once", sc_without_recording_or_with_the_count_off_play_starts_at_once, 0, 0},
+    {"keys_during_the_count_are_not_recorded", sc_keys_during_the_count_are_not_recorded, 0, 0},
+    {"the_count_in_setting_is_kept", sc_the_count_in_setting_is_kept, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},

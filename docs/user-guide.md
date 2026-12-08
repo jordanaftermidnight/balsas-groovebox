@@ -139,6 +139,13 @@ returns to the sound's own when the next step of that lane plays without that lo
 step, 1/4 every fourth) with no nudge. FREE keeps your timing as nudge. **EDIT + REC quantizes** the selected part (or
 all the drum lanes): the nudge of every step is taken out, so the pattern sits on the grid. **EDIT + SEQ** undoes it.
 
+**Count-in.** In the step view, **PRESETS** sets the count-in: **OFF**, **1 BAR** or **2 BARS** (shown as IN -, IN 1, IN 2 at
+the end of the last line). With REC armed, **PLAY** then counts the bars first (a click on every beat, a stronger one on
+the first of each bar, the screen counting the beats down) and the pattern starts at step 1 when the count ends. Keys
+played during the count are not recorded. **PLAY** again, or a panic, cancels the count. Without REC armed, or with the
+count-in off, PLAY starts at once as before, and so does a start from the Push (it has its own count). The click is the
+kit's last lane (the rim); the count follows the tempo and the MIDI clock. The setting is saved.
+
 - **While the pattern plays:** play keys on any page except the step view; each goes to the nearest step of the part (or
   the drums lane), and **how long you hold the key is the note's length** (up to two beats). Turn a knob and the setting is written as a lock on the step under the playhead, if that step is on.
 - **While stopped (step record):** REC blinks. Each key you play writes the cursor's step and moves on; the cursor

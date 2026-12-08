@@ -313,11 +313,18 @@ static void view_seq_step(view_t *v, int hit, int velocity, int length, int chan
     view_text(v, 7, 0, "K1-4 LOCK SEQ RESET");
 }
 // The pattern's randomise, for a view_seq without a held step (it takes the page hint's row)
-static void view_seq_random(view_t *v, int random) {
+// The randomise amount (ALGORITHM) and, in the last four columns, the count-in (PRESETS): IN 1, IN 2 bars, IN - off.
+static void view_seq_random(view_t *v, int random, int countin) {
     if (v->row[3].text[0] == 'S')
         return;
     view_text(v, 7, 0, "                    ");
     view_num(v, 7, view_text(v, 7, 0, "ALGO RANDOM "), random);
+    view_text(v, 7, 16, countin == 1 ? "IN 1" : countin == 2 ? "IN 2" : "IN -");
+}
+// While the count-in runs: the beats still to count, on the last line
+static void view_count_in(view_t *v, int beats) {
+    view_text(v, 7, 0, "                    ");
+    view_num(v, 7, view_text(v, 7, 0, "COUNT-IN "), beats);
 }
 // The record mode and sync, for a view_seq without a held step. free = keeps your timing, else snapped; state 0 off,
 // 1 live, 2 step; sync 0 own, 1 clock, 2 clock and start.

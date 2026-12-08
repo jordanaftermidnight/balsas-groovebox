@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
     view_menu(&v, 2, 2, AC_SAVE, 4, "A PATTERN", 0); save(dir, "save_pattern", &v);
     view_menu(&v, 2, 1, AC_CLEAR, 2, "A SET", 1); save(dir, "save_wait", &v);
     /* the sequencer */
-    view_seq(&v, 3, 1, 120, 0, 0, 4, 32, 54, "", -1); view_seq_random(&v, 20); view_seq_rec(&v, 0, 1, 1); save(dir, "seq_play", &v);
+    view_seq(&v, 3, 1, 120, 0, 0, 4, 32, 54, "", -1); view_seq_random(&v, 20, 1); view_seq_rec(&v, 0, 1, 1); save(dir, "seq_play", &v);
     view_seq(&v, 3, 0, 98, 0, 1, 4, 64, 50, "", -1); view_seq_rec(&v, 2, 0, 2); save(dir, "seq_stop", &v);
     view_seq(&v, 3, 1, 120, 0, 0, 4, 16, 50, "C3", 4);
     int id[2] = {SP_CUTOFF, SP_RESONANCE}, lv[2] = {70, 33};

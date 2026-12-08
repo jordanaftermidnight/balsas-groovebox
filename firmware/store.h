@@ -5,6 +5,7 @@
 #ifndef STORE_H
 #define STORE_H
 #include "arp.h"
+#include "countin.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "sounds.h"
@@ -32,7 +33,7 @@ enum { SYNC_OWN, SYNC_CLOCK, SYNC_START };
 typedef struct {
     uint8_t selected, slot;
     uint8_t patch[3][11];                         // gb_patch_t's fields in order
-    uint8_t rsv[5];
+    uint8_t countin, rsv[4];                      // countin (0 off, 1 or 2 bars): the instrument's own, kept where rsv was
     uint8_t kit;
     uint8_t lane[8][3];                           // level, tune, decay
     uint8_t shape[8][5];                          // sweep, filter, drive, crunch, delay send
@@ -185,6 +186,8 @@ static void state_clamp(state_t *s) {
         s->shape3[p] = param_clamp(SP_SHAPE, s->shape3[p]);
         s->edit_shape[p] = param_clamp(SP_SHAPE, s->edit_shape[p]);
     }
+    if (s->countin > CI_MAX_BARS)
+        s->countin = 0;
     if (s->rec_free > 3)                          // the record mode: 0 1/16, 1 free, 2 1/8, 3 1/4
         s->rec_free = 0;
     if (s->seq_sync > SYNC_START)
@@ -386,6 +389,7 @@ static void state_from_slot(state_t *loaded, const state_t *current) {
     st_copy(loaded->edit_send, current->edit_send, sizeof loaded->edit_send);
     loaded->save_wait = current->save_wait;     // how the instrument saves, not part of a set
     loaded->rec_free = current->rec_free;       // nor how it records and syncs
+    loaded->countin = current->countin;
     loaded->seq_sync = current->seq_sync;
     for (p = 0; p < 3; p++) {
         loaded->changed[p] = 0;
@@ -476,6 +480,7 @@ static void state_init(state_t *s, const state_t *current, const soundbank_t *ba
     s->selected = current->selected;
     s->save_wait = current->save_wait;
     s->rec_free = current->rec_free;
+    s->countin = current->countin;
     s->seq_sync = current->seq_sync;
     state_clamp(s);
 }

@@ -13,8 +13,11 @@ static volatile uint16_t seq_unlock;                  // lanes whose steps were 
 // the track the main loop has edited (0..4, or SQ_DRUMS for the eight drum lanes); call inside an irq_save stretch
 static void seq_release_locked(int track) { seq_unlock |= track >= SQ_DRUMS ? 0x1FE0u : (uint16_t)(1u << track); }
 static stepedit_t stepedit;
-static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop; taken by the interrupt
+static volatile uint8_t seq_request;                  // from the main loop: 1 start, 2 stop, 4 start with the count-in; taken by the interrupt
 static volatile uint8_t seq_running;
+static volatile uint8_t countin_bars;                 // 0 off, 1 or 2: the bars counted before a recording starts (saved; countin.h)
+static volatile countin_t ci;                          // the count itself: the audio interrupt owns it
+#define COUNT_CLICK_LANE 7                            // the kit's last lane (the rim) is the click
 static uint8_t pat_buf[PAT_PAYLOAD];                  // packed patterns on their way to or from the flash (main loop only)
 static pu_t pat_undo;                                 // the pattern before the last load, init or clear
 static volatile uint32_t pattern_edits;               // counts every change to the pattern, for the autosave
@@ -34,6 +37,7 @@ static void seq_init(void)
     sq_clear(&pattern);
     se_init(&stepedit);
     seq_running = seq_request = 0;
+    ci.on = 0;
     seqrec.cursor = seqrec.armed = seqrec.step_mode = seqrec.mode = 0;
 }
 
@@ -72,12 +76,39 @@ static int arp_note_in(int part, int note, int velocity);
 static int arp_note_out(int part, int note);
 static void arp_part_off(int part);
 static void arp_reset_part(int part);
-static int music_on(void) { return gb_active() || seq_running || arps_active(); }
+static int music_on(void) { return gb_active() || seq_running || ci.on || arps_active(); }
 // ... and effect tails: a kit upload waits for all of them (saves have their own rules, store.h)
 static int sound_busy(void) { return music_on() || gb_fx_ringing(); }
 
 static sq_follow_t seq_follow;                        // following MIDI clock: the ticks held to its clocks
 static uint8_t seq_following;
+
+// The ticks of this slice: from the tempo, or from the MIDI clock when it leads (never drifting from it)
+static int seq_pull_ticks(void)
+{
+    int ticks = sq_clock_ticks(&seq_clock, tempo_bpm(&tempo), GB_BLOCK);
+    if (tempo_external(&tempo, audio_us) && seq_sync != SYNC_OWN) {
+        if (!seq_following) {
+            sq_follow_reset(&seq_follow, tempo.clocks);
+            seq_following = 1;
+        }
+        ticks = sq_follow(&seq_follow, tempo.clocks, ticks);
+    } else {
+        seq_following = 0;
+    }
+    return ticks;
+}
+
+static void seq_begin_play(void)
+{
+    ci.on = 0;
+    sq_start(&player, audio_us | 1u);
+    arps_restart();
+    sq_clock_reset(&seq_clock);
+    lm_clear(&lockmix);
+    seq_following = 0;
+    seq_running = 1;
+}
 
 static void seq_slice_run(void)
 {
@@ -93,13 +124,14 @@ static void seq_slice_run(void)
             seq_running = 0;
             arps_restart();
         }
-        if ((r == 1 || r == 3) && !seq_running) {
-            sq_start(&player, audio_us | 1u);
-            arps_restart();
+        if (r == 4 && !seq_running && !ci.on && countin_bars) {       // recording: one or two bars first
+            ci_begin((countin_t *)&ci, countin_bars);
             sq_clock_reset(&seq_clock);
-            lm_clear(&lockmix);
             seq_following = 0;
-            seq_running = 1;
+        } else if ((r == 1 || r == 3 || r == 4) && !seq_running) {
+            seq_begin_play();                             // (also ends a count that a Push start overtakes)
+        } else if (r == 2 && ci.on) {
+            ci_cancel((countin_t *)&ci);                  // PLAY, a stop or a panic during the count
         } else if (r == 2 && seq_running) {
             n = sq_stop(&player, ev, SQ_MAX_EVENTS);
             for (i = 0; i < n; i++)
@@ -118,18 +150,23 @@ static void seq_slice_run(void)
                     seq_play(&ev[k]);
             }
     }
+    if (ci.on) {                                          // counting in: clicks on the beats, then the pattern from step 1
+        ticks = seq_pull_ticks();
+        for (; ticks > 0 && ci.on; ticks--) {
+            int click;
+            const int end = ci_tick((countin_t *)&ci, &click);
+            if (click)
+                gb_drum_hit(COUNT_CLICK_LANE, click == 2 ? 127 : 90);
+            if (end) {
+                seq_begin_play();
+                break;
+            }
+        }
+        return;
+    }
     if (!seq_running)
         return;
-    ticks = sq_clock_ticks(&seq_clock, tempo_bpm(&tempo), GB_BLOCK);
-    if (tempo_external(&tempo, audio_us) && seq_sync != SYNC_OWN) {   // MIDI clock leads: never drift from it
-        if (!seq_following) {
-            sq_follow_reset(&seq_follow, tempo.clocks);
-            seq_following = 1;
-        }
-        ticks = sq_follow(&seq_follow, tempo.clocks, ticks);
-    } else {
-        seq_following = 0;
-    }
+    ticks = seq_pull_ticks();
     for (; ticks > 0; ticks--) {
         const uint32_t at = player.tick;
         n = sq_tick(&player, &pattern, ev, SQ_MAX_EVENTS);

@@ -141,8 +141,8 @@ static struct { uint8_t live; int8_t track; uint8_t step; uint32_t t0; } rec_hol
 static void rec_key(int key, int drum, int lane, int note)
 {
     uint32_t f;
-    if (!seqrec.armed || panel.page == PG_SEQ)
-        return;
+    if (!seqrec.armed || panel.page == PG_SEQ || ci.on)
+        return;                                       // (not while counting in)
     f = irq_save();
     if (seq_running) {
         if (drum)
