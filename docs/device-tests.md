@@ -144,3 +144,4 @@
 
 | 2026-12-09 | count-in build (`build/count-in-dev.fwsc`, v0.10.0-dev, branch v0.10): installed over the old release.fwsc | the first attempt ran the OLD firmware (USB name Felucca, no count-in): the install had not been done; after the install, owner: count-in works (PRESETS in the step view, REC armed, PLAY) |
 | 2026-12-09 | factory reset gesture (EDIT + HOME + SAVE held at power on, same build) | owner: works |
+| 2026-12-09 | song chain (`build/song-dev.fwsc`, v0.10.0-dev): SEL + SEQ song page, chain, PLAY | owner: song mode works |
