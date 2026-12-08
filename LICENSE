@@ -9,6 +9,13 @@ This repository combines files under two licences. Every source file carries an 
                      LICENSES/MPL-2.0.txt. These files keep their notices and may be combined with the GPL files
                      (MPL-2.0 section 3.3: they carry no "Incompatible With Secondary Licenses" notice).
 
+How the two combine: MPL-2.0 is file by file. Its section 3.3 lets files under it be combined into a larger work under the GPL
+(a listed Secondary License), as long as no file carries the "Incompatible With Secondary Licenses" notice; none does. The files
+keep their licence and their notices, and their source is public here. The Balsas library is GPL-3.0-or-later, as the firmware's
+own files are. Apache-2.0 (two files from JieLi's SDK that come in through the BSP, and the SDK files the package builder uses)
+is compatible with GPL-3.0 one way; its text is in LICENSES/Apache-2.0.txt. `python3 tools/license_audit.py` checks the
+bookkeeping (SPDX lines, the list above, the texts, the audio rule). This is a mechanical check, not legal advice.
+
 Two projects come in as submodules and keep their own licences: bsp/ (felucca-bsp, MPL-2.0, with two Apache-2.0 files:
 see bsp/LICENSING.md and bsp/NOTICE) and balsas/ (the Balsas oscillator library, GPL-3.0). Neither is modified here.
 

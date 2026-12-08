@@ -41,6 +41,7 @@ build/test_drums
 c++ -std=c++17 -Wall -Werror -Iengine -Ibuild -o build/kitdec tests/kitdec.cpp
 python3 -I tests/test_kits.py
 python3 -I tests/test_console_gate.py
+python3 -I tools/license_audit.py
 python3 -I tests/test_synth_kit.py
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_tempo tests/test_tempo.c -lm
 build/test_tempo
