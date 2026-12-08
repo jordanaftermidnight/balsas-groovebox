@@ -6,7 +6,9 @@
 #include <stdint.h>
 
 #define SONG_MAX 16
-#define SONG_SLOTS 16                              // the pattern bank's size
+#define SONG_BANK 16                               // the pattern bank's size
+#define SONG_DEMO 4                                // the built-in demo song's patterns: slots 17 to 20 (shown D1 to D4)
+#define SONG_SLOTS (SONG_BANK + SONG_DEMO)
 #define SONG_REPS_MAX 8
 
 // The same bytes as in the state record (store.h): on, len, then (slot, repeats) for each entry.
@@ -93,7 +95,9 @@ static int song_delete(song_t *s, int i) {
 }
 
 static int song_playable(const song_t *s, int i, uint16_t used) {
-    return i >= 0 && i < s->len && s->e[i][0] >= 1 && s->e[i][0] <= SONG_SLOTS && ((used >> (s->e[i][0] - 1)) & 1u);
+    if (i < 0 || i >= s->len || s->e[i][0] < 1 || s->e[i][0] > SONG_SLOTS)
+        return 0;
+    return s->e[i][0] > SONG_BANK || ((used >> (s->e[i][0] - 1)) & 1u);       // the demo's are always there
 }
 
 // The next entry after `from` (-1: the first) that has a pattern in the bank, going round; -1 if none does.

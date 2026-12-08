@@ -52,6 +52,7 @@
 #include "reset_gesture.h"
 #include "seqrec.h"
 #include "countin.h"
+#include "demosong.h"
 #include "patpack.h"
 #include "patundo.h"
 #include "patstore.h"

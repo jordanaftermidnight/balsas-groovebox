@@ -145,6 +145,44 @@ static int edit_function(int key, uint32_t now)
     return 1;
 }
 
+// The demo song: the chain of demosong.h, its tempo, the BALSAS-made 8BIT kit if there is one, and a few settings for the
+// bass, the lead and the chords (one undo step). Called on the song page with an empty chain.
+static void song_load_demo(uint32_t now)
+{
+    uint32_t f;
+    unsigned k, i;
+    int fresh = turn_begin(ST_KNOBS, now);
+    patch_change(0, SP_CUTOFF, 70);
+    patch_change(0, SP_RESONANCE, 45);
+    patch_change(0, SP_DECAY, 50);
+    patch_change(0, SP_SUSTAIN, 60);
+    patch_change(1, SP_CUTOFF, 104);
+    patch_change(1, SP_DECAY, 40);
+    patch_change(1, SP_SUSTAIN, 30);
+    patch_change(1, SP_SEND_DELAY, 40);
+    patch_change(2, SP_CUTOFF, 84);
+    patch_change(2, SP_DECAY, 45);
+    patch_change(2, SP_SUSTAIN, 20);
+    turn_done(ST_KNOBS, fresh, now);
+    for (k = 0; k < kit_count; k++) {                // the kit named 8BIT, when it is among them
+        const char *n = kit_ptr[k]->name;
+        if (n[0] == '8' && n[1] == 'B' && n[2] == 'I' && n[3] == 'T' && !n[4])
+            kit_select((int)k);
+    }
+    f = irq_save();
+    tempo_set(&tempo, DEMO_TEMPO);
+    song_defaults(&song);
+    for (i = 0; i < DEMO_CHAIN_LEN; i++) {
+        song.e[i][0] = (uint8_t)(SONG_BANK + DEMO_CHAIN[i][0]);
+        song.e[i][1] = DEMO_CHAIN[i][1];
+    }
+    song.len = DEMO_CHAIN_LEN;
+    song.on = 1;
+    song_cur = 0;
+    irq_restore(f);
+    state_changed = 1;
+}
+
 static int button_pressed(int button, uint32_t now)
 {
     int r;
@@ -306,11 +344,13 @@ static int turn_apply(int encoder, int steps, int sel)
     case R_SONGINS:
     case R_SONGON: {
         uint32_t f = irq_save();
-        int ok = 0;
+        int ok = 0, demo_now = 0;
         if (r.kind == R_SONGPAT)
             ok = song_turn_slot(&song, song_cur, dir);
         else if (r.kind == R_SONGREP)
             ok = song_turn_reps(&song, song_cur, dir);
+        else if (r.kind == R_SONGINS && dir > 0 && song.len == 0)
+            demo_now = 1;                            // an empty chain: K3 right brings the demo song
         else if (r.kind == R_SONGINS)
             ok = dir > 0 ? song_insert(&song, song_cur) : song_delete(&song, song_cur);
         else if (song.on != (dir > 0)) {
@@ -320,6 +360,10 @@ static int turn_apply(int encoder, int steps, int sel)
         if (song_cur > (song.len < SONG_MAX ? song.len : SONG_MAX - 1))
             song_cur = (uint8_t)(song.len < SONG_MAX ? song.len : SONG_MAX - 1);
         irq_restore(f);
+        if (demo_now) {
+            song_load_demo(ms);
+            break;
+        }
         if (!ok)
             return 0;
         state_changed = 1;

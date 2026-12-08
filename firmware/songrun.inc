@@ -2,11 +2,47 @@
 // The song chain, the main loop's part (seq.inc has the audio interrupt's): bring the first pattern when a chain starts, and
 // the next one while the current one plays, from the pattern bank (only reads: nothing is written while a chain plays).
 // Returns 1 when the screen should be drawn again.
+// One of the demo song's patterns (0..3), built from the tables in demosong.h
+static void demo_pattern(int n, sq_pattern_t *p)
+{
+    uint32_t i;
+    int t;
+    sq_clear(p);
+    for (t = 0; t < SQ_TRACKS; t++)
+        p->length[t] = 16;
+    p->swing = 54;
+    for (i = 0; i < sizeof DEMO_HITS / sizeof DEMO_HITS[0]; i++)
+        if (DEMO_HITS[i].pat == n)
+            p->drum[DEMO_HITS[i].step][DEMO_HITS[i].lane].velocity = DEMO_HITS[i].vel;
+    for (i = 0; i < sizeof DEMO_NOTES / sizeof DEMO_NOTES[0]; i++)
+        if (DEMO_NOTES[i].pat == n) {
+            sq_step_t *x = &p->synth[DEMO_NOTES[i].track][DEMO_NOTES[i].step];
+            if (x->count < SQ_NOTES)
+                x->note[x->count++] = DEMO_NOTES[i].note;
+            x->velocity = DEMO_NOTES[i].vel;
+            x->length = DEMO_NOTES[i].len;
+        }
+}
+
+// The pattern of a chain slot into dst: a bank place (1..16, from the flash) or a demo pattern (17..20). 1 = done
+static int song_read_slot(int slot, sq_pattern_t *dst)
+{
+    int n;
+    if (slot > SONG_BANK && slot <= SONG_SLOTS) {
+        demo_pattern(slot - SONG_BANK - 1, dst);
+        return 1;
+    }
+    if (!flash_ok || slot < 1 || slot > SONG_BANK)
+        return 0;
+    n = pat_read(&st_io, PAT_BANK1 + slot - 1, pat_buf, (int)sizeof pat_buf);
+    return n > 0 && pp_unpack(dst, pat_buf, n);
+}
+
 static int song_service(uint32_t now)
 {
     static uint32_t retry_at;
     static int8_t shown_idx = -2;
-    int changed = 0, n, another, i;
+    int changed = 0, another, i;
     uint32_t f;
     song_used = bankpat_used;
     if (song_switched) {                              // a pattern took over, in the interrupt
@@ -26,9 +62,7 @@ static int song_service(uint32_t now)
         return changed;
     }
     if (song_wait) {                                  // the first pattern of the chain
-        n = flash_ok && song_want >= 1 && song_want <= SONG_SLOTS ?
-            pat_read(&st_io, PAT_BANK1 + song_want - 1, pat_buf, (int)sizeof pat_buf) : 0;
-        if (n > 0 && pp_unpack(&pattern_next, pat_buf, n)) {
+        if (song_read_slot(song_want, &pattern_next)) {
             const uint8_t *from = (const uint8_t *)&pattern_next;
             uint8_t *to = (uint8_t *)&pattern;
             uint32_t k;
@@ -44,13 +78,12 @@ static int song_service(uint32_t now)
             song_run = song_wait = 0;                 // it could not be read: the pattern as it is, no chain
         }
         changed = 1;
-    } else if (!next_ready && now >= retry_at && flash_ok) {    // the one after this entry's bars
+    } else if (!next_ready && now >= retry_at) {    // the one after this entry's bars
         f = irq_save();
         i = songplay_peek(&songp, &song, song_used, &another);
         irq_restore(f);
         if (another && i >= 0) {
-            n = pat_read(&st_io, PAT_BANK1 + song.e[i][0] - 1, pat_buf, (int)sizeof pat_buf);
-            if (n > 0 && pp_unpack(&pattern_next, pat_buf, n)) {
+            if (song_read_slot(song.e[i][0], &pattern_next)) {
                 next_idx = (int8_t)i;
                 next_ready = 1;
             } else {

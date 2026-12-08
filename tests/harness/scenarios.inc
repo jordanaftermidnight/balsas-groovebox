@@ -547,6 +547,43 @@ static void sc_the_song_page_builds_a_chain_with_the_knobs_and_keys(int phase)
     h_clean();
 }
 
+static void sc_the_demo_song_loads_from_an_empty_chain_and_plays_round(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    for (int n = 0; n < DEMO_PATTERNS; n++) {      // every demo pattern: drums, a bass, lengths, and nothing out of range
+        sq_pattern_t p;
+        demo_pattern(n, &p);
+        int hits = 0, notes = 0;
+        for (int st = 0; st < SQ_STEPS; st++) {
+            for (int l = 0; l < SQ_LANES; l++) { CHECK(p.drum[st][l].velocity <= 127); hits += p.drum[st][l].velocity > 0; }
+            for (int t = 0; t < SQ_SYNTHS; t++) { CHECK(p.synth[t][st].count <= SQ_NOTES); for (int k = 0; k < p.synth[t][st].count; k++) { CHECK(p.synth[t][st].note[k] < 128); notes++; } }
+        }
+        CHECK(hits >= 3 && notes >= 3 && p.length[0] == 16 && p.length[SQ_DRUMS] == 16);
+    }
+    fm1_in.buttons |= 1u << BT_SEL;
+    h_press(BT_SEQ);
+    fm1_in.buttons &= ~(1u << BT_SEL);
+    h_poll(30);
+    CHECK(panel.page == PG_SONG && song.len == 0);
+    h_turn(EN_K1 + 2, 1);                          // K3 right on the empty chain: the demo song
+    CHECK(song.len == DEMO_CHAIN_LEN && song.on == 1 && song.e[0][0] == SONG_BANK + 1);
+    CHECK((int)(tempo_bpm(&tempo) + 0.5f) == DEMO_TEMPO);
+    h_press(BT_HOME);
+    h_flash_ops = 0;
+    h_press(BT_PLAY);
+    h_poll(500);
+    CHECK(seq_running && pattern.drum[0][0].velocity > 0 && pattern.synth[0][0].count == 1);   // D1 plays: a kick and the bass on step 1
+    h_poll(16000);                                  // about nine bars: all six entries and round again
+    CHECK(h_switches >= 5 && seq_running && h_flash_ops == 0);
+    for (int i = 0; i < h_switches; i++) CHECK(h_switch_tick[i] % 384u == 0);
+    h_press(BT_PLAY);
+    h_poll(1500);
+    CHECK(!music_on());
+    h_clean();
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -632,6 +669,7 @@ static const sc_t SC[] = {
     {"stop_and_play_starts_the_chain_again_and_no_note_hangs", sc_stop_and_play_starts_the_chain_again_and_no_note_hangs, 0, 0},
     {"the_chain_is_kept", sc_the_chain_is_kept, 0, 0},
     {"the_song_page_builds_a_chain_with_the_knobs_and_keys", sc_the_song_page_builds_a_chain_with_the_knobs_and_keys, 0, 0},
+    {"the_demo_song_loads_from_an_empty_chain_and_plays_round", sc_the_demo_song_loads_from_an_empty_chain_and_plays_round, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},

@@ -366,7 +366,10 @@ static void view_song(view_t *v, const song_t *s, int cursor, int playing) {
             view_text(v, row, 4, "NEW");
         } else {
             view_text(v, row, 4, "PAT ");
-            if (s->e[i][0])
+            if (s->e[i][0] > SONG_BANK) {
+                char d[3] = {'D', (char)('0' + s->e[i][0] - SONG_BANK), 0};
+                view_text(v, row, 8, d);
+            } else if (s->e[i][0])
                 view_two(v, row, 8, s->e[i][0]);
             else
                 view_text(v, row, 8, "--");
@@ -376,6 +379,8 @@ static void view_song(view_t *v, const song_t *s, int cursor, int playing) {
         }
         v->row[row].colour = i == cursor ? COL_WHITE : 0x8410u;
     }
+    if (!s->len)
+        view_text(v, 3, 4, "K3 RIGHT: DEMO");
     view_text(v, 7, 0, "K1 PAT K2 X K3 +/-");
 }
 
