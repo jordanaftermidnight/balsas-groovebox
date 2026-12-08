@@ -142,6 +142,11 @@ BODY = """
 </ul>
 <div class="shots">@SHOTS@</div>
 
+<h2 id="play">Play it without a unit</h2>
+<p>The FM-1 emulator by Joakim Eriksson runs a firmware package unchanged, in the browser, on your computer, and as an AU, VST3 or CLAP plugin in your DAW. Open this firmware in it:</p>
+<div class="cta"><a class="btn solid" href="https://joakimeriksson.github.io/fm1-emu/?package=@PACKAGE_URL@&amp;name=Balsas%20Groovebox">Play in the browser</a><a class="btn" href="https://github.com/joakimeriksson/fm1-emu/releases">Emulator and plugin downloads</a></div>
+<p>In the plugin, choose <i>Load firmware</i> and pick <code>balsas-groovebox-@VERSION@.fwsc</code>. Play with the computer keyboard, the mouse or a MIDI keyboard. I have not yet run this firmware in the emulator myself, so if something looks wrong there, <a href="@REPO@/issues">tell me</a>: the emulator is a model of the unit, not the unit.</p>
+
 <h2>Install</h2>
 <div class="warn"><b>It replaces the firmware M-VAVE ships.</b> Back up your unit first, and know the way back: update mode is OCT- and OCT+ held for 5 seconds, and a firmware that crashes twice at start puts the unit there by itself. To return to M-VAVE's firmware you need M-VAVE's own firmware file, which this project does not provide. This version is tested on one unit.</div>
 <ol>
@@ -205,10 +210,13 @@ def build(site: Path):
     for f in ("balsas-groovebox-demo.mp4", "balsas-groovebox-demo.mp3", "keys.mp3", "drums.mp3", "sequencer.mp3", "arp.mp3", "effects.mp3"):
         shutil.copy(media / f, out / "media" / f)
     shutil.copy(ROOT / "docs" / "cheatsheet.html", out / "cheatsheet.html")
+    pkg = ROOT / "build" / f"balsas-groovebox-{VERSION}-public.fwsc"
+    if pkg.exists():                                   # the package the emulator page fetches (it needs CORS: the site's vercel.json)
+        shutil.copy(pkg, out / "media" / f"balsas-groovebox-{VERSION}.fwsc")
     chapters = "".join(f'<div><b class="mono">{n}</b><audio controls preload="none" src="media/{n.lower()}.mp3"></audio></div>'
                        for n in ("KEYS", "DRUMS", "SEQUENCER", "ARP", "EFFECTS"))
     shots = "".join(f'<figure><img src="img/{n}.png" alt="{t}" loading="lazy"><figcaption><b>{t}</b>{c}</figcaption></figure>' for n, t, c in SCREENS)
-    body = (BODY.replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
+    body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>Balsas Groovebox, FM-1 edition v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, eight drum lanes, effects, a sequencer, an arpeggiator. Open source.">'
