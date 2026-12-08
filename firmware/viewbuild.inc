@@ -97,7 +97,7 @@ static void view_build(view_t *v)
         view_seq(v, (int)part_place_of(selected), seq_running, (int)(tempo_bpm(&tempo) + 0.5f), stepedit.lane,
                  stepedit.page, pages < 1 ? 1 : pages, length, pattern.swing, note, held);
         view_seq_random(v, pattern.random, countin_bars);
-        view_seq_rec(v, seqrec.mode, seqrec.armed ? (seq_running ? 1 : 2) : 0, seq_sync);
+        view_seq_rec(v, seqrec.mode, seqrec.armed ? (seq_running || ci.on ? 1 : 2) : 0, seq_sync);
         if (held >= 0) {
             int id[SQ_LOCKS], val[SQ_LOCKS], n = 0, j;
             if (track == SQ_DRUMS) {

@@ -350,6 +350,7 @@ static void sc_count_in_comes_before_a_recording_starts(int phase)
     CHECK(!seq_running && ci.on && h_flash_ops == 0);
     h_poll(1400);
     CHECK(seq_running && !ci.on);                 // the sequencer started at the end of the bar
+    CHECK(h_clicks[1] == 1 && h_clicks[0] == 3);  // four clicks: the first of the bar stronger
     h_press(BT_PLAY);
     h_clean();
 }

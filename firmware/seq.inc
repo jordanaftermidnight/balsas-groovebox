@@ -17,6 +17,9 @@ static volatile uint8_t seq_request;                  // from the main loop: 1 s
 static volatile uint8_t seq_running;
 static volatile uint8_t countin_bars;                 // 0 off, 1 or 2: the bars counted before a recording starts (saved; countin.h)
 static volatile countin_t ci;                          // the count itself: the audio interrupt owns it
+#ifdef FM1_HARNESS
+static uint32_t h_clicks[2];
+#endif
 #define COUNT_CLICK_LANE 7                            // the kit's last lane (the rim) is the click
 static uint8_t pat_buf[PAT_PAYLOAD];                  // packed patterns on their way to or from the flash (main loop only)
 static pu_t pat_undo;                                 // the pattern before the last load, init or clear
@@ -155,8 +158,12 @@ static void seq_slice_run(void)
         for (; ticks > 0 && ci.on; ticks--) {
             int click;
             const int end = ci_tick((countin_t *)&ci, &click);
-            if (click)
+            if (click) {
                 gb_drum_hit(COUNT_CLICK_LANE, click == 2 ? 127 : 90);
+#ifdef FM1_HARNESS
+                h_clicks[click - 1]++;                  // the host tests count them
+#endif
+            }
             if (end) {
                 seq_begin_play();
                 break;

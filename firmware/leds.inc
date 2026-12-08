@@ -28,7 +28,7 @@ static void leds_poll(void)
     in.steps = se_lights(&stepedit, &pattern, seq_track());
     in.valid = se_valid(&stepedit, &pattern, seq_track());
     in.arp_on = selected != MIDI_DRUMS && selected < SQ_SYNTHS && arps[selected].set.mode != AM_OFF;
-    in.rec = seqrec.armed ? (uint8_t)(seq_running ? 1 : 2) : 0;
+    in.rec = seqrec.armed ? (uint8_t)(seq_running || ci.on ? 1 : 2) : 0;
     in.cursor_plus1 = 0;
     if (in.rec == 2) {
         const int at = (int)seqrec.cursor - stepedit.page * 16;
