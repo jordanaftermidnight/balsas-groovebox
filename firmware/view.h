@@ -409,7 +409,7 @@ static void view_splash_mark(rect_fn rect) {
     static const uint32_t h[7] = {14, 26, 40, 58, 40, 26, 14};
     int i;
     for (i = 0; i < 7; i++)
-        rect(36u + (uint32_t)i * 24u, 86u - h[i], 16, h[i], i == 3 ? COL_WHITE : COL_GREY);
+        rect(36u + (uint32_t)i * 24u, 86u - h[i], 16, h[i], i == 3 ? COL_WHITE : 0x8410u);   // the side bars mid grey, so they show
 }
 
 // knob: the four values of the lane's layer on show
