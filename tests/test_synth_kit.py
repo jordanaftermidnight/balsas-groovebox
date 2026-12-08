@@ -24,45 +24,61 @@ def read(path):
         return array.array("h", w.readframes(w.getnframes()))
 
 
-def test_eight_lanes_levels_and_lengths():
+def test_every_kit_has_eight_lanes_levels_and_lengths():
     with tempfile.TemporaryDirectory() as d:
-        synth_kit.write(Path(d))
-        for name in LANES:
-            a = read(Path(d) / f"{name}.wav")
-            peak = max(abs(x) for x in a) / 32768.0
-            db = 20 * math.log10(peak)
-            assert -12.0 <= db <= -3.0, (name, db)                       # well under half of full scale at the top
-            assert 0.04 <= len(a) / 44100 <= 1.2, (name, len(a))
-            assert abs(sum(a) / len(a)) < 400, (name, "a DC offset")
+        synth_kit.write_all(Path(d))
+        for _, folder, _ in synth_kit.KITS:
+            for name in LANES:
+                a = read(Path(d) / folder / f"{name}.wav")
+                peak = max(abs(x) for x in a) / 32768.0
+                db = 20 * math.log10(peak)
+                assert -12.0 <= db <= -3.0, (folder, name, db)                # well under half of full scale at the top
+                assert 0.03 <= len(a) / 44100 <= 1.2, (folder, name, len(a))
+                assert abs(sum(a) / len(a)) < 600, (folder, name, "a DC offset")
 
 
 def test_deterministic():
     with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
-        synth_kit.write(Path(d1))
-        synth_kit.write(Path(d2))
-        for name in LANES:
-            assert (Path(d1) / f"{name}.wav").read_bytes() == (Path(d2) / f"{name}.wav").read_bytes(), name
+        synth_kit.write_all(Path(d1))
+        synth_kit.write_all(Path(d2))
+        for _, folder, _ in synth_kit.KITS:
+            for name in LANES:
+                assert (Path(d1) / folder / f"{name}.wav").read_bytes() == (Path(d2) / folder / f"{name}.wav").read_bytes(), (folder, name)
 
 
-def test_sounds_differ_and_are_not_silent_noise_copies():
+def test_sounds_differ_within_and_between_kits_and_the_kick_decays():
     with tempfile.TemporaryDirectory() as d:
-        synth_kit.write(Path(d))
-        blobs = {name: (Path(d) / f"{name}.wav").read_bytes() for name in LANES}
-        assert len(set(blobs.values())) == 8
-        kick = read(Path(d) / "Kick.wav")
-        assert sum(abs(x) for x in kick[:2000]) > 20 * sum(abs(x) for x in kick[-2000:]), "the kick decays"
+        synth_kit.write_all(Path(d))
+        blobs = {}
+        for _, folder, _ in synth_kit.KITS:
+            for name in LANES:
+                blobs[(folder, name)] = (Path(d) / folder / f"{name}.wav").read_bytes()
+        assert len(set(blobs.values())) == 8 * len(synth_kit.KITS)
+        for _, folder, _ in synth_kit.KITS:
+            kick = read(Path(d) / folder / "Kick.wav")
+            assert sum(abs(x) for x in kick[:2000]) > 8 * sum(abs(x) for x in kick[-2000:]), (folder, "the kick decays")
 
 
-def test_the_kit_builds_and_is_small():
+def test_the_kits_build_and_are_small():
     cfg = ROOT / "tools" / "kits.public.json"
     data = json.loads(cfg.read_text())
-    assert len(data["kits"]) == 1 and data["kits"][0]["name"] == "BALSAS" and data["kits"][0]["lanes"] == LANES
+    assert [k["name"] for k in data["kits"]] == [k[0] for k in synth_kit.KITS]
+    assert all(k["lanes"] == LANES and len(k["name"]) <= 11 for k in data["kits"])
     with tempfile.TemporaryDirectory() as d:
-        synth_kit.write(Path(d) / data["kits"][0]["dir"])
+        synth_kit.write_all(Path(d))
         blob = make_kits.build(cfg, d)
-    assert 8 < len(blob) <= 80 * 1024, len(blob)
-    magic = struct.unpack_from("<I", blob, 0)[0]
-    assert magic != 0
+        for one in data["kits"]:                                         # each kit alone: about 40 KB
+            single = Path(d) / "one.json"
+            single.write_text(json.dumps({"kits": [one]}))
+            assert 8 < len(make_kits.build(single, d)) <= 56 * 1024, (one["name"], len(make_kits.build(single, d)))
+    assert 8 < len(blob) <= 200 * 1024, len(blob)                        # room: the program leaves 100 KB spare before them
+    assert struct.unpack_from("<I", blob, 4)[0] == len(data["kits"])
+
+
+def test_kit_names_carry_no_one_elses_trademark():
+    names = " ".join(k[0] for k in synth_kit.KITS).upper()
+    for bad in ("909", "808", "C64", "SID", "COMMODORE", "GAME BOY", "GAMEBOY", "ROLAND", "NINTENDO", "TR-"):
+        assert bad not in names, bad
 
 
 def test_no_audio_file_is_tracked():

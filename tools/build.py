@@ -280,7 +280,7 @@ def main():
         OUT.mkdir(parents=True, exist_ok=True)
         if a.public:                                  # nothing of anyone else: the kit is made by code
             import synth_kit
-            synth_kit.write(OUT / "synth_samples" / "balsas")
+            synth_kit.write_all(OUT / "synth_samples")
             kits = make_kits.build(ROOT / "tools" / "kits.public.json", OUT / "synth_samples")
         else:
             if not (ROOT / "tools" / "kits.json").is_file():
