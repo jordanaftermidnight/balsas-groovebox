@@ -349,9 +349,42 @@ Notes arrive on the channels in the Parts table. Drums take notes 36 to 43 (kick
 
 The controller messages apply to the synth parts. Effects have no MIDI controllers yet.
 
+## The song chain
+
+A chain plays patterns one after another: a verse, a chorus, in order, each for as many bars as you set, round and round.
+The patterns come from the pattern bank (the 16 places of SAVE, SELECT on PATTERN), and four more are built in (D1 to D4,
+the demo song's).
+
+**SEL + SEQ** opens the song page (HOME, or SEL + SEQ again, leaves it). It lists the chain around the cursor, the cursor's
+line white and the others grey: `01 PAT 03 X2` is entry 1, bank pattern 3, two bars. The last line of the list, NEW, is
+the place after the last entry.
+
+| Control | Does |
+|---|---|
+| SELECT, or a white key | move the cursor to an entry |
+| K1 | the pattern of the entry: 1 to 16 (the bank), D1 to D4 (the demo), or `--` for none. On NEW, turning up adds an entry |
+| K2 | how many bars (1 to 8) |
+| K3 | right: insert a copy of the entry; left: delete it. With an empty chain, K3 to the right brings the **demo song** |
+| K4 | the song ON or OFF |
+
+With the song ON, **PLAY** starts the chain from its first entry (after the count-in when recording). The pattern changes
+on the bar line (the longest lane of the pattern sets the bar), with no gap, and the notes of the old pattern end. An entry
+whose bank place is empty is passed over; if none can be played, PLAY plays the pattern as it is. **STOP** ends the song and
+the next PLAY starts at entry 1. The pattern on the step view is the one playing; what you edit there is not written back to
+the bank, so the next round brings the bank's version again (SAVE it to the bank to keep it). The chain is saved with a set
+and with the autosave; loading a set that has no chain (from an earlier version) leaves the chain empty and off. A set loaded
+while the chain plays lets it go: the pattern goes on, and the new chain starts at the next PLAY.
+
+**The demo song** is an old-console-game breakbeat at 134 BPM in four patterns: D1 the beat, D2 the break, D3 the tune, D4
+the drop. K3 to the right on an empty chain sets the chain, the tempo, the 8BIT kit (when present) and a few sound
+settings for parts 2 to 4 (one undo step), and turns the song on; then press PLAY.
+
 ## Drum kits
 
-One kit is built in: BALSAS, eight sounds (kick, snare, two hats, clap, tom, cymbal, rim) that the firmware makes by code.
+Four kits are built in, all made by code (no recordings): **BALSAS** (the first), **CLUB** (in the manner of a classic analogue
+drum machine), **8BIT** (a home computer's sound chip: pulse and triangle, noise, bit-crushed) and **PIXEL** (a pocket
+console: 4-bit volume in steps, jumping pitch). Each has the same eight lanes: kick, snare, closed hat, open hat, clap, tom,
+cymbal, rim. On the drum page, PRESETS chooses the kit.
 One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory above it keeps the saved
 patterns). Copy `tools/kits.example.json`, put your own WAV files in `samples/<dir>/` as it says, and run:
 

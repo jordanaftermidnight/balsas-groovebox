@@ -32,7 +32,7 @@ def run(cmd, **kw):
     subprocess.run(cmd, check=True, **kw)
 
 
-def build_demo():
+def build_demo(mode=""):
     """the host demo: the public kit, the real firmware wiring, real engine"""
     bal = ROOT / "balsas" / "core" / "src"
     BUILD.mkdir(exist_ok=True)
@@ -47,7 +47,7 @@ def build_demo():
     run(["c++", "-o", "build/demo", "build/demo_app.o", *objs], cwd=ROOT)
     if (BUILD / "demo_out").exists():
         run(["rm", "-rf", str(BUILD / "demo_out")])
-    run([str(BUILD / "demo"), str(BUILD / "demo_out"), str(kits)], cwd=ROOT)
+    run([str(BUILD / "demo"), str(BUILD / "demo_out"), str(kits)] + ([mode] if mode else []), cwd=ROOT)
 
 
 def font(size):
@@ -120,26 +120,28 @@ def compose():
     return n
 
 
-def encode(n):
+def encode(n, mode=""):
     norm = OUT / "audio_norm.wav"
     g = normalise(BUILD / "demo_out" / "audio.wav", norm)
     fps = 1.0 / FRAME_S
-    mp4 = OUT / "balsas-groovebox-demo.mp4"
+    name = "balsas-groovebox-demo-song" if mode else "balsas-groovebox-demo"
+    mp4 = OUT / f"{name}.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:.4f}", "-i", str(OUT / "frames" / "frame%05d.png"), "-i", str(norm),
          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(mp4)])
-    # one audio file per chapter, for the page
-    rows = [r for r in captions() if r[1] == "#chapter"]
+    # one audio file per chapter, for the page (the tour only)
+    rows = [r for r in captions() if r[1] == "#chapter"] if not mode else []
     total = (n * FRAME_S)
     for i, (t, _, name) in enumerate(rows):
         a = t / 1000.0
         b = rows[i + 1][0] / 1000.0 if i + 1 < len(rows) else total
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(norm), "-ss", f"{a:.2f}", "-t", f"{b - a:.2f}", "-c:a", "libmp3lame", "-b:a", "128k",
              str(OUT / f"{name.lower()}.mp3")])
-    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(norm), "-c:a", "libmp3lame", "-b:a", "160k", str(OUT / "balsas-groovebox-demo.mp3")])
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(norm), "-c:a", "libmp3lame", "-b:a", "160k", str(OUT / f"{name}.mp3")])
     print(f"gain applied to the demo: {20 * math.log10(g):+.1f} dB; {mp4} {mp4.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
-    build_demo()
+    mode = "song" if "song" in sys.argv[1:] else ""
+    build_demo(mode)
     count = compose()
-    encode(count)
+    encode(count, mode)

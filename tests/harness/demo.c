@@ -82,30 +82,7 @@ static void pattern_demo(int pad) {
     irq_restore(f);
 }
 
-int main(int argc, char **argv) {
-    char path[400];
-    if (argc < 3) { fprintf(stderr, "usage: demo OUTDIR kits.bin\n"); return 2; }
-    snprintf(out, sizeof out, "%s", argv[1]);
-    snprintf(path, sizeof path, "mkdir -p %s/frames", out);
-    if (system(path)) return 1;
-    FILE *kf = fopen(argv[2], "rb");
-    if (!kf) { fprintf(stderr, "no kit file\n"); return 1; }
-    h_kits_off = 0x40000;
-    h_kits_bytes = (uint32_t)fread(h_flash + h_kits_off, 1, 0x40000, kf);
-    fclose(kf);
-    memset(h_flash, 0xFF, 0x40000);                               // the saved area is blank; the kit stays
-    snprintf(path, sizeof path, "%s/captions.tsv", out);
-    caps = fopen(path, "w");
-    h_after_half = after_half;
-    h_boot();
-    audio_gain = pot_gain(900); audio_gain_now = audio_gain;
-    tempo_bpm_set(100);
-    /* sounds: a bass, a lead, a pad; a little delay and reverb */
-    patch_change(0, SP_CUTOFF, 58); patch_change(0, SP_RESONANCE, 48); patch_change(0, SP_DECAY, 55); patch_change(0, SP_SUSTAIN, 70); patch_change(0, SP_OCTAVE, 3);
-    patch_change(1, SP_CUTOFF, 100); patch_change(1, SP_RESONANCE, 36); patch_change(1, SP_SEND_DELAY, 60); patch_change(1, SP_SEND_REVERB, 30);
-    patch_change(2, SP_ATTACK, 40); patch_change(2, SP_RELEASE, 70); patch_change(2, SP_CUTOFF, 84); patch_change(2, SP_SEND_REVERB, 70);
-    fx_now[FX_FEEDBACK] = 70; fx_apply();
-
+static void tour(void) {
     chapter("KEYS");
     selected = 2; panel.page = PG_HOME;
     caption("", "Balsas Groovebox for the M-VAVE FM-1: six synth parts and eight drum lanes");
@@ -164,6 +141,67 @@ int main(int argc, char **argv) {
     part_on(2, 69, 100); run_s(0.5); part_off(2, 69); run_s(3.6);
     caption("", "Balsas Groovebox. jordanaftermidnight.com/balsas/fm-1");
     run_s(2.4);
+}
+
+static void song_tour(void) {
+    const double bar = 384.0 / (96.0 * DEMO_TEMPO / 60.0);          // seconds
+    chapter("SONG");
+    selected = 2; panel.page = PG_HOME;
+    caption("", "Balsas Groovebox: a demo song. Old console game, breakbeat");
+    run_s(1.4);
+    caption("SEL,SEQ", "SEL + SEQ: the song page. A chain of patterns, each with its bars");
+    fm1_in.buttons |= 1u << BT_SEL; h_press(BT_SEQ); fm1_in.buttons &= ~(1u << BT_SEL); h_poll(30);
+    run_s(2.2);
+    caption("K3", "K3 to the right on an empty chain brings the demo song");
+    h_turn(EN_K1 + 2, 1);
+    run_s(2.6);
+    caption("HOME,PLAY", "PLAY: the chain runs. D1 the beat, D2 the break, D3 the tune, D4 the drop");
+    h_press(BT_HOME);
+    h_press(BT_PLAY);
+    run_s(bar * 1.0);
+    caption("PLAY", "D2: syncopated kick, ghost snares, offbeat stabs");
+    run_s(bar * 2.0);
+    caption("PLAY", "D3: the break turned round, a tune on top");
+    run_s(bar * 2.0);
+    caption("PLAY", "D4: the drop, a roll into the next round");
+    run_s(bar * 1.0);
+    caption("SEL,SEQ", "The song page follows the entry that plays");
+    fm1_in.buttons |= 1u << BT_SEL; h_press(BT_SEQ); fm1_in.buttons &= ~(1u << BT_SEL); h_poll(30);
+    run_s(bar * 4.0);
+    caption("HOME", "Round again, as long as you like");
+    h_press(BT_HOME);
+    run_s(bar * 4.0);
+    h_press(BT_PLAY);
+    run_s(2.5);
+    caption("", "Balsas Groovebox. jordanaftermidnight.com/balsas/fm-1");
+    run_s(2.0);
+}
+
+int main(int argc, char **argv) {
+    char path[400];
+    if (argc < 3) { fprintf(stderr, "usage: demo OUTDIR kits.bin\n"); return 2; }
+    snprintf(out, sizeof out, "%s", argv[1]);
+    snprintf(path, sizeof path, "mkdir -p %s/frames", out);
+    if (system(path)) return 1;
+    FILE *kf = fopen(argv[2], "rb");
+    if (!kf) { fprintf(stderr, "no kit file\n"); return 1; }
+    h_kits_off = 0x40000;
+    h_kits_bytes = (uint32_t)fread(h_flash + h_kits_off, 1, 0x40000, kf);
+    fclose(kf);
+    memset(h_flash, 0xFF, 0x40000);                               // the saved area is blank; the kit stays
+    snprintf(path, sizeof path, "%s/captions.tsv", out);
+    caps = fopen(path, "w");
+    h_after_half = after_half;
+    h_boot();
+    audio_gain = pot_gain(900); audio_gain_now = audio_gain;
+    tempo_bpm_set(100);
+    /* sounds: a bass, a lead, a pad; a little delay and reverb */
+    patch_change(0, SP_CUTOFF, 58); patch_change(0, SP_RESONANCE, 48); patch_change(0, SP_DECAY, 55); patch_change(0, SP_SUSTAIN, 70); patch_change(0, SP_OCTAVE, 3);
+    patch_change(1, SP_CUTOFF, 100); patch_change(1, SP_RESONANCE, 36); patch_change(1, SP_SEND_DELAY, 60); patch_change(1, SP_SEND_REVERB, 30);
+    patch_change(2, SP_ATTACK, 40); patch_change(2, SP_RELEASE, 70); patch_change(2, SP_CUTOFF, 84); patch_change(2, SP_SEND_REVERB, 70);
+    fx_now[FX_FEEDBACK] = 70; fx_apply();
+
+    if (argc > 3 && !strcmp(argv[3], "song")) song_tour(); else tour();
     fclose(caps);
 
     snprintf(path, sizeof path, "%s/audio.wav", out);
