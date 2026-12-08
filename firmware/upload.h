@@ -10,7 +10,7 @@
 #define UPLOAD_ROOM 0x19000u                      // up to 0xB0000, where the saved patterns begin (patstore.h); 100 KB
 #define UPLOAD_CHUNK 512u
 
-enum { UP_BEGIN = 1, UP_CHUNK = 2, UP_END = 3 };
+enum { UP_BEGIN = 1, UP_CHUNK = 2, UP_END = 3, UP_ERASE = 4 };
 enum { UP_NOT_MINE = -1, UP_OK = 0, UP_BAD = 1, UP_BUSY = 2, UP_FLASH = 3 };
 
 typedef struct {
@@ -144,6 +144,11 @@ static int upload_frame(upload_t *u, const uint8_t *p, uint32_t n, const flash_i
     case UP_BEGIN: return up_begin(u, body, len, io);
     case UP_CHUNK: return up_chunk(u, body, len, io);
     case UP_END: return up_end(u, body, len, io);
+    case UP_ERASE:                                // take the user kit away: its first sector goes, and with it the header
+        u->active = 0;
+        if (up_before_erase)
+            up_before_erase();
+        return io->erase(UPLOAD_BASE) ? UP_FLASH : UP_OK;
     }
     return UP_BAD;
 }

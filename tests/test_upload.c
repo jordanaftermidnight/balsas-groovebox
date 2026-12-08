@@ -146,6 +146,21 @@ static void the_kit_is_dropped_only_by_a_begin_that_is_accepted(void) {
     assert(begin(&u, 4096) == UP_OK && dropped == 1);
     up_before_erase = 0;
 }
+static void a_kit_can_be_erased(void) {
+    upload_t u = {0};
+    blank();
+    const uint32_t n = make_kit(5);
+    assert(begin(&u, n) == UP_OK);
+    for (uint32_t at = 0; at < n; at += 512) assert(chunk(&u, at, n - at < 512 ? n - at : 512) == UP_OK);
+    assert(finish(&u, n) == UP_OK && kit_there());
+    dropped = 0;
+    up_before_erase = note_drop;
+    assert(send(&u, UP_ERASE, 0, 0) == UP_OK);
+    assert(!kit_there() && dropped == 1);                       /* gone, and the instrument was told first */
+    for (uint32_t i = 0; i < UPLOAD_BASE; i++) assert(flash[i] == 0xFF);   /* nothing outside the kit's room */
+    assert(send(&u, UP_ERASE, 0, 0) == UP_OK && !kit_there());  /* twice is fine */
+    up_before_erase = 0;
+}
 int main(void) {
     upload_cannot_reach_the_sound_bank();
     good_upload_becomes_the_user_kit();
@@ -153,6 +168,7 @@ int main(void) {
     bad_sizes_offsets_and_crcs_are_refused();
     other_sysex_is_not_ours();
     the_kit_is_dropped_only_by_a_begin_that_is_accepted();
+    a_kit_can_be_erased();
     puts("upload: ok");
     return 0;
 }

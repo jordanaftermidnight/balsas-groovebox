@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Send a kit to the unit's user slot over USB (run with venv/bin/python): upload_kit.py NAME [--slow]
 --slow takes about 20 s (to test pulling the cable).
-NAME is a kit in a kits file ("user" or "kits"): tools/kits.json, or the one given with --config FILE (see tools/kits.example.json). Stop playing first: the unit writes only while silent."""
+`upload_kit.py --erase` takes the uploaded kit off the unit. NAME is a kit in a kits file ("user" or "kits"): tools/kits.json, or the one given with --config FILE (see tools/kits.example.json). Stop playing first: the unit writes only while silent."""
 import json
 import struct
 import sys
@@ -18,6 +18,7 @@ import make_kits  # noqa: E402
 from midi_test import port as output_port  # noqa: E402
 
 BEGIN, CHUNK, END = 1, 2, 3
+ERASE = 4
 STATUS = {0: "ok", 1: "refused", 2: "busy (something is sounding)", 3: "flash error"}
 ROOM = 0x19000
 SIZE = 448
@@ -84,8 +85,20 @@ def main():
             raise SystemExit(__doc__)
         CONFIG = Path(sys.argv[i + 1]).resolve()
         del sys.argv[i:i + 2]
-    if len(sys.argv) != 2:
+    erase = "--erase" in sys.argv
+    if erase:
+        sys.argv.remove("--erase")
+    if (erase and len(sys.argv) != 1) or (not erase and len(sys.argv) != 2):
         raise SystemExit(__doc__)
+    if erase:                                         # take the uploaded kit off the unit
+        names = [n for n in mido.get_input_names() if any(k in n for k in ("Felucca", "FM-1", "Groovebox"))
+                 and not any(k in n.lower() for k in ("ota", "update"))]
+        if not names:
+            raise SystemExit("upload_kit: no FM-1 MIDI input")
+        with output_port() as out, mido.open_input(names[0]) as inp:
+            send(out, inp, ERASE, b"")
+        print("done: the uploaded kit is gone from the unit")
+        return
     blob = blob_for(sys.argv[1])
     if len(blob) > ROOM:
         raise SystemExit(f"upload_kit: {len(blob)} bytes; the user area holds {ROOM}")
