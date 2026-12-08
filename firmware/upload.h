@@ -38,6 +38,8 @@ static uint32_t up_get32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
+static void (*up_before_erase)(void);            // called once a begin is accepted, before the flash changes (the listed kit goes)
+
 static int up_begin(upload_t *u, const uint8_t *b, uint32_t n, const flash_io_t *io) {
     uint32_t total, i;
     u->active = 0;
@@ -46,6 +48,8 @@ static int up_begin(upload_t *u, const uint8_t *b, uint32_t n, const flash_io_t 
     total = up_get32(b);
     if (total < sizeof(kit_head_t) || total > UPLOAD_ROOM)
         return UP_BAD;
+    if (up_before_erase)
+        up_before_erase();
     if (io->erase(UPLOAD_BASE))                   // the old kit is gone from here on
         return UP_FLASH;
     for (i = 0; i < sizeof u->head / 4u; i++)

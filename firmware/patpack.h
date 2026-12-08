@@ -158,6 +158,16 @@ static void pp_read_locks(pp_r_t *r, sq_lock_t *lock, int slots) {
     }
 }
 
+// 1: the bytes carry a whole pack of a version this firmware reads (length, sum, version): nothing is changed to ask.
+static int pp_valid(const uint8_t *in, int len) {
+    int i, sum = 0;
+    if (!in || len < 9)
+        return 0;
+    for (i = 0; i < len - 1; i++)
+        sum += in[i];
+    return in[len - 1] == (uint8_t)(~sum) && (in[0] == 1 || in[0] == 2);
+}
+
 // 1: pat is the pattern. 0: the bytes are not a pattern; pat is then clear.
 static int pp_unpack(sq_pattern_t *pat, const uint8_t *in, int len) {
     pp_r_t r = {in, len > 0 ? len - 1 : 0, 0, 0};            // the last byte is the sum

@@ -312,6 +312,22 @@ static void sc_a_newer_record_is_neither_loaded_nor_overwritten(int phase)
     h_clean();
 }
 
+static void sc_a_bad_pattern_load_leaves_a_pattern_too_full_to_keep(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    h_make_full_pattern();                           // too full to keep for undo
+    const int notes_before = pattern.synth[2][0].count;
+    uint8_t bad[12] = {3, 50, 16, 16, 16, 16, 16, 16, 16, 16, 16, 0};   // a pack of a version this firmware does not read
+    int sum = 0;
+    for (int i = 0; i < 11; i++) sum += bad[i];
+    bad[11] = (uint8_t)~sum;
+    CHECK(pattern_load_packed(bad, 12) == 0);
+    CHECK(pattern.synth[2][0].count == notes_before && notes_before > 0);   // the old one stays
+    h_clean();
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -393,6 +409,7 @@ static const sc_t SC[] = {
     {"a_failed_autosave_is_tried_again", sc_a_failed_autosave_is_tried_again, 0, 0},
     {"a_record_from_a_newer_firmware_is_refused", sc_a_record_from_a_newer_firmware_is_refused, 0, 0},
     {"a_newer_record_is_neither_loaded_nor_overwritten", sc_a_newer_record_is_neither_loaded_nor_overwritten, 0, 0},
+    {"a_bad_pattern_load_leaves_a_pattern_too_full_to_keep", sc_a_bad_pattern_load_leaves_a_pattern_too_full_to_keep, 0, 0},
 };
 
 static int run_child(const char *name, int phase, int param, const char *file)

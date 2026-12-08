@@ -44,7 +44,7 @@ static void every_printable_name_has_glyphs(void) {
         for (int v = PARAMS[i].min; v <= PARAMS[i].max; v++) { param_text(i, v, t); known(t); }
     }
     for (int n = 0; n < SOUND_FACTORY; n++) known(FACTORY_NAME[n]);
-    known("00 EDITED * U32 kit 1 kit 2 kit 3 kit 4 1/2 : . ?");
+    known("00 EDITED * U32 KIT1 KIT2 KIT3 KIT4 1/2 : . ?");
     assert(!font_has('~') && font_glyph('~') == font_glyph(' ') && font_glyph('a') == font_glyph('A'));
 }
 static void home_view_lists_the_spec_rows(void) {
@@ -107,11 +107,11 @@ static void menu_rows(void) {
 static void drum_view_names_lane_and_kit(void) {
     const uint8_t knob[4] = {100, 64, 127, 0};
     view_t v;
-    view_drums(&v, knob, 0, "kit 2", 0);
-    assert(has(&v, "kit 2") && has(&v, "KICK") && has(&v, "LEVEL") && has(&v, "FILTER"));
+    view_drums(&v, knob, 0, "KIT2", 0);
+    assert(has(&v, "KIT2") && has(&v, "KICK") && has(&v, "LEVEL") && has(&v, "FILTER"));
     assert(v.row[0].mark_from == 0 && v.row[2].colour == COL_WHITE);
-    view_drums(&v, knob, 7, "er-1", 1);
-    assert(has(&v, "kit 1") && has(&v, "RIM") && has(&v, "DRIVE") && has(&v, "SEND"));
+    view_drums(&v, knob, 7, "kit1", 1);
+    assert(has(&v, "KIT1") && has(&v, "RIM") && has(&v, "DRIVE") && has(&v, "SEND"));
     assert(v.row[2].colour == COL_GREEN);
 }
 // field by field: the struct has a padding byte
@@ -131,7 +131,7 @@ static void draws_everything_once(void) {
         clean(); view_draw(&shown, &want, 1, rect, blit);
         assert(!repaints && painted > 20000 && same_view(&shown, &want));
     }
-    view_drums(&want, knob, 3, "kit 3", 1);
+    view_drums(&want, knob, 3, "KIT3", 1);
     clean(); view_draw(&shown, &want, 1, rect, blit);
     assert(!repaints);
 }
@@ -210,7 +210,7 @@ static void a_busy_row_does_not_starve_the_others(void) {
 }
 static void part_list_fits_and_marks_each_part(void) {
     view_t v; const uint8_t knob[4] = {0};
-    view_drums(&v, knob, 0, "kit 1", 0);
+    view_drums(&v, knob, 0, "KIT1", 0);
     assert(!strncmp(v.row[0].text, "DR P2 P3 P4 P5 P6", 17) && v.row[0].mark_from == 0 && v.row[0].mark_len == 2);
     for (int part = 0; part < 5; part++) {
         defaults(); view_synth(&v, part, PG_HOME, val, "01 INIT");

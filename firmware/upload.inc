@@ -37,8 +37,7 @@ static void upload_poll(void)
     } else if (sound_busy()) {
         rc = UP_BUSY;                                 // the host tries again
     } else {
-        if (cmd == UP_BEGIN)
-            user_kit_drop();                          // its flash is about to change
+        up_before_erase = user_kit_drop;              // a begin that is accepted: the flash is about to change
         audio_mute();
         rc = upload_frame(&up, p, n, &up_io);
         audio_unmute();

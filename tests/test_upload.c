@@ -133,12 +133,26 @@ static void upload_cannot_reach_the_sound_bank(void) {
     assert(begin(&u, 0x37000) == UP_BAD && begin(&u, 0x30000) == UP_BAD);                 /* the old room */
     assert(begin(&u, UPLOAD_ROOM) == UP_OK);
 }
+static int dropped;
+static void note_drop(void) { dropped++; }
+static void the_kit_is_dropped_only_by_a_begin_that_is_accepted(void) {
+    upload_t u = {0};
+    blank();
+    make_kit(5);
+    up_before_erase = note_drop;
+    dropped = 0;
+    assert(begin(&u, UPLOAD_ROOM + 1) != UP_OK && begin(&u, 10) != UP_OK);
+    assert(dropped == 0);                                  // a bad begin leaves the kit that is listed alone
+    assert(begin(&u, 4096) == UP_OK && dropped == 1);
+    up_before_erase = 0;
+}
 int main(void) {
     upload_cannot_reach_the_sound_bank();
     good_upload_becomes_the_user_kit();
     cut_anywhere_leaves_the_new_kit_or_none();
     bad_sizes_offsets_and_crcs_are_refused();
     other_sysex_is_not_ours();
+    the_kit_is_dropped_only_by_a_begin_that_is_accepted();
     puts("upload: ok");
     return 0;
 }

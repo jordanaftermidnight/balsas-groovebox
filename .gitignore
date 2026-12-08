@@ -18,3 +18,6 @@ __pycache__/
 /measure_mix.py
 /restore-stock.sh
 /logs/
+
+# the owner's own kit list (names of their private sample sets): never published; see tools/kits.example.json
+/tools/kits.json

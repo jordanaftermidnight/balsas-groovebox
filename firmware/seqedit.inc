@@ -35,6 +35,8 @@ static int pattern_load_packed(const uint8_t *p, int len)
 {
     uint32_t f;
     int ok = 1;
+    if (len > 0 && !pp_valid(p, len))
+        return 0;                                 // not a pattern this firmware reads: nothing is touched, not even undo
     pu_keep(&pat_undo, &pattern);
     f = irq_save();
     if (len > 0)

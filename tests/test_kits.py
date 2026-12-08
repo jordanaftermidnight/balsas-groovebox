@@ -63,7 +63,7 @@ def main():
         r = build(cfg, t / "nothing", t / "none.bin")
         assert r.returncode == 0 and (t / "none.bin").read_bytes() == b"GBKS" + bytes(4), r.stderr
         print("ok no samples, no kits")
-    if (ROOT / "samples" / "er1").is_dir():
+    if (ROOT / "samples" / "er1").is_dir() and (ROOT / "tools" / "kits.json").is_file():
         with tempfile.TemporaryDirectory() as t:
             r = build(ROOT / "tools" / "kits.json", ROOT / "samples", Path(t) / "k.bin")
             assert r.returncode == 0, r.stderr

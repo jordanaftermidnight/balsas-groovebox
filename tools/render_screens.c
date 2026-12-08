@@ -83,9 +83,9 @@ int main(int argc, char **argv) {
     view_synth(&v, 4, PG_HOME, val, "01 INIT"); save(dir, "wavetable_home", &v);
     /* drums */
     uint8_t knob[4] = {100, 64, 90, 127};
-    view_drums(&v, knob, 0, "kit 2", 0); save(dir, "drums_home", &v);
+    view_drums(&v, knob, 0, "BALSAS", 0); save(dir, "drums_home", &v);
     uint8_t knob2[4] = {40, 70, 20, 100};
-    view_drums(&v, knob2, 3, "kit 2", 1); save(dir, "drums_sel", &v);
+    view_drums(&v, knob2, 3, "BALSAS", 1); save(dir, "drums_sel", &v);
     /* effects */
     uint8_t sends[3] = {90, 40, 20}, fx[FX_COUNT];
     memcpy(fx, FX_DEFAULT, FX_COUNT);

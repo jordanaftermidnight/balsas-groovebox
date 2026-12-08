@@ -283,6 +283,8 @@ def main():
             synth_kit.write(OUT / "synth_samples" / "balsas")
             kits = make_kits.build(ROOT / "tools" / "kits.public.json", OUT / "synth_samples")
         else:
+            if not (ROOT / "tools" / "kits.json").is_file():
+                sys.exit("build: tools/kits.json (your own kits list, never published) is missing: use --public, or copy tools/kits.example.json")
             kits = make_kits.build(ROOT / "tools" / "kits.json", ROOT / "samples")
         (OUT / "kits.bin").write_bytes(kits)
         n = len(kits) if len(kits) > 8 else 0
