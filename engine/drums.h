@@ -7,6 +7,7 @@ extern "C" {
 #endif
 
 void gb_drum_kit(const void *kit);               // a kit kit_check accepted, or NULL: silence. Stops what plays.
+void gb_drum_lane_source(int lane, const void *kit, int src_lane);   // lane plays lane src_lane of that kit (NULL: silent); the custom kit
 void gb_drum_hit(int lane, int velocity);        // 0..7, velocity 1..127
 void gb_drum_lane(int lane, int level, int tune, int decay);   // 0..127: level 100 as sampled, tune 64 as sampled
                                                                // (about +-12 semitones), decay 127 the whole sample

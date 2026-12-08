@@ -9,6 +9,7 @@ static uint8_t drum_lane[KIT_LANES][3];               // level, tune, decay
 static uint8_t drum_shape_[KIT_LANES][5];             // sweep, filter, drive, crunch, delay send
 static uint32_t builtin_count;
 static uint8_t user_listed;                           // the uploaded kit is the last in the list
+static uint8_t custom_map[KIT_LANES][2];              // the custom kit: for each lane the kit (an index of kit_ptr) and the lane it plays
 
 static void lane_send(uint32_t lane)
 {
@@ -36,19 +37,62 @@ static void drum_lane_apply(uint32_t lane, const lockmix_t *m)
     gb_drum_send((int)lane, v[7]);
 }
 
-static void kit_select(int kit)
+// where the kit is in the list the knob turns through: the real kits, then CUSTOM
+static int kit_pos(void) { return drum_kit == KIT_CUSTOM ? (int)kit_count : (int)drum_kit; }
+
+// the lanes play what the map says (a kit that is not there: that lane is silent). Call inside an irq_save stretch.
+static void custom_apply_locked(void)
+{
+    int l;
+    for (l = 0; l < KIT_LANES; l++) {
+        const uint32_t k = custom_map[l][0];
+        gb_drum_lane_source(l, k < kit_count ? (const void *)kit_ptr[k] : 0, custom_map[l][1]);
+    }
+}
+
+static void kit_select(int pos)                       // 0 .. kit_count - 1 the kits, kit_count the custom one
 {
     uint32_t f;
     if (!kit_count)
         return;
-    kit = kit < 0 ? 0 : kit >= (int)kit_count ? (int)kit_count - 1 : kit;
-    if (kit != drum_kit) {
-        drum_kit = (uint8_t)kit;
+    pos = pos < 0 ? 0 : pos > (int)kit_count ? (int)kit_count : pos;
+    if (pos != kit_pos()) {
         f = irq_save();
-        gb_drum_kit(kit_ptr[drum_kit]);
+        if (pos == (int)kit_count) {
+            drum_kit = KIT_CUSTOM;
+            gb_drum_stop_all();
+            custom_apply_locked();
+        } else {
+            drum_kit = (uint8_t)pos;
+            gb_drum_kit(kit_ptr[drum_kit]);
+        }
         irq_restore(f);
         state_changed = 1;
     }
+}
+
+// A drum key held and PRESETS turned: that lane's sound is another lane of some kit. The first time, the custom kit starts as
+// a copy of the kit that was playing. 1 = something changed.
+static int custom_edit(int lane, int dir)
+{
+    uint32_t f;
+    int moved;
+    if (!kit_count || lane < 0 || lane >= KIT_LANES)
+        return 0;
+    if (drum_kit != KIT_CUSTOM)
+        custom_identity(custom_map, drum_kit);
+    f = irq_save();
+    moved = custom_turn(custom_map, lane, dir, (int)kit_count);
+    if (moved || drum_kit != KIT_CUSTOM) {
+        drum_kit = KIT_CUSTOM;
+        gb_drum_stop_all();
+        custom_apply_locked();
+    }
+    irq_restore(f);
+    if (moved)
+        gb_drum_hit(lane, 100);                       // hear it
+    state_changed = 1;
+    return 1;
 }
 
 static uint8_t *drum_value(uint32_t lane, int id)     // id: D_LEVEL..D_SEND
@@ -67,6 +111,10 @@ static void drums_capture(state_t *s)
 {
     uint32_t l, i;
     s->kit = drum_kit;
+    for (l = 0; l < KIT_LANES; l++) {
+        s->custom[l][0] = custom_map[l][0];
+        s->custom[l][1] = custom_map[l][1];
+    }
     for (l = 0; l < KIT_LANES; l++)
         for (i = 0; i < 3u; i++)
             s->lane[l][i] = drum_lane[l][i];
@@ -85,9 +133,19 @@ static void drums_apply(const state_t *s)
             drum_shape_[l][i] = s->shape[l][i];
         lane_send(l);
     }
-    drum_kit = (uint8_t)(s->kit < kit_count ? s->kit : 0);
+    for (l = 0; l < KIT_LANES; l++) {
+        custom_map[l][0] = s->custom[l][0];
+        custom_map[l][1] = s->custom[l][1];
+    }
     f = irq_save();
-    gb_drum_kit(kit_count ? kit_ptr[drum_kit] : 0);
+    if (s->kit == KIT_CUSTOM && kit_count) {
+        drum_kit = KIT_CUSTOM;
+        gb_drum_stop_all();
+        custom_apply_locked();
+    } else {
+        drum_kit = (uint8_t)(s->kit < kit_count ? s->kit : 0);
+        gb_drum_kit(kit_count ? kit_ptr[drum_kit] : 0);
+    }
     irq_restore(f);
 }
 
@@ -100,6 +158,11 @@ static void user_kit_add(void)
         user_listed = 1;
         if (kit_count == 1u)
             kit_select(0);
+        if (drum_kit == KIT_CUSTOM) {                 // lanes that pointed at the new kit sound again
+            uint32_t f = irq_save();
+            custom_apply_locked();
+            irq_restore(f);
+        }
     }
 }
 
@@ -110,7 +173,11 @@ static void user_kit_drop(void)                       // before its flash is rew
         return;
     user_listed = 0;
     kit_count--;
-    if (drum_kit >= kit_count) {
+    if (drum_kit == KIT_CUSTOM) {                     // the lanes that played it go quiet; the rest go on
+        uint32_t f = irq_save();
+        custom_apply_locked();
+        irq_restore(f);
+    } else if (drum_kit >= kit_count) {
         drum_kit = 0;
         f = irq_save();
         gb_drum_kit(kit_count ? kit_ptr[0] : 0);

@@ -265,9 +265,20 @@ static int turn_apply(int encoder, int steps, int sel)
         for (n = steps * dir; n; n--)
             part_turn_sound(selected, &bank, dir);
         break;
-    case R_KIT:
-        kit_select((int)drum_kit + dir);
+    case R_KIT: {
+        int lane = -1, i;
+        for (i = 0; i < 27 && lane < 0; i++)         // a lane key held: PRESETS picks that lane's sound (the custom kit)
+            if (((fm1_in.notes >> i) & 1u) && slot_of_key(i) >= 0)
+                lane = slot_of_key(i);
+        if (lane >= 0) {
+            last_lane = (uint32_t)lane;
+            if (!custom_edit(lane, dir))
+                return 0;
+        } else {
+            kit_select(kit_pos() + dir);
+        }
         break;
+    }
     case R_DRUM:
         drum_change(last_lane, r.id, knob_apply(*drum_value(last_lane, r.id), steps));
         rec_knob(SQ_DRUMS + (int)last_lane, r.id, *drum_value(last_lane, r.id));

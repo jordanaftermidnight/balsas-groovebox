@@ -138,7 +138,10 @@ static void clamp_fixes_out_of_range(void) {
     state_clamp(&s);
     assert(s.selected <= 5 && s.slot < STORE_OBJECTS);
     for (int l = 0; l < 8; l++) for (int i = 0; i < 3; i++) assert(s.lane[l][i] <= 127);
-    assert(s.kit < 8);
+    assert(s.kit < 8 || s.kit == KIT_CUSTOM);
+    for (int l = 0; l < 8; l++) assert(s.custom[l][0] <= 7 && s.custom[l][1] <= 7);
+    s.kit = 200; state_clamp(&s); assert(s.kit == 0);
+    s.kit = KIT_CUSTOM; state_clamp(&s); assert(s.kit == KIT_CUSTOM);          /* the custom kit is a kit */
     for (int l = 0; l < 8; l++) for (int i = 0; i < 5; i++) assert(s.shape[l][i] <= 127);
     for (int p = 0; p < 3; p++) {
         for (int i = 0; i < 11; i++) assert(s.patch[p][i] <= 127);

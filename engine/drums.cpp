@@ -32,7 +32,8 @@ struct Lane {
     float sendNow, sendTo;                       // into the delay: smoothed
 };
 
-const kit_head_t *kit_;
+struct Source { const kit_head_t *kit; uint8_t lane; };
+Source src_[KIT_LANES];                          // where each lane gets its sound: a kit and one of its lanes
 Lane lane_[KIT_LANES];
 uint32_t clock_;
 
@@ -113,11 +114,17 @@ extern "C" void gb_drum_stop_all(void) {
 
 extern "C" void gb_drum_kit(const void *kit) {
     gb_drum_stop_all();
-    kit_ = static_cast<const kit_head_t *>(kit);
+    for (int i = 0; i < KIT_LANES; i++) src_[i] = Source{static_cast<const kit_head_t *>(kit), static_cast<uint8_t>(i)};
+}
+
+extern "C" void gb_drum_lane_source(int lane, const void *kit, int src_lane) {
+    if (lane < 0 || lane >= KIT_LANES || src_lane < 0 || src_lane >= KIT_LANES) return;
+    cut(lane_[lane]);
+    src_[lane] = Source{static_cast<const kit_head_t *>(kit), static_cast<uint8_t>(src_lane)};
 }
 
 extern "C" void gb_drums_reset(void) {
-    kit_ = nullptr;
+    for (Source &s : src_) s = Source{nullptr, 0};
     clock_ = 0;
     for (Lane &l : lane_) {
         l = Lane();
@@ -150,9 +157,9 @@ extern "C" void gb_drum_shape(int i, int sweep, int filter, int drive, int crunc
 }
 
 extern "C" void gb_drum_hit(int i, int velocity) {
-    if (i < 0 || i >= KIT_LANES || velocity <= 0 || !kit_) return;
+    if (i < 0 || i >= KIT_LANES || velocity <= 0 || !src_[i].kit) return;
     Lane &l = lane_[i];
-    const kit_lane_t &k = kit_->lane[i];
+    const kit_lane_t &k = src_[i].kit->lane[src_[i].lane];
     cut(l);
     if (!k.samples || !l.level) return;
     if (k.choke)
@@ -160,7 +167,7 @@ extern "C" void gb_drum_hit(int i, int velocity) {
             if (j != i && lane_[j].active && lane_[j].choke == k.choke) cut(lane_[j]);
     const float v = static_cast<float>(clampi(velocity, 1, 127)) * (1.f / 127.f);
     const float level = static_cast<float>(l.level) * (1.f / 100.f);
-    l.data = reinterpret_cast<const uint8_t *>(kit_) + k.offset;
+    l.data = reinterpret_cast<const uint8_t *>(src_[i].kit) + k.offset;
     l.samples = k.samples;
     l.next = 0;
     l.dec = adpcm_t{0, 0};

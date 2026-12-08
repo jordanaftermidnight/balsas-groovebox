@@ -7,6 +7,7 @@
 #include "arp.h"
 #include "countin.h"
 #include "song.h"
+#include "custom.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "sounds.h"
@@ -54,6 +55,7 @@ typedef struct {
     uint8_t rec_free, seq_sync;                   // version 8: the sequencer's record mode (seqrec.h) and sync
     uint8_t arp[5][9];                            // version 9: each synth part's arpeggiator (arp_set_t)
     song_t song;                                  // version 10: the song chain (song.h); a set carries its own
+    uint8_t custom[CU_LANES][2];                  // version 10: the custom kit's map, (kit, lane) for each lane (custom.h)
 } state_t;
 _Static_assert(sizeof(arp_set_t) == 9, "an arp setting is nine bytes");
 
@@ -115,6 +117,7 @@ static void state_defaults(state_t *s) {
     s->bpm = BPM_DEFAULT;
     s->seq_sync = SYNC_CLOCK;
     song_defaults(&s->song);
+    custom_identity(s->custom, 0);
     for (p = 0; p < 5; p++) {
         arp_set_t d;
         arp_set_defaults(&d);
@@ -156,8 +159,9 @@ static void state_clamp(state_t *s) {
         if (s->edit_base2[p] >= SOUND_FACTORY_5)
             s->edit_base2[p] = 0;
     }
-    if (s->kit >= 8)
+    if (s->kit >= 8 && s->kit != KIT_CUSTOM)
         s->kit = 0;
+    custom_clamp(s->custom);
     for (p = 0; p < 8; p++)
         for (i = 0; i < 3; i++)
             if (s->lane[p][i] > 127)

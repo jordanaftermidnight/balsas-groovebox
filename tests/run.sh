@@ -73,5 +73,7 @@ cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o b
 build/test_countin
 cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_song tests/test_song.c
 build/test_song
+cc -std=c99 -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -o build/test_custom tests/test_custom.c
+build/test_custom
 cc -std=c99 -Wall -Werror -Wno-unused-function -Iengine -o build/test_upload tests/test_upload.c
 build/test_upload

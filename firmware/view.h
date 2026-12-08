@@ -480,7 +480,7 @@ static void view_splash_mark(rect_fn rect) {
 }
 
 // knob: the four values of the lane's layer on show
-static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *kit, int sel) {
+static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *kit, int sel, const char *src) {
     static const char *const name[2][4] = {{"LEVEL", "TUNE", "DECAY", "FILTER"}, {"DRIVE", "SWEEP", "CRUNCH", "SEND"}};
     int i;
     view_clear(v);
@@ -498,6 +498,8 @@ static void view_drums(view_t *v, const uint8_t knob[4], int lane, const char *k
         r->bar = knob[i];
         r->colour = sel ? COL_GREEN : COL_WHITE;
     }
+    if (src && src[0])
+        view_text(v, 6, 0, src);
     view_text(v, 7, view_text(v, 7, 0, "LANE    "), view_lane_name(lane));
 }
 

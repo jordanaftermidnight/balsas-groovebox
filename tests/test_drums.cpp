@@ -278,8 +278,47 @@ static void drum_reverb_and_chorus_sends_work() {
     assert(differs > 5.f);
 }
 
+// a lane can play another lane's sound, of this kit or of another one (the custom kit)
+static void a_lane_can_take_its_sound_from_another_lane_or_kit() {
+    static uint32_t other_words[sizeof kit_words / sizeof kit_words[0]];
+    std::memcpy(other_words, kit_words, sizeof other_words);
+    const kit_head_t *oh = reinterpret_cast<const kit_head_t *>(other_words);
+    uint8_t *od = reinterpret_cast<uint8_t *>(other_words);
+    std::memset(od + oh->lane[5].offset, 0x77, (oh->lane[5].samples + 1) / 2);        // the other kit's tom: a different sound
+    fresh_drums();
+    gb_drum_hit(0, 127); render(22050);
+    const int own_end = last_sound(22050);                                           // lane 0 as the kit has it: short
+    assert(own_end > 4200 && own_end < 4700);
+    fresh_drums();
+    gb_drum_lane_source(0, kit, 4);                                                  // lane 0 now plays lane 4's long tone
+    gb_drum_hit(0, 127); render(22050);
+    assert(last_sound(22050) > 20000);
+    gb_drum_hit(1, 127); render(22050);                                              // the other lanes are as they were
+    assert(last_sound(22050) > 4200 && last_sound(22050) < 4700);
+    fresh_drums();
+    gb_drum_hit(5, 127); render(4410);
+    const float own = peak(4410);
+    fresh_drums();
+    gb_drum_lane_source(5, other_words, 5);                                          // from the other kit's data
+    gb_drum_hit(5, 127); render(4410);
+    assert(own > 0.05f && peak(4410) != own);                                        // not the same samples
+    fresh_drums();
+    gb_drum_lane_source(3, nullptr, 0);                                              // no source: silent, no crash
+    gb_drum_hit(3, 127); render(4410);
+    assert(peak(4410) == 0.f && gb_drum_active() == 0);
+    gb_drum_lane_source(9, kit, 0); gb_drum_lane_source(0, kit, 9);                  // out of range: ignored
+    fresh_drums();                                                                    // a whole kit again puts every lane back
+    gb_drum_lane_source(0, kit, 4); gb_drum_kit(kit);
+    gb_drum_hit(0, 127); render(22050);
+    assert(last_sound(22050) < 4700);
+    fresh_drums();                                                                    // choke follows the sound that plays
+    gb_drum_lane_source(0, kit, 3);                                                   // lane 0 plays the open hat (choke group 1)
+    gb_drum_hit(2, 127); render(500); gb_drum_hit(0, 127);
+    assert(gb_drum_active() == 1);                                                    // the closed hat's group: it was cut
+}
 int main() {
     make_kit();
+    a_lane_can_take_its_sound_from_another_lane_or_kit();
     lane_send_echoes_only_that_lane();
     drum_reverb_and_chorus_sends_work();
     decay_is_audible_over_the_whole_knob();

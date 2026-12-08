@@ -29,9 +29,28 @@ static void draw_slots(uint32_t now)
     }
 }
 
+// the line under the knobs while the custom kit plays: where the lane's sound comes from, "SRC CLUB KICK"
+static void custom_src_text(uint32_t lane, char out[21])
+{
+    const uint32_t k = custom_map[lane & 7u][0];
+    const char *kit = k < kit_count ? kit_ptr[k]->name : "(GONE)", *ln = view_lane_name(custom_map[lane & 7u][1]);
+    int n = 0, i;
+    out[0] = 0;
+    if (drum_kit != KIT_CUSTOM)
+        return;
+    for (i = 0; "SRC "[i]; i++)
+        out[n++] = "SRC "[i];
+    for (i = 0; kit[i] && n < 12; i++)
+        out[n++] = kit[i];
+    out[n++] = ' ';
+    for (i = 0; ln[i] && n < 20; i++)
+        out[n++] = ln[i];
+    out[n] = 0;
+}
+
 static void kit_name(char out[12])
 {
-    const char *from = kit_count ? kit_ptr[drum_kit]->name : "NONE";
+    const char *from = !kit_count ? "NONE" : drum_kit == KIT_CUSTOM ? "CUSTOM" : kit_ptr[drum_kit]->name;
     int i;
     for (i = 0; i < 11 && from[i]; i++)
         out[i] = from[i];
@@ -155,7 +174,9 @@ static void view_build(view_t *v)
         for (i = 0; i < 4; i++)
             value[i] = *drum_value(last_lane, drum_route(2u + (uint32_t)i, sel_shown));
         kit_name(kit);
-        view_drums(v, value, (int)last_lane, kit, sel_shown);
+        char src[21];
+        custom_src_text(last_lane, src);
+        view_drums(v, value, (int)last_lane, kit, sel_shown, src);
     } else {
         uint8_t value[SP_COUNT];
         char name[21];

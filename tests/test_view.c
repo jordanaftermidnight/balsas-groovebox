@@ -107,10 +107,10 @@ static void menu_rows(void) {
 static void drum_view_names_lane_and_kit(void) {
     const uint8_t knob[4] = {100, 64, 127, 0};
     view_t v;
-    view_drums(&v, knob, 0, "KIT2", 0);
+    view_drums(&v, knob, 0, "KIT2", 0, 0);
     assert(has(&v, "KIT2") && has(&v, "KICK") && has(&v, "LEVEL") && has(&v, "FILTER"));
     assert(v.row[0].mark_from == 0 && v.row[2].colour == COL_WHITE);
-    view_drums(&v, knob, 7, "kit1", 1);
+    view_drums(&v, knob, 7, "kit1", 1, 0);
     assert(has(&v, "KIT1") && has(&v, "RIM") && has(&v, "DRIVE") && has(&v, "SEND"));
     assert(v.row[2].colour == COL_GREEN);
 }
@@ -131,7 +131,7 @@ static void draws_everything_once(void) {
         clean(); view_draw(&shown, &want, 1, rect, blit);
         assert(!repaints && painted > 20000 && same_view(&shown, &want));
     }
-    view_drums(&want, knob, 3, "KIT3", 1);
+    view_drums(&want, knob, 3, "KIT3", 1, 0);
     clean(); view_draw(&shown, &want, 1, rect, blit);
     assert(!repaints);
 }
@@ -210,7 +210,7 @@ static void a_busy_row_does_not_starve_the_others(void) {
 }
 static void part_list_fits_and_marks_each_part(void) {
     view_t v; const uint8_t knob[4] = {0};
-    view_drums(&v, knob, 0, "KIT1", 0);
+    view_drums(&v, knob, 0, "KIT1", 0, 0);
     assert(!strncmp(v.row[0].text, "DR P2 P3 P4 P5 P6", 17) && v.row[0].mark_from == 0 && v.row[0].mark_len == 2);
     for (int part = 0; part < 5; part++) {
         defaults(); view_synth(&v, part, PG_HOME, val, "01 INIT");
@@ -343,6 +343,15 @@ static void seq_view_random(void) {
     assert(has(&v, "ALGO RANDOM 0"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
 }
+static void the_drum_page_shows_where_a_custom_lane_comes_from(void) {
+    view_t v; defaults();
+    const uint8_t knob[4] = {100, 64, 127, 0};
+    view_drums(&v, knob, 1, "CUSTOM", 0, "SRC CLUB KICK");
+    assert(has(&v, "KIT CUSTOM") && has(&v, "SRC CLUB KICK") && has(&v, "LANE    SNARE"));
+    view_drums(&v, knob, 1, "BALSAS", 0, "");
+    assert(!has(&v, "SRC"));
+    for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
+}
 static void the_song_page(void) {
     view_t v; defaults();
     song_t s; song_defaults(&s);
@@ -437,6 +446,7 @@ int main(void) {
     arp_view();
     seq_view_random();
     the_song_page();
+    the_drum_page_shows_where_a_custom_lane_comes_from();
     seq_view_detail();
     seq_view_rec();
     seq_view();
