@@ -170,14 +170,8 @@ static void app_main(void)
     seq_init();
     lcd_init();
     lcd_rect(0, 0, 240, 240, BG);
-    {                                                 // the start screen, while the rest starts up
-        static view_t splash_shown;
-        view_t splash;
-        view_splash(&splash, FM1_VERSION);
-        view_draw(&splash_shown, &splash, 1, lcd_rect, lcd_blit);
-        view_splash_mark(lcd_rect);
-        splash_at = fm1_ticks();
-    }
+    view_splash_draw(lcd_rect, lcd_blit, FM1_VERSION);   // the start screen, while the rest starts up
+    splash_at = fm1_ticks();
     controls_init();
     midi_init();                                      // the parts' sounds, and the TRS jack: before TIMER5 starts (PORTH)
     drums_boot();                                     // the built-in kits

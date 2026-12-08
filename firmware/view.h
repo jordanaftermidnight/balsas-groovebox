@@ -434,33 +434,49 @@ static void view_arp(view_t *v, int list_place, int page, const arp_set_t *s, co
         view_text(v, 7, view_text(v, 7, 0, "HOLD "), held);
 }
 
-// The start screen: the name, FM-1 with the version (cut to what fits), the maker. The mark above it is drawn by
-// view_splash_mark: seven bars, the middle one lit.
-static void view_splash(view_t *v, const char *version) {
-    char line[VIEW_COLS + 1];
+// The start screen. The lines: the name, "FM-1 V" and the version (cut to what fits), BY, the maker. view_splash puts them
+// in rows (centred by the column, for the tests); view_splash_draw draws the whole screen centred to the pixel, with the mark.
+static void view_splash_lines(const char *version, char line[4][VIEW_COLS + 1]) {
     int n = 0, i;
-    view_clear(v);
-    view_text(v, 3, 2, "BALSAS GROOVEBOX");
-    for (const char *s = "FM-1"; *s; s++)
-        line[n++] = *s;
-    if (version && version[0]) {
-        line[n++] = ' ';
-        line[n++] = ' ';
-        line[n++] = 'V';
-        for (i = 0; version[i] && n < VIEW_COLS; i++)
-            line[n++] = version[i];
+    static const char *const fixed[4] = {"BALSAS GROOVEBOX", "", "BY", "JORDANAFTERMIDNIGHT"};
+    for (i = 0; i < 4; i++) {
+        int k = 0;
+        for (; fixed[i][k]; k++)
+            line[i][k] = fixed[i][k];
+        line[i][k] = 0;
     }
-    line[n] = 0;
-    view_text(v, 4, 0, line);
-    view_text(v, 6, 9, "BY");
-    v->row[6].colour = COL_GREY;
-    view_text(v, 7, 0, "JORDANAFTERMIDNIGHT");
+    for (const char *s = "FM-1"; *s; s++)
+        line[1][n++] = *s;
+    if (version && version[0]) {
+        line[1][n++] = ' ';
+        line[1][n++] = 'V';
+        for (i = 0; version[i] && n < VIEW_COLS; i++)
+            line[1][n++] = version[i];
+    }
+    line[1][n] = 0;
 }
+static int view_len(const char *s) {
+    int n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+static void view_splash(view_t *v, const char *version) {
+    char line[4][VIEW_COLS + 1];
+    static const int row[4] = {3, 4, 5, 6};
+    int i;
+    view_clear(v);
+    view_splash_lines(version, line);
+    for (i = 0; i < 4; i++)
+        view_text(v, row[i], (VIEW_COLS - view_len(line[i])) / 2, line[i]);
+    v->row[5].colour = COL_GREY;
+}
+// seven bars, the middle one lit, centred on the screen: the top of the tallest at y
 static void view_splash_mark(rect_fn rect) {
     static const uint32_t h[7] = {14, 26, 40, 58, 40, 26, 14};
     int i;
     for (i = 0; i < 7; i++)
-        rect(36u + (uint32_t)i * 24u, 86u - h[i], 16, h[i], i == 3 ? COL_WHITE : 0x8410u);   // the side bars mid grey, so they show
+        rect(40u + (uint32_t)i * 24u, 88u - h[i], 16, h[i], i == 3 ? COL_WHITE : 0x8410u);   // the side bars mid grey, so they show
 }
 
 // knob: the four values of the lane's layer on show
@@ -498,6 +514,20 @@ static void view_char_at(uint32_t px_x, uint32_t y, char c, uint16_t fg, uint16_
 }
 static void view_char(uint32_t col, uint32_t y, char c, uint16_t fg, uint16_t bg, blit_fn blit) {
     view_char_at(col * CHAR_W, y, c, fg, bg, blit);
+}
+// The whole start screen on a black screen: the mark and four lines, each centred to the pixel (a glyph is 10 wide, 2 apart).
+static void view_splash_draw(rect_fn rect, blit_fn blit, const char *version) {
+    char line[4][VIEW_COLS + 1];
+    static const uint32_t y[4] = {106, 135, 171, 195};
+    static const uint16_t colour[4] = {COL_WHITE, 0xC618u, 0x8410u, COL_WHITE};
+    int i, k;
+    view_splash_lines(version, line);
+    view_splash_mark(rect);
+    for (i = 0; i < 4; i++) {
+        const uint32_t n = (uint32_t)view_len(line[i]), x0 = (242u - n * CHAR_W) / 2u;
+        for (k = 0; k < (int)n; k++)
+            view_char_at(x0 + (uint32_t)k * CHAR_W, y[i], line[i][k], colour[i], COL_BG, blit);
+    }
 }
 
 static void view_bar(uint32_t y, int value, uint16_t colour, rect_fn rect) {

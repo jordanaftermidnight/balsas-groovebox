@@ -46,7 +46,7 @@ static void draw_ghosts(void) {                    // a light-gray tick on a bar
         rect(gx, y, 3, CHAR_H, 0xC618);
     }
 }
-static void splash_real_mark(void) { view_splash_mark(rect); }
+static void splash_real_mark(void) { view_splash_draw(rect, blit, "0.10.0"); }
 static void splash_mock(const char *dir, const char *name, int variant) {
     view_t v;
     view_clear(&v);
@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
     view_seq(&v, 0, 1, 120, 2, 0, 1, 16, 50, "ON", 3);
     view_seq_step(&v, 1, 90, 0, 80, 2, -3, 1, (int[]){D_TUNE}, (int[]){70}); save(dir, "seq_drum_step", &v);
     /* the start screen */
-    view_splash(&v, "0.9.0");
+    view_clear(&v);
     after_draw = splash_real_mark;
     save(dir, "splash", &v);
     after_draw = 0;

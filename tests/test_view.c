@@ -397,7 +397,7 @@ static void arp_view(void) {
 static void splash_has_the_name_the_version_and_the_maker_within_20_columns(void) {
     view_t v;
     view_splash(&v, "0.9.0");
-    assert(has(&v, "BALSAS GROOVEBOX") && has(&v, "FM-1  V0.9.0") && has(&v, "JORDANAFTERMIDNIGHT") && has(&v, "BY"));
+    assert(has(&v, "BALSAS GROOVEBOX") && has(&v, "FM-1 V0.9.0") && has(&v, "JORDANAFTERMIDNIGHT") && has(&v, "BY"));
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
     view_splash(&v, "10.12.345-RC1");                                  /* a long version is cut, never wrapped over the next row */
     for (int r = 0; r < VIEW_ROWS; r++) { assert(strlen(v.row[r].text) == VIEW_COLS); known(v.row[r].text); }
@@ -408,7 +408,31 @@ static void splash_has_the_name_the_version_and_the_maker_within_20_columns(void
     view_splash_mark(rect);
     assert(painted > 0 && !repaints);
 }
+static uint16_t spfb[240][240];
+static void sp_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c) {
+    for (uint32_t j = y; j < y + h; j++) for (uint32_t i = x; i < x + w; i++) { assert(i < 240 && j < 240); spfb[j][i] = c; }
+}
+static void sp_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p) {
+    for (uint32_t j = 0; j < h; j++) for (uint32_t i = 0; i < w; i++) { assert(x + i < 240 && y + j < 240); spfb[y + j][x + i] = p[j * w + i]; }
+}
+/* each line of the start screen, and the mark, sits in the middle of the screen: the margins left and right differ by a few pixels at most */
+static void the_start_screen_is_centred(void) {
+    memset(spfb, 0, sizeof spfb);
+    view_splash_draw(sp_rect, sp_blit, "0.10.0");
+    const uint32_t band[5][2] = {{30, 89}, {106, 122}, {135, 151}, {171, 187}, {195, 211}};      /* the mark, then the four lines */
+    for (int b = 0; b < 5; b++) {
+        int lo = 240, hi = -1;
+        for (uint32_t y = band[b][0]; y < band[b][1]; y++)
+            for (int x = 0; x < 240; x++) if (spfb[y][x]) { if (x < lo) lo = x; if (x > hi) hi = x; }
+        assert(hi >= 0);
+        const int left = lo, right = 239 - hi;
+        assert(left >= 0 && right >= 0 && (left > right ? left - right : right - left) <= 4);
+    }
+    for (int y = 0; y < 240; y++) if (y < 30 || (y > 88 && y < 106) || y > 211) for (int x = 0; x < 240; x++) assert(!spfb[y][x]);   /* nothing outside the blocks */
+    assert(!spfb[212][0] && spfb[60][120] == COL_WHITE);                                             /* the middle bar is white, on the centre line */
+}
 int main(void) {
+    the_start_screen_is_centred();
     splash_has_the_name_the_version_and_the_maker_within_20_columns();
     arp_view();
     seq_view_random();
