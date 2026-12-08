@@ -30,6 +30,8 @@ def main():
         img = Image.open(ppm).convert("RGB").resize((240 * SCALE, 240 * SCALE), Image.NEAREST)
         img.save(OUT / (ppm.stem + ".png"))
         names.append(ppm.stem)
+        if ppm.stem == "splash":                          # The Firmware Hub's card picture: the screen itself, 240 x 240
+            Image.open(ppm).convert("RGB").save(ROOT / "docs" / "card.png", optimize=True)
     print(f"{len(names)} screens in {OUT}")
     return 0
 

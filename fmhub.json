@@ -1,0 +1,10 @@
+{
+  "displayname": "Balsas Groovebox, FM-1 edition",
+  "what": "A groovebox for the FM-1: six synth parts on the Balsas oscillators, eight drum lanes with a built-in kit made by code, delay, reverb and chorus, a 64-step sequencer with locks and recording, an arpeggiator with chords, sets and patterns that are kept, and Push 3 clock and start/stop.",
+  "author": "jordanaftermidnight",
+  "kinds": ["groove"],
+  "cheat": "https://jordanaftermidnight.com/balsas/fm-1/cheatsheet.html",
+  "image": "docs/card.png",
+  "color": "#00D4FF",
+  "sounds": "own: the built-in drum kit is made by code (tools/synth_kit.py), the wavetables are computed by the Balsas library; no recordings and no samples of anyone else"
+}

@@ -1,6 +1,8 @@
-# FM-1 groovebox firmware
+# Balsas Groovebox, FM-1 edition
 
-Your own firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes, delay, reverb and
+*by jordanaftermidnight, version 0.9.0*
+
+A firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes, delay, reverb and
 chorus, a step sequencer with parameter locks and recording, an arpeggiator and chords, sets and sounds that are kept, and
 a companion to a Push 3 (MIDI clock and start/stop, over USB or the TRS jack).
 
@@ -27,12 +29,14 @@ was run on the unit.
 ```
 git clone --recurse-submodules <this repository>
 python3 -m venv venv                                                # and what the installer needs: see bsp/README.md
-python3 tools/build.py            # a release build -> build/main.fwsc ; --debug adds the console's test commands
+python3 tools/build.py --public   # the public package -> build/main.fwsc: the drum kit is the one made by code
+                                  # (without --public the kits come from your own samples in samples/; --debug adds the console's test commands)
 tools/flash.sh build/main.fwsc    # asks before it writes
 ```
 
 Building needs Docker (the JieLi compiler runs in a container) and the toolchain described in `bsp/README.md`.
-The drum kits are built from samples that you supply in `samples/` (none are included).
+The public package carries one drum kit, BALSAS, made by code (`tools/synth_kit.py`): no samples of anyone else. To use drum
+sounds of your own, send a kit from the computer (`tools/upload_kit.py`, see the guide) or build with your samples in `samples/`.
 
 ## Tests
 
