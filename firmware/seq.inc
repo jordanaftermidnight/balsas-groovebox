@@ -2,7 +2,12 @@
 // The sequencer on the unit (seq.h makes the events, stepedit.h edits). The audio interrupt owns the player and plays
 // the events into the parts; the main loop edits the pattern inside one irq_save stretch at a time. The pattern lives in
 // RAM only, for now. Included after fx.inc, before audio.inc.
-static sq_pattern_t pattern;
+// Two pattern buffers: the one that plays (and that everything edits) and the idle one, where the song chain unpacks the next
+// pattern; a switch on the bar line is a change of pointer, not a copy. `pattern` is the one that plays.
+static sq_pattern_t pattern_buf_[2];
+static sq_pattern_t *volatile pattern_p = &pattern_buf_[0];
+#define pattern (*pattern_p)
+static sq_pattern_t *pattern_idle(void) { return pattern_p == &pattern_buf_[0] ? &pattern_buf_[1] : &pattern_buf_[0]; }
 static sq_player_t player;
 static sq_clock_t seq_clock;
 static lockmix_t lockmix;                             // the locks in force, laid over the sounds (seqlocks.inc)
@@ -26,7 +31,7 @@ static volatile uint8_t song_switched;                // a pattern took over: th
 static volatile uint16_t song_used;                   // which bank places hold a pattern (a copy of bankpat_used for the interrupt)
 static volatile uint8_t next_ready;                   // pattern_next holds the unpacked pattern of entry next_idx
 static volatile int8_t next_idx;
-static sq_pattern_t pattern_next;                     // written by the main loop only while next_ready is 0, read by the interrupt after
+// (the next pattern is built in pattern_idle() by the main loop only while next_ready is 0; the interrupt then makes it the one that plays)
 #ifdef FM1_HARNESS
 static uint32_t h_switch_tick[16];
 static int h_switches;
@@ -150,12 +155,7 @@ static void song_bar_check(void)
     n = sq_switch(&player, ev, SQ_MAX_EVENTS);
     for (k = 0; k < n; k++)
         seq_play(&ev[k]);
-    {
-        const uint8_t *from = (const uint8_t *)&pattern_next;
-        uint8_t *to = (uint8_t *)&pattern;
-        for (k = 0; k < (int)sizeof pattern; k++)
-            to[k] = from[k];
-    }
+    pattern_p = pattern_idle();                       // the next pattern plays from here on
     songplay_bar(&songp, &song, song_used, &slot);
     next_ready = 0;
     song_switched = 1;

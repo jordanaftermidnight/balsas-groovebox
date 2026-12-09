@@ -62,13 +62,9 @@ static int song_service(uint32_t now)
         return changed;
     }
     if (song_wait) {                                  // the first pattern of the chain
-        if (song_read_slot(song_want, &pattern_next)) {
-            const uint8_t *from = (const uint8_t *)&pattern_next;
-            uint8_t *to = (uint8_t *)&pattern;
-            uint32_t k;
+        if (song_read_slot(song_want, pattern_idle())) {
             f = irq_save();
-            for (k = 0; k < sizeof pattern; k++)
-                to[k] = from[k];
+            pattern_p = pattern_idle();               // the chain's first pattern plays
             songp.ticks = 0;
             pattern_replaced_locked();
             song_wait = 0;
@@ -83,7 +79,7 @@ static int song_service(uint32_t now)
         i = songplay_peek(&songp, &song, song_used, &another);
         irq_restore(f);
         if (another && i >= 0) {
-            if (song_read_slot(song.e[i][0], &pattern_next)) {
+            if (song_read_slot(song.e[i][0], pattern_idle())) {
                 next_idx = (int8_t)i;
                 next_ready = 1;
             } else {
