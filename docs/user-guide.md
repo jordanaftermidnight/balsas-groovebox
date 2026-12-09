@@ -384,7 +384,14 @@ settings for parts 2 to 4 (one undo step), and turns the song on; then press PLA
 Four kits are built in, all made by code (no recordings): **BALSAS** (the first), **CLUB** (in the manner of a classic analogue
 drum machine), **8BIT** (a home computer's sound chip: pulse and triangle, noise, bit-crushed) and **PIXEL** (a pocket
 console: 4-bit volume in steps, jumping pitch). Each has the same eight lanes: kick, snare, closed hat, open hat, clap, tom,
-cymbal, rim. On the drum page, PRESETS chooses the kit.
+cymbal, rim. On the drum page, PRESETS chooses the kit: BALSAS, CLUB, 8BIT, PIXEL, then **CUSTOM** (and an uploaded kit of your
+own, below, before CUSTOM).
+
+**The custom kit** takes each lane's sound from any lane of any kit. On the drum page, **hold a lane key** (the first eight
+white keys) and turn **PRESETS**: that lane steps through every lane of every kit, kit by kit, and plays the new sound so
+you can hear it. The screen shows where the lane's sound comes from, `SRC CLUB CL HAT`. The first time, CUSTOM starts as a
+copy of the kit that was playing, so changing one lane is one step. The map is saved with the set. If a kit it points at is
+taken away (the uploaded one), only those lanes go quiet.
 One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory above it keeps the saved
 patterns). Copy `tools/kits.example.json`, put your own WAV files in `samples/<dir>/` as it says, and run:
 
@@ -393,6 +400,7 @@ python3 tools/upload_kit.py --config my-kits.json NAME
 ```
 
 (needs the `mido` and `python-rtmidi` packages). The samples are yours; this project contains no one else's.
+To take an uploaded kit off the unit again: `python3 tools/upload_kit.py --erase`.
 
 ## If the screen says ONE CORE
 
