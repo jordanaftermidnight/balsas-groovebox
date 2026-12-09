@@ -8,5 +8,6 @@
   "cheat": "https://jordanaftermidnight.com/balsas/fm-1/cheatsheet.html",
   "image": "docs/card.png",
   "color": "#00D4FF",
-  "sounds": "own: the four built-in drum kits are made by code (tools/synth_kit.py), the wavetables are computed by the Balsas library; no recordings and no samples of anyone else"
+  "sounds": "own: the four built-in drum kits are made by code (tools/synth_kit.py), the wavetables are computed by the Balsas library; no recordings and no samples of anyone else",
+  "verify": "hub-ea6888db"
 }
