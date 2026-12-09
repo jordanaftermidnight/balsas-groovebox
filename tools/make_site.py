@@ -25,6 +25,8 @@ SCREENS = [("synth_home", "A synth part", "K1 to K4 set the four bars. SELECT se
            ("fx_2", "Delay", "Delay time in note values that follow the tempo. You can turn the feedback while it plays."),
            ("seq_step", "A held step", "Hold a step to set its note, velocity, length, probability, ratchet and nudge, and to give it its own cutoff."),
            ("arp_1", "Arpeggiator", "Up, down, up-down, random or as played, with rate, octaves and gate. Swing, probability, random and latch are on page 2."),
+           ("song_page", "Song page", "SEL + SEQ. A chain of bank patterns, each with its bars. The white line is the cursor; the entry that plays is marked PLAY."),
+           ("drums_custom", "Custom kit", "Hold a lane key and turn PRESETS: that lane plays a lane of another kit. The line under the knobs says which."),
            ("save_set", "Sets", "The whole instrument, saved in one of eight places. Hold HOME and press a lit key to load one."),
            ("glo", "GLO", "Key, scale, mode and tempo for the whole instrument. SEL undoes and ENV redoes, up to four steps back."),
            ("save_pattern", "The pattern bank", "Sixteen places for patterns, besides the one every set carries.")]

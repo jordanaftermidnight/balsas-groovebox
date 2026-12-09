@@ -86,6 +86,14 @@ int main(int argc, char **argv) {
     view_drums(&v, knob, 0, "BALSAS", 0, 0); save(dir, "drums_home", &v);
     uint8_t knob2[4] = {40, 70, 20, 100};
     view_drums(&v, knob2, 3, "BALSAS", 1, 0); save(dir, "drums_sel", &v);
+    view_drums(&v, knob, 1, "CUSTOM", 0, "SRC CLUB CL HAT"); save(dir, "drums_custom", &v);
+    {
+        song_t s;
+        song_defaults(&s);
+        s.on = 1; s.len = 6;
+        for (int i = 0; i < 6; i++) { s.e[i][0] = (uint8_t)(17 + (i == 0 ? 0 : i == 1 || i == 4 ? 1 : i == 3 ? 3 : 2)); s.e[i][1] = (uint8_t)(i == 1 || i == 2 ? 2 : 1); }
+        view_song(&v, &s, 1, 2); save(dir, "song_page", &v);
+    }
     /* effects */
     uint8_t sends[3] = {90, 40, 20}, fx[FX_COUNT];
     memcpy(fx, FX_DEFAULT, FX_COUNT);

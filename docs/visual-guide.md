@@ -84,6 +84,16 @@ SAVE: a set (the whole instrument).
 
 SAVE: the pattern bank, 16 places.
 
+### drums, custom kit
+![drums_custom](screens/drums_custom.png)
+
+The CUSTOM kit: the line under the knobs says where the sound of the lane you hit last comes from (a lane of another kit).
+
+### song page
+![song_page](screens/song_page.png)
+
+SEL + SEQ: the chain of patterns around the cursor (the white line); the entry that plays is marked PLAY. D1 to D4 are the demo song.
+
 ### save wait
 ![save_wait](screens/save_wait.png)
 

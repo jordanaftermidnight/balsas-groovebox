@@ -56,7 +56,7 @@ delete); the 16 white keys jump to the entry. The screen follows the playing ent
 
 **Saving.** State version 10: `song_on`, `song_len` and 16 entries of two bytes, appended to the state record. Older records
 load with SONG off and the list empty. A set carries its chain (it is part of what a set holds). [call]
-`store_check` already refuses a version newer than the firmware: 0.9.0 will not load a 0.10 record and leaves it alone.
+`store_check` already refuses a version newer than the firmware: an older firmware will not load a 0.10 record and leaves it alone.
 
 **Approaches considered**
 (a) **Chain with a second buffer** [picked]: smooth, bounded cost, bank patterns stay what they are.

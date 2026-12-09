@@ -43,7 +43,7 @@ samples that are not the user's own (the kit uploader's rule stays), a cloud lib
 - A write that can leave the unit unable to boot, or lose an item that was not being written.
 - A page that can write to the unit without the person pressing a button for it.
 - Weakening update mode, the boot guard, or the "nothing flashed while music sounds" rule.
-- Today's saves changing: 0.9.0 backups and units stay valid.
+- Today's saves changing: 0.10.0 backups and units stay valid.
 
 ## Approaches
 
@@ -128,8 +128,8 @@ later for the page too; the page uses no outside scripts (the site's CSP is `def
 2. A pattern edited in the page and sent to a set plays the same on the unit as on the page's grid after loading that set.
 3. A cable pulled or power cut at any point of a write leaves the old item or the new one; the unit boots (harness sweep,
    plus once by hand on the unit).
-4. A 0.9.0 unit and its saved data work with the page's backup and restore, with no firmware change needed on it beyond
-   0.10.0 itself (the page tells which firmware it needs).
+4. A 0.10.0 unit and its saved data work with the page's backup and restore, with no firmware change needed on it beyond
+   the version that carries the protocol (the page tells which firmware it needs).
 5. A record from a newer firmware is refused by both sides with a clear message.
 
 ## Decisions of 2026-12-09 [you]
