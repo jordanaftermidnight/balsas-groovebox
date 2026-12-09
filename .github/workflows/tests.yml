@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The tests run on every push and pull request (the host harness included). The package itself is built on the author's
+# Mac with JieLi's toolchain (pinned by hash in tools/build.py) and attached to the release with its checksum: JieLi's SDK
+# repository, which the BSP's get_sdk.sh fetches, is no longer public, so the build cannot run on a hosted runner.
+#   python3 tools/build.py --public     -> build/main.fwsc      (release asset: balsas-groovebox-VERSION.fwsc and SHA256SUMS)
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: The Mac tests (the host harness included)
+        run: |
+          sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang 100
+          sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
+          sh tests/run.sh
