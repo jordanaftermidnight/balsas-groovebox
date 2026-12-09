@@ -4,12 +4,11 @@
 
 // The lights follow the panel (leds.h). The scan in TIMER5 shows fm1_led (lit) and fm1_led_dim (the glow), one bit a
 // light in the columns and rows of FM1_KEYMAP.
-static void leds_poll(void)
+// What the lights should be now, from the panel's state (also used by the host demo, which draws them)
+static void leds_state(leds_t *out)
 {
-    static leds_t shown;
     led_in_t in;
-    leds_t now;
-    uint32_t col, row;
+    uint32_t col;
     in.keys = fm1_in.notes;
     in.buttons = fm1_in.buttons;
     in.part_place = (int)part_place_of(selected);
@@ -40,7 +39,15 @@ static void leds_poll(void)
         const int at = (int)(player.pos[seq_track()] / SQ_STEP_TICKS) - stepedit.page * 16;
         in.playhead = (int8_t)(at >= 0 && at < 16 ? at : -1);
     }
-    leds_work(&in, &now);
+    leds_work(&in, out);
+}
+
+static void leds_poll(void)
+{
+    static leds_t shown;
+    leds_t now;
+    uint32_t col, row;
+    leds_state(&now);
     if (now.lit == shown.lit && now.glow == shown.glow)
         return;
     shown = now;

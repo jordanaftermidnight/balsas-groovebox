@@ -53,7 +53,8 @@ static void h_poll(uint32_t millis)               // main loop and audio interru
     }
 }
 static void h_press(int bit) { fm1_in.buttons |= 1u << bit; h_poll(30); fm1_in.buttons &= ~(1u << bit); h_poll(30); }
-static void h_turn(int enc, int steps) { h_enc[enc] += steps; h_poll(30); }
+static long h_enc_sum[FM1_NENC];                  // every step ever turned, for the demo video (the knobs turn on screen)
+static void h_turn(int enc, int steps) { h_enc[enc] += steps; h_enc_sum[enc] += steps; h_poll(30); }
 static void h_key(int n, int down) { if (down) fm1_in.notes |= 1u << n; else fm1_in.notes &= ~(1u << n); h_poll(30); }
 
 static void h_clean(void)                         // what every scenario checks at its end

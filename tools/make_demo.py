@@ -20,6 +20,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import panel_layout  # noqa: E402
+import numpy as np  # noqa: E402
+from PIL import ImageFilter, ImageFont  # noqa: E402
 
 BUILD = ROOT / "build"
 OUT = BUILD / "demo_media"
@@ -80,57 +82,178 @@ def normalise(src, dst, peak_db=-1.5):
     return g
 
 
+CHAPTER_TITLE = {"KEYS": "Play", "DRUMS": "Drums", "SEQUENCER": "Sequence", "ARP": "Arpeggiate", "EFFECTS": "Effects", "SONG": "Song mode", "DUBSTEP": "Dubstep"}
+# the camera: (zoom, focus point in the panel's 1200 x 700 box) for a chapter; the default is the whole panel
+CAMERA = {"DRUMS": (1.0, 600, 350), "SEQUENCER": (1.0, 600, 350), "SONG": (1.0, 600, 350), "DUBSTEP": (1.0, 600, 350)}
+BUTTON_IDS = ["OCT-", "OCT+", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO2", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"]
+KNOB_OF_ENCODER = ["SELECT", "ALGORITHM", "K1", "K2", "K3", "K4", "PRESETS"]
+
+
+def light_ids(mask):
+    """the ids of the controls a light mask of leds.h lights: 0..13 the buttons, 14..40 the keys from the lowest F"""
+    out = set()
+    black = {k: label for k, label in zip(panel_layout.BLACK_KEYS, panel_layout.BLACK_LABELS)}
+    for bit in range(42):
+        if not (mask >> bit) & 1:
+            continue
+        if bit < 14:
+            out.add(BUTTON_IDS[bit])
+        elif bit < 41:
+            k = bit - 14
+            out.add(black.get(k, f"KEY{k}"))
+        else:
+            out.add("PLAY")
+    return out
+
+
+def frame_log():
+    rows = []
+    for line in (BUILD / "demo_out" / "frames.tsv").read_text().splitlines():
+        n, lit, glow, enc = line.split("\t")
+        rows.append((int(lit, 16), int(glow, 16), [int(x) for x in enc.split(",")]))
+    return rows
+
+
+def envelope(count, per_frame):
+    """a loudness for each of `count` slices of the audio, 0..1"""
+    with wave.open(str(BUILD / "demo_out" / "audio.wav")) as w:
+        a = array.array("h", w.readframes(w.getnframes()))
+    n = len(a) // 2
+    out = []
+    for i in range(count):
+        seg = a[2 * int(i * n / count): 2 * int((i + 1) * n / count)]
+        out.append(math.sqrt(sum(x * x for x in seg) / max(1, len(seg))))
+    top = max(out) or 1
+    return [v / top for v in out]
+
+
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def outline_text(img, xy, text, font, color, width=3):
+    """the text as an outline only"""
+    from PIL import ImageChops
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).text(xy, text, font=font, fill=255, stroke_width=width, stroke_fill=255)
+    inner = Image.new("L", img.size, 0)
+    ImageDraw.Draw(inner).text(xy, text, font=font, fill=255)
+    ring = ImageChops.subtract(mask, inner)
+    img.paste(Image.new("RGB", img.size, color), (0, 0), ring)
+
+
 def compose(mode=""):
+    import device_render
     OUT.mkdir(parents=True, exist_ok=True)
     frames = OUT / "frames"
     frames.mkdir(exist_ok=True)
     for old in frames.glob("*.png"):
         old.unlink()
-    caps = captions()
     vertical = mode == "dub"
-    W_, H_ = (1080, 1920) if vertical else (W, H)
-    f_big, f_mid, f_small = (font(54), font(34), font(24)) if vertical else (font(30), font(22), font(14))
-    n = len(list((BUILD / "demo_out" / "frames").glob("*.ppm")))
-    chapter, line, lights = "", "", set()
-    ci = 0
-    names = []
+    FW, FH = (1080, 1920) if vertical else (1920, 1080)
+    dev_w = 1040 if vertical else 1260                         # the panel's width on the picture at zoom 1
+    ss = 2.0                                                   # drawn at twice the size, then reduced
+    dev = device_render.Device(dev_w / panel_layout.W * ss)
+    ink, dim, accent = (236, 238, 246), (140, 146, 168), (0, 212, 255)
+    head = ImageFont.truetype("/System/Library/Fonts/Avenir Next.ttc", 76 if not vertical else 74, index=9)       # Heavy Italic
+    sub = ImageFont.truetype("/System/Library/Fonts/Avenir Next.ttc", 30 if not vertical else 28, index=5)        # Medium
+    chap = ImageFont.truetype("/System/Library/Fonts/Avenir Next.ttc", 34, index=2)                              # Demi Bold
+    cap = ImageFont.truetype("/System/Library/Fonts/Avenir Next.ttc", 36 if not vertical else 36, index=5)
+    caps = captions()
+    log = frame_log()
+    n = min(len(log), len(list((BUILD / "demo_out" / "frames").glob("*.ppm"))))
+    env = envelope(n, 1)
+    chapters = [(t / 1000.0, text) for t, lights, text in caps if lights == "#chapter"]
+    lines = [(t / 1000.0, text) for t, lights, text in caps if lights != "#chapter"]
+    # the background: dark, with a soft light behind the panel
+    bg = Image.new("RGB", (FW, FH))
+    yy, xx = np.mgrid[0:FH, 0:FW].astype(np.float32)
+    cx, cy = FW * 0.5, FH * (0.58 if vertical else 0.55)
+    glow = np.exp(-(((xx - cx) / (FW * 0.55)) ** 2 + ((yy - cy) / (FH * 0.45)) ** 2))[:, :, None]
+    arr = np.array([9, 10, 17], np.float32) + glow * np.array([6, 24, 34], np.float32)
+    bg = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    total_s = n * FRAME_S
+    knob_base = {"MASTER": 130.0}
     for k in range(n):
-        t = k * FRAME_S * 1000.0
-        while ci < len(caps) and caps[ci][0] <= t:
-            _, lt, text = caps[ci]
-            if lt == "#chapter":
-                chapter = text
-            else:
-                line, lights = text, {s for s in lt.split(",") if s}
-            ci += 1
-        img = Image.new("RGB", (W_, H_), (8, 8, 15))
+        t = k * FRAME_S
+        lit_mask, glow_mask, enc = log[k]
+        angles = dict(knob_base)
+        for i, name in enumerate(KNOB_OF_ENCODER):
+            angles[name] = (20.0 + 12.0 * enc[i]) % 360
+        screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm")
+        raw = dev.frame(screen, lit=light_ids(lit_mask), glow=light_ids(glow_mask) - light_ids(lit_mask), angles=angles)
+        # which chapter, which line
+        ci = max([i for i, (ct, _) in enumerate(chapters) if ct <= t] or [0])
+        chapter = chapters[ci][1] if chapters else ""
+        line = ""
+        for lt, text in lines:
+            if lt <= t:
+                line = text
+        # the camera
+        z, fx, fy = 1.0, panel_layout.W / 2, panel_layout.H / 2
+        if chapter in CAMERA and ci < len(chapters):
+            z1, x1, y1 = CAMERA[chapter]
+            u = smooth((t - chapters[ci][0]) / 0.9)
+            z, fx, fy = 1 + (z1 - 1) * u, fx + (x1 - fx) * u, fy + (y1 - fy) * u
+        w_px = int(dev_w * z)
+        dev_img = raw.resize((w_px, int(w_px * panel_layout.H / panel_layout.W)), Image.LANCZOS)
+        scale = w_px / panel_layout.W
+        oy_default = 176 if not vertical else 1060
+        ox = int(FW / 2 - fx * scale)
+        oy = int(oy_default + (panel_layout.H / 2 - fy) * scale * 0 + (FH * 0.0)) if z == 1.0 else int(FH * 0.52 - fy * scale)
+        if z == 1.0:
+            ox = (FW - w_px) // 2
+            oy = oy_default
+        frame = bg.copy().convert("RGBA")
+        shadow = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+        sh = Image.new("L", frame.size, 0)
+        ImageDraw.Draw(sh).rounded_rectangle((ox + 20, oy + 40, ox + w_px - 20, oy + dev_img.height + 30), radius=int(60 * scale), fill=170)
+        shadow.putalpha(sh.filter(ImageFilter.GaussianBlur(42)))
+        frame.alpha_composite(shadow)
+        frame.alpha_composite(dev_img, (ox, oy)) if ox >= 0 and oy >= 0 else frame.paste(dev_img, (ox, oy), dev_img)
+        img = frame.convert("RGB")
         d = ImageDraw.Draw(img)
-        if vertical:                                   # 9:16: the screen big, the panel under it, the line at the bottom
-            screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm").convert("RGB").resize((900, 900), Image.NEAREST)
-            img.paste(screen, (90, 250))
-            d.rectangle([88, 248, 991, 1151], outline=(38, 40, 55), width=3)
-            d.text((90, 90), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
-            d.text((90, 160), "FM-1 V0.10.0, 32 steps, 140 BPM", font=f_small, fill=(139, 143, 163))
-            panel_layout.draw(d, lights, f_mid, f_small, origin=(46, 1215), scale=1.3)
-            d.rectangle([0, 1810, W_, H_], fill=(16, 17, 26))
-            d.rectangle([0, 1810, W_, 1814], fill=(0, 212, 255))
-            if line:
-                d.text((60, 1850), line[:46], font=f_small, fill=(216, 218, 227))
+        if vertical:                                            # the screen as a close-up above the panel
+            bz = 720
+            frame_box = (180 - 22, 330 - 22, 180 + bz + 22, 330 + bz + 22)
+            d.rounded_rectangle(frame_box, radius=46, fill=(4, 4, 8), outline=(70, 74, 96), width=3)
+            img.paste(screen.convert("RGB").resize((bz, bz), Image.NEAREST), (180, 330))
+            d = ImageDraw.Draw(img)
+        # the heading
+        if vertical:
+            d.text((70, 90), "BALSAS", font=head, fill=ink)
+            outline_text(img, (70 + d.textlength("BALSAS ", font=head), 90), "GROOVEBOX", head, accent)
+            d.text((74, 190), "Firmware for the M-VAVE FM-1", font=sub, fill=dim)
         else:
-            screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm").convert("RGB").resize((480, 480), Image.NEAREST)
-            img.paste(screen, (50, 110))
-            d.rectangle([48, 108, 531, 591], outline=(38, 40, 55), width=2)
-            d.text((50, 30), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
-            d.text((50, 72), "FM-1 V0.10.0", font=f_small, fill=(139, 143, 163))
-            if chapter:
-                d.text((W - 50 - d.textlength(chapter, font=f_mid), 36), chapter, font=f_mid, fill=(0, 212, 255))
-            panel_layout.draw(d, lights, f_mid, f_small, origin=(530, 118), scale=0.94)
-            d.rectangle([0, 620, W, H], fill=(16, 17, 26))
-            d.rectangle([0, 620, W, 623], fill=(0, 212, 255))
-            if line:
-                d.text((50, 650), line, font=f_mid, fill=(216, 218, 227))
+            d.text((90, 56), "BALSAS", font=head, fill=ink)
+            outline_text(img, (90 + d.textlength("BALSAS ", font=head), 56), "GROOVEBOX", head, accent)
+            d.text((94, 146), "Firmware for the M-VAVE FM-1", font=sub, fill=dim)
+        if chapter:
+            label = f"{ci + 1:02d}  {CHAPTER_TITLE.get(chapter, chapter).upper()}"
+            if vertical:
+                d.text((74, 260), label, font=chap, fill=accent)
+            else:
+                d.text((FW - 90 - d.textlength(label, font=chap), 84), label, font=chap, fill=accent)
+        # the caption and the waveform
+        if vertical:
+            by0, by1, bw0, bw1 = 1700, 1750, 70, FW - 70
+            cap_xy = (70, 1800)
+        else:
+            by0, by1, bw0, bw1 = 1002, 1050, 90, FW - 90
+            cap_xy = (90, 930)
+        if line:
+            d.text(cap_xy, line[:70], font=cap, fill=ink)
+        bars = 120 if not vertical else 90
+        step = (bw1 - bw0) / bars
+        for b in range(bars):
+            lo, hi = int(b * n / bars), max(int(b * n / bars) + 1, int((b + 1) * n / bars))
+            v = max(env[lo:hi])
+            h = 3 + v * (by1 - by0 - 3)
+            x = bw0 + b * step
+            played = (b + 0.5) / bars <= t / total_s
+            d.rounded_rectangle((x, (by0 + by1) / 2 - h / 2, x + step * 0.62, (by0 + by1) / 2 + h / 2), radius=2, fill=accent if played else (46, 50, 68))
         img.save(frames / f"frame{k:05d}.png")
-        names.append(k)
     return n
 
 

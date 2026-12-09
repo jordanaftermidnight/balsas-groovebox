@@ -1,78 +1,59 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The FM-1's panel as a drawing: where each knob, button and key is, for the demo video (tools/make_demo.py) and the site's
-interactive panel (docs/panel-layout.json, written by `python3 tools/panel_layout.py`). Coordinates are in a 760 x 440 box."""
+"""The FM-1's front panel as geometry: where each knob, button, key and the screen are, for the demo video
+(tools/device_render.py) and the site's interactive panel (docs/panel-layout.json, written by `python3 tools/panel_layout.py`).
+Coordinates are in a 1200 x 700 box. The arrangement is the unit's: the four encoders in a square at the left, the screen
+in the middle, K1 to K4 in a row at the right, the two rows of buttons in a recessed group, OCT- and OCT+ in a small one, then
+a row of ten keys over a row of sixteen, in the pattern of a piano's black and white keys."""
 import json
 from pathlib import Path
 
-W, H = 760, 440
+W, H = 1200, 700
 WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]        # key numbers of the 16 white keys, as on the unit
 BLACK_KEYS = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22]
-BLACK_LABELS = ["OP1", "OP2", "OP3", "OP4", "OP5", "OP6", "PIT", "GLO", "MONO", "POLY"]       # the labels beside the ten black keys
+BLACK_LABELS = ["OP1", "OP2", "OP3", "OP4", "OP5", "OP6", "PIT", "GLO", "MONO", "POLY"]       # the labels on the ten upper keys
+PITCH = 68.4                                                                    # the distance between two keys
+KEYS_X0 = 57.4                                                                  # the left edge of the first white key
+
+
+def screen():
+    return dict(x=314, y=53, w=287, h=287, r=34)
+
+
+def groups():
+    """the recessed areas: the buttons, the octave pair, the keys"""
+    return [dict(id="buttons", x=649, y=197, w=482, h=178, r=26),
+            dict(id="octave", x=70, y=306, w=188, h=68, r=22),
+            dict(id="keys", x=45, y=418, w=1119, h=258, r=34)]
 
 
 def controls():
     out = []
-    knobs = [("MASTER", 50), ("SELECT", 140), ("ALGORITHM", 230), ("PRESETS", 320)]
-    for label, x in knobs:
-        out.append(dict(id=label, label=label, kind="knob", x=x, y=44, r=22))
+    for label, x, y in (("MASTER", 99, 113), ("SELECT", 229, 113), ("PRESETS", 99, 242), ("ALGORITHM", 229, 242)):
+        out.append(dict(id=label, label=label, kind="knob", x=x, y=y, r=27, dy=-56))
     for i in range(4):
-        out.append(dict(id=f"K{i + 1}", label=f"K{i + 1}", kind="knob", x=470 + i * 80, y=44, r=22))
+        out.append(dict(id=f"K{i + 1}", label=f"KNOB{i + 1}", kind="knob", x=685 + i * 137.3, y=113, r=27, dy=-56))
     row1 = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO"]
     row2 = ["HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"]
     for i, label in enumerate(row1):
-        out.append(dict(id=label, label=label, kind="button", x=300 + i * 74, y=118, w=62, h=34))
+        out.append(dict(id=label + ("2" if label == "GLO" else ""), label=label, kind="button", x=671 + i * 76, y=219, w=58, h=58))
     for i, label in enumerate(row2):
-        out.append(dict(id=label + ("2" if label == "GLO" else ""), label=label, kind="button", x=300 + i * 74, y=168, w=62, h=34))
-    out.append(dict(id="OCT-", label="OCT-", kind="button", x=50, y=168, w=62, h=34))
-    out.append(dict(id="OCT+", label="OCT+", kind="button", x=122, y=168, w=62, h=34))
-    kw = 44
-    x0 = 30
-    for i, key in enumerate(WHITE_KEYS):
-        out.append(dict(id=f"KEY{key}", label=str(i + 1), kind="key", x=x0 + i * kw, y=262, w=kw - 3, h=150, step=i + 1))
-    for key, label in zip(BLACK_KEYS, BLACK_LABELS):
-        left = WHITE_KEYS.index(key - 1)
-        out.append(dict(id=label, label=label, kind="black", x=x0 + (left + 1) * kw - 14, y=262, w=26, h=92, key=key))
+        out.append(dict(id=label, label=label, kind="button", x=671 + i * 76, y=295, w=58, h=58))
+    out.append(dict(id="OCT-", label="OCT-", kind="button", x=86, y=312, w=62, h=56))
+    out.append(dict(id="OCT+", label="OCT+", kind="button", x=180, y=312, w=62, h=56))
+    for i, key in enumerate(WHITE_KEYS):                                         # the lower row: x, y is the pill's top left
+        out.append(dict(id=f"KEY{key}", label=str(i + 1), kind="key", x=round(KEYS_X0 + PITCH * i + 6, 1), y=553, w=56.4, h=100, step=i + 1))
+    for key, label in zip(BLACK_KEYS, BLACK_LABELS):                              # the upper row, between the keys below
+        boundary = WHITE_KEYS.index(key - 1) + 1
+        out.append(dict(id=label, label=label, kind="black", x=round(KEYS_X0 + PITCH * boundary - 28.2, 1), y=441, w=56.4, h=100, key=key))
     return out
 
 
-def draw(d, lit, font, small, origin=(0, 0), scale=1.0, palette=None):
-    """draw the panel on a PIL ImageDraw; lit: ids to light"""
-    pal = palette or dict(body=(24, 26, 36), edge=(70, 74, 92), text=(216, 218, 227), dim=(139, 143, 163), accent=(0, 212, 255), key=(222, 222, 214), black=(26, 27, 36))
-    ox, oy = origin
-
-    def P(x, y):
-        return ox + x * scale, oy + y * scale
-
-    d.rounded_rectangle([*P(0, 0), *P(W, H)], radius=10 * scale, fill=pal["body"], outline=pal["edge"], width=2)
-    for c in controls():
-        on = c["id"] in lit or c["label"] in lit and c["kind"] == "black"
-        if c["kind"] == "knob":
-            x, y = P(c["x"], c["y"])
-            r = c["r"] * scale
-            d.ellipse([x - r, y - r, x + r, y + r], outline=pal["accent"] if on else pal["edge"], width=4 if on else 2, fill=(30, 40, 52) if on else (34, 36, 48))
-            d.line([x, y, x, y - r * 0.8], fill=pal["accent"] if on else pal["dim"], width=2)
-            tw = d.textlength(c["label"], font=small)
-            d.text((x - tw / 2, y + r + 4 * scale), c["label"], font=small, fill=pal["accent"] if on else pal["dim"])
-        elif c["kind"] == "button":
-            x, y = P(c["x"], c["y"])
-            d.rounded_rectangle([x, y, x + c["w"] * scale, y + c["h"] * scale], radius=5 * scale, fill=pal["accent"] if on else (44, 47, 62), outline=pal["edge"])
-            tw = d.textlength(c["label"], font=small)
-            d.text((x + (c["w"] * scale - tw) / 2, y + (c["h"] * scale - 14) / 2), c["label"], font=small, fill=(8, 8, 15) if on else pal["text"])
-        elif c["kind"] == "key":
-            x, y = P(c["x"], c["y"])
-            d.rectangle([x, y, x + c["w"] * scale, y + c["h"] * scale], fill=pal["accent"] if on else pal["key"], outline=pal["edge"])
-            d.text((x + 4, y + c["h"] * scale - 18), c["label"], font=small, fill=(8, 8, 15))
-    for c in controls():
-        if c["kind"] == "black":
-            on = c["id"] in lit
-            x, y = P(c["x"], c["y"])
-            d.rectangle([x, y, x + c["w"] * scale, y + c["h"] * scale], fill=pal["accent"] if on else pal["black"], outline=pal["edge"])
-            tw = d.textlength(c["label"], font=small)
-            d.text((x + (c["w"] * scale - tw) / 2 - 1, y + c["h"] * scale + 3), c["label"], font=small, fill=pal["accent"] if on else pal["dim"])
+def layout():
+    return dict(width=W, height=H, body_r=58, screen=screen(), groups=groups(), controls=controls())
 
 
 if __name__ == "__main__":
     out = Path(__file__).resolve().parents[1] / "docs" / "panel-layout.json"
-    out.write_text(json.dumps(dict(width=W, height=H, controls=controls()), indent=1))
+    out.write_text(json.dumps(layout(), indent=1))
     print(f"{len(controls())} controls -> {out}")

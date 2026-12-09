@@ -18,7 +18,7 @@ static void d_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_
 }
 
 static char out[300];
-static FILE *caps;
+static FILE *caps, *frames_log;
 static int16_t *pcm;
 static size_t pcm_n, pcm_cap;
 static long halves;
@@ -32,6 +32,12 @@ static void frame(void) {
     memset(&shown, 0, sizeof shown);
     view_build(&v);
     view_draw(&shown, &v, 1, d_rect, d_blit);
+    {                                                              // the lights as the firmware makes them, and how far the knobs were turned
+        leds_t L;
+        leds_state(&L);
+        fprintf(frames_log, "%d\t%llx\t%llx\t", frame_no, (unsigned long long)L.lit, (unsigned long long)L.glow);
+        for (int e = 0; e < 7; e++) fprintf(frames_log, "%ld%s", h_enc_sum[e], e < 6 ? "," : "\n");
+    }
     snprintf(path, sizeof path, "%s/frames/%05d.ppm", out, frame_no++);
     FILE *f = fopen(path, "wb");
     fprintf(f, "P6\n240 240\n255\n");
@@ -268,6 +274,8 @@ int main(int argc, char **argv) {
     memset(h_flash, 0xFF, 0x40000);                               // the saved area is blank; the kit stays
     snprintf(path, sizeof path, "%s/captions.tsv", out);
     caps = fopen(path, "w");
+    snprintf(path, sizeof path, "%s/frames.tsv", out);
+    frames_log = fopen(path, "w");
     h_after_half = after_half;
     h_boot();
     audio_gain = pot_gain(900); audio_gain_now = audio_gain;
@@ -280,6 +288,7 @@ int main(int argc, char **argv) {
 
     if (argc > 3 && !strcmp(argv[3], "song")) song_tour(); else if (argc > 3 && !strcmp(argv[3], "dub")) dub_tour(); else tour();
     fclose(caps);
+    fclose(frames_log);
 
     snprintf(path, sizeof path, "%s/audio.wav", out);
     FILE *w = fopen(path, "wb");

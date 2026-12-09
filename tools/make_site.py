@@ -93,12 +93,13 @@ CSS = """
 .fm .chapters div{border:1px solid var(--line);background:var(--panel);padding:.6rem .7rem;font-size:.85rem}.fm audio{width:100%;height:32px;margin-top:.4rem}
 .fm .panelbox{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(16rem,1fr);gap:1.2rem;align-items:start}
 @media(max-width:800px){.fm .panelbox{grid-template-columns:1fr}}
-.fm #panel{width:100%;height:auto;display:block;background:var(--panel);border:1px solid var(--line)}
+.fm #panel{width:100%;height:auto;display:block;background:#0d0e16;border:1px solid var(--line)}
+.fm #panel .body{fill:#2a2d3e;stroke:#6a7090;stroke-width:2}.fm #panel .grp{fill:#171925;stroke:#3a3e55;stroke-width:1.5}.fm #panel .scr{fill:#04040a;stroke:#0a0b12;stroke-width:3}
 .fm #panel .c{cursor:pointer}.fm #panel .c:focus{outline:none}
-.fm #panel .c rect.f,.fm #panel .c circle.f{fill:#222536;stroke:var(--line);stroke-width:2}
-.fm #panel .c.key rect.f{fill:#dedcd2}.fm #panel .c.black rect.f{fill:#171822}
-.fm #panel .c:hover .f,.fm #panel .c:focus .f,.fm #panel .c.on .f{stroke:var(--accent);stroke-width:3}.fm #panel .c.on .f{fill:#0c3a47}.fm #panel .c.on.key .f{fill:#9fe9ff}
-.fm #panel text{font:11px ui-monospace,Menlo,monospace;fill:var(--dim);pointer-events:none}.fm #panel .c.on text{fill:var(--accent)}
+.fm #panel .c rect.f,.fm #panel .c circle.f{fill:#3a3e56;stroke:#14151f;stroke-width:2}
+.fm #panel .c.knob circle.f{fill:#262838}.fm #panel .c.key rect.f{fill:#a9afc6}.fm #panel .c.black rect.f{fill:#4a4f6c}.fm #panel .slot{fill:#151722;pointer-events:none}
+.fm #panel .c:hover .f,.fm #panel .c:focus .f,.fm #panel .c.on .f{stroke:var(--accent);stroke-width:3}.fm #panel .c.on .f{fill:#0c3a47}.fm #panel .c.on.key .f{fill:#6fe3ff}.fm #panel .c.on.black .f{fill:#1d6a80}
+.fm #panel text{font:600 15px system-ui,sans-serif;letter-spacing:.06em;fill:#b9bfd6;text-anchor:middle;pointer-events:none}.fm #panel .c.key text{fill:#20243a}.fm #panel .c.on text{fill:#fff}.fm #panel .c.on.key text{fill:#06202a}
 .fm .fsbtn{margin:0 0 .8rem}.fm .fsclose{display:none}
 .fm .panelbox.full{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:row;align-items:stretch;gap:.5rem;padding:max(.5rem,env(safe-area-inset-top)) max(.5rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.5rem,env(safe-area-inset-left));overflow:hidden;height:100dvh}
 .fm .panelbox.full #panelwrap{flex:1 1 0;min-width:0;min-height:0;display:flex}.fm .panelbox.full #panel{flex:1;min-width:0;min-height:0;height:100%;border:0}
@@ -193,12 +194,16 @@ function pick(id){var g=groups[id];if(!g)return;for(var k in groups)groups[k].cl
 function show(id){var info=INFO[id]||[["","No job of its own yet."]];var h="<h3>"+id+"</h3><dl>";info.forEach(function(r){h+="<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>"});h+="</dl>";
  if(PIC[id])h+='<img src="img/'+PIC[id]+'.png" alt="">';document.getElementById("info").innerHTML=h}
 var order={key:0,black:1,button:2,knob:2};
+el("rect",{"class":"body",x:1,y:1,width:L.width-2,height:L.height-2,rx:L.body_r});
+L.groups.forEach(function(g){el("rect",{"class":"grp",x:g.x,y:g.y,width:g.w,height:g.h,rx:g.r})});
+var sc=L.screen;el("rect",{"class":"scr",x:sc.x,y:sc.y,width:sc.w,height:sc.h,rx:sc.r});
+el("image",{href:"img/splash.png",x:sc.x+16,y:sc.y+16,width:sc.w-32,height:sc.h-32,"image-rendering":"pixelated"});
 L.controls.slice().sort(function(a,b){return order[a.kind]-order[b.kind]}).forEach(function(c){
  var id=c.id==="GLO2"?"GLO":c.id; var cls="c "+c.kind; var g=el("g",{"class":cls,tabindex:"0",role:"button","aria-label":c.label});
- if(c.kind==="knob"){el("circle",{"class":"f",cx:c.x,cy:c.y,r:c.r},g);el("line",{x1:c.x,y1:c.y,x2:c.x,y2:c.y-c.r*.8,stroke:"#8b8fa3","stroke-width":2},g);txt(g,c.x,c.y+c.r+14,c.label)}
- else if(c.kind==="button"){el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h,rx:4},g);txt(g,c.x+c.w/2,c.y+c.h/2+4,c.label)}
- else if(c.kind==="key"){el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h},g);txt(g,c.x+c.w/2,c.y+c.h-8,c.label)}
- else{el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h},g);txt(g,c.x+c.w/2,c.y+c.h+14,c.label)}
+ if(c.kind==="knob"){el("circle",{"class":"f",cx:c.x,cy:c.y,r:c.r},g);el("line",{x1:c.x,y1:c.y-c.r*.25,x2:c.x,y2:c.y-c.r*.82,stroke:"#e2e6f4","stroke-width":3,"stroke-linecap":"round"},g);txt(g,c.x,c.y+c.dy+4,c.label)}
+ else if(c.kind==="button"){el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h,rx:11},g);txt(g,c.x+c.w/2,c.y+c.h/2+5,c.label)}
+ else if(c.kind==="key"){el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h,rx:c.w/2},g);el("rect",{"class":"slot",x:c.x+c.w/2-4,y:c.y+22,width:8,height:28,rx:4},g);txt(g,c.x+c.w/2,c.y+c.h-12,c.label)}
+ else{el("rect",{"class":"f",x:c.x,y:c.y,width:c.w,height:c.h,rx:c.w/2},g);el("rect",{"class":"slot",x:c.x+c.w/2-4,y:c.y+22,width:8,height:28,rx:4},g);txt(g,c.x+c.w/2,c.y+c.h-12,c.label)}
  var key=c.kind==="key"?"KEY":id; groups[c.id]=g;
  function go(){ if(c.kind==="key"){for(var k in groups)groups[k].classList.remove("on");g.classList.add("on");
    document.getElementById("info").innerHTML="<h3>Key "+c.label+"</h3><dl><dt>Playing</dt><dd>plays the selected part</dd><dt>SEQ view</dt><dd>step "+c.label+" of the page: tap to switch it on or off, hold and play another key for its note</dd><dt>Drums</dt><dd>keys 1 to 8 hit the eight lanes</dd><dt>Sets</dt><dd>with HOME held, a lit key among the first eight loads that set</dd></dl>"}
