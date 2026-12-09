@@ -35,17 +35,17 @@ INFO = {
     "K2": [("Synth, home", "resonance"), ("ENV", "decay"), ("LFO", "speed"), ("SEL", "level"), ("EDIT + PIT", "semitones"), ("FX", "reverb send"),
            ("Drums", "tune (SEL held: sweep)"), ("SEQ view", "swing"), ("ARP", "rate, probability")],
     "K3": [("Synth, home", "timbre (morph, index, position by part)"), ("ENV", "sustain"), ("LFO", "depth"), ("EDIT + PIT", "glide"), ("FX", "chorus send"),
-           ("Drums", "decay (SEL held: crunch)"), ("SEQ view", "record: quantize 1/4, 1/8, 1/16 or FREE"), ("ARP", "octaves, random")],
+           ("Drums", "decay (SEL held: crunch)"), ("SEQ view", "record: quantize 1/4, 1/8, 1/16 or FREE"), ("Song page", "insert or delete an entry; on an empty chain, right brings the demo song"), ("ARP", "octaves, random")],
     "K4": [("Synth, home", "colour (width, ratio, brightness by part)"), ("ENV", "release"), ("LFO", "target"), ("EDIT + PIT", "bend range"),
            ("Drums", "filter (SEL held: send)"), ("SEQ view", "sync: own clock, MIDI clock, or clock with Push's start and stop"), ("ARP", "gate, latch")],
     "SELECT": [("Synth, home", "filter envelope amount"), ("ENV, FX, ARP", "turns the pages"), ("SAVE", "sound, set or pattern"), ("GLO", "what a save waits for"),
                ("SEQ view", "the page of steps; with a step held, its length (+SEL: nudge)")],
     "ALGORITHM": [("Synth parts 2 to 4", "the shape: analog, PM, fold, warp, reso, formant"), ("SAVE", "save, load, clear or init"),
                   ("SEQ view", "randomise 0 to 100; with a step held, its velocity (+SEL: ratchet)")],
-    "PRESETS": [("Synth", "the part's sound"), ("Drums", "the kit"), ("SAVE", "the place"), ("SEQ view, step held", "probability")],
+    "PRESETS": [("Synth", "the part's sound"), ("Drums", "the kit: BALSAS, CLUB, 8BIT, PIXEL, CUSTOM; with a lane key held, that lane's sound (custom kit)"), ("SAVE", "the place"), ("SEQ view", "count-in: off, 1 bar, 2 bars"), ("SEQ view, step held", "probability")],
     "MASTER": [("Always", "the volume (an analogue pot)")],
     "FX": [("Press", "the effect pages: sends, delay, reverb, chorus (SELECT turns them)")],
-    "SEL": [("Synth", "filter type and level"), ("Drums, held", "the second set of knobs"), ("GLO", "undo")],
+    "SEL": [("Synth", "filter type and level"), ("Drums, held", "the second set of knobs"), ("GLO", "undo"), ("With SEQ", "the song page")],
     "ENV": [("Press", "the envelopes (SELECT: amp or filter)"), ("GLO", "redo")],
     "LFO": [("Press", "the LFO: wave, speed, depth, target")],
     "EDIT": [("Held", "the black keys become functions: OP1 to OP6 choose the part, PIT the pitch page, MONO and POLY the voices of part 4"),
@@ -54,8 +54,8 @@ INFO = {
     "HOME": [("Tap", "the home page; cancels the SAVE menu"), ("Held", "the sets: press a lit white key to load one")],
     "SAVE": [("Press", "the menu: SELECT what, ALGORITHM action, PRESETS place, SAVE does it")],
     "ARP": [("Press", "the arpeggiator's three pages for this part"), ("Step record", "a rest")],
-    "SEQ": [("Press", "the step view: the white keys are the steps"), ("Step held", "resets that step")],
-    "PLAY": [("Press", "runs and stops the pattern, from any page")],
+    "SEQ": [("Press", "the step view: the white keys are the steps"), ("Step held", "resets that step"), ("With SEL held", "the song page: a chain of patterns")],
+    "PLAY": [("Press", "runs and stops the pattern, from any page; with REC armed it counts in first; with the song on it plays the chain")],
     "REC": [("Press", "arms recording: while playing, keys go to the nearest step and the hold is the note length; stopped, step by step")],
     "OCT-": [("Press", "octave down"), ("Both held 5 s", "update mode")],
     "OCT+": [("Press", "octave up"), ("Both held 5 s", "update mode")],
@@ -133,6 +133,10 @@ BODY = """
 <video controls preload="metadata" poster="img/poster.jpg" aria-label="A 47 second performance with captions"><source src="media/balsas-groovebox-demo.mp4" type="video/mp4"></video>
 <div class="chapters">@CHAPTERS@</div>
 
+<h2 id="song">The demo song</h2>
+<p>An old console game's breakbeat, 134 BPM: the beat, the break, the tune and the drop, chained on the song page and played by the firmware's own engine with the 8BIT kit. On the unit: <b>SEL + SEQ</b>, then K3 to the right on an empty chain.</p>
+<video controls preload="metadata" aria-label="The demo song, with captions"><source src="media/balsas-groovebox-demo-song.mp4" type="video/mp4"></video>
+
 <h2 id="panel-title">The panel</h2>
 <p>Tap a knob, a button or a key to see what it does, depending on where you are.</p>
 <p class="fsbtn"><button class="btn" id="fsopen" type="button" aria-controls="panelbox">Full screen</button></p>
@@ -141,9 +145,10 @@ BODY = """
 
 <h2>What it does</h2>
 <ul>
-<li><b>Six parts, eight drum lanes.</b> Parts 2 and 3 are mono, part 4 has four voices, part 5 is a wavetable and part 6 is Bytebeat. Shapes: analog, PM, fold, warp, reso, formant.</li>
+<li><b>Six parts, eight drum lanes, five kits.</b> Parts 2 and 3 are mono, part 4 has four voices, part 5 is a wavetable and part 6 is Bytebeat. Shapes: analog, PM, fold, warp, reso, formant. Four drum kits made by code (BALSAS, CLUB, 8BIT, PIXEL) and a CUSTOM kit that takes each lane from any lane of any kit.</li>
 <li><b>Effects.</b> Delay (a note value, following the tempo), reverb and chorus, with sends per part and per drum lane.</li>
-<li><b>Sequencer.</b> Pages of 16 steps, up to 64. Parameter locks, ratchets, nudge, probability, swing, a quantize grid; live, step and motion recording; randomise. Patterns are kept in every set and in a bank of 16.</li>
+<li><b>Sequencer.</b> Pages of 16 steps, up to 64. Parameter locks, ratchets, nudge, probability, swing, a quantize grid; live, step and motion recording with a count-in; randomise. Patterns are kept in every set and in a bank of 16.</li>
+<li><b>Song chain.</b> Up to 16 entries, each a bank pattern with 1 to 8 bars, played one after another with no gap. A demo song is built in.</li>
 <li><b>Arpeggiator and chords</b> on every part, from the keys and from MIDI.</li>
 <li><b>Keeping things.</b> An autosave, eight sets, your own sounds, four steps of undo, a pattern undo, power-cut safe saves.</li>
 <li><b>With a Push 3.</b> MIDI clock and start/stop over USB or the TRS jack.</li>
@@ -163,7 +168,7 @@ BODY = """
 <li>Your sounds and sets stay. A quickstart is in the <a href="guide.html">guide</a>; the <a href="cheatsheet.html">cheat sheet</a> prints on one page.</li>
 </ol>
 <h3>Drums</h3>
-<p>The built-in kit, BALSAS, is made by code (eight sounds: kick, snare, two hats, clap, tom, cymbal, rim). To use sounds of your own, send a kit from the computer with <code>tools/upload_kit.py</code> (up to 100 KB), or build the firmware yourself with your samples in <code>samples/</code>. No samples of anyone else are in this project.</p>
+<p>The four built-in kits, BALSAS, CLUB, 8BIT and PIXEL, are made by code (eight sounds each: kick, snare, two hats, clap, tom, cymbal, rim). The CUSTOM kit mixes lanes of any of them. To use sounds of your own, send a kit from the computer with <code>tools/upload_kit.py</code> (up to 100 KB), or build the firmware yourself with your samples in <code>samples/</code>. No samples of anyone else are in this project.</p>
 <h3>If something goes wrong</h3>
 <ul><li><b>Update mode:</b> OCT- + OCT+ held 5 seconds.</li><li><b>Erase everything you saved</b> (sounds, sets, patterns): hold EDIT + HOME + SAVE while switching on, until the count reaches 0. Kits and the firmware stay.</li></ul>
 
@@ -222,7 +227,7 @@ def build(site: Path):
     frames = sorted((ROOT / "build" / "demo_media" / "frames").glob("frame*.png"))
     Image.open(frames[min(len(frames) - 1, 240)]).convert("RGB").resize((1280, 720)).save(out / "img" / "poster.jpg", quality=84)
     media = ROOT / "build" / "demo_media"
-    for f in ("balsas-groovebox-demo.mp4", "balsas-groovebox-demo.mp3", "keys.mp3", "drums.mp3", "sequencer.mp3", "arp.mp3", "effects.mp3"):
+    for f in ("balsas-groovebox-demo.mp4", "balsas-groovebox-demo.mp3", "balsas-groovebox-demo-song.mp4", "balsas-groovebox-demo-song.mp3", "keys.mp3", "drums.mp3", "sequencer.mp3", "arp.mp3", "effects.mp3"):
         shutil.copy(media / f, out / "media" / f)
     shutil.copy(ROOT / "docs" / "cheatsheet.html", out / "cheatsheet.html")
     pkg = ROOT / "build" / f"balsas-groovebox-{VERSION}-public.fwsc"
@@ -234,7 +239,7 @@ def build(site: Path):
     body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-            f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, eight drum lanes, effects, a sequencer, an arpeggiator. Open source.">'
+            f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, five drum kits, effects, a sequencer with a song chain, an arpeggiator. Open source.">'
             '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
             f'<meta property="og:title" content="Balsas Groovebox"><meta property="og:image" content="https://jordanaftermidnight.com/balsas/fm-1/img/poster.jpg">'
             f'<style>{CSS}</style></head><body class="fm">')
