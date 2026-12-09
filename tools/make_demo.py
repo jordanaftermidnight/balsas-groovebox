@@ -80,14 +80,16 @@ def normalise(src, dst, peak_db=-1.5):
     return g
 
 
-def compose():
+def compose(mode=""):
     OUT.mkdir(parents=True, exist_ok=True)
     frames = OUT / "frames"
     frames.mkdir(exist_ok=True)
     for old in frames.glob("*.png"):
         old.unlink()
     caps = captions()
-    f_big, f_mid, f_small = font(30), font(22), font(14)
+    vertical = mode == "dub"
+    W_, H_ = (1080, 1920) if vertical else (W, H)
+    f_big, f_mid, f_small = (font(54), font(34), font(24)) if vertical else (font(30), font(22), font(14))
     n = len(list((BUILD / "demo_out" / "frames").glob("*.ppm")))
     chapter, line, lights = "", "", set()
     ci = 0
@@ -101,20 +103,32 @@ def compose():
             else:
                 line, lights = text, {s for s in lt.split(",") if s}
             ci += 1
-        img = Image.new("RGB", (W, H), (8, 8, 15))
+        img = Image.new("RGB", (W_, H_), (8, 8, 15))
         d = ImageDraw.Draw(img)
-        screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm").convert("RGB").resize((480, 480), Image.NEAREST)
-        img.paste(screen, (50, 110))
-        d.rectangle([48, 108, 531, 591], outline=(38, 40, 55), width=2)
-        d.text((50, 30), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
-        d.text((50, 72), "FM-1 V0.10.0", font=f_small, fill=(139, 143, 163))
-        if chapter:
-            d.text((W - 50 - d.textlength(chapter, font=f_mid), 36), chapter, font=f_mid, fill=(0, 212, 255))
-        panel_layout.draw(d, lights, f_mid, f_small, origin=(530, 118), scale=0.94)
-        d.rectangle([0, 620, W, H], fill=(16, 17, 26))
-        d.rectangle([0, 620, W, 623], fill=(0, 212, 255))
-        if line:
-            d.text((50, 650), line, font=f_mid, fill=(216, 218, 227))
+        if vertical:                                   # 9:16: the screen big, the panel under it, the line at the bottom
+            screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm").convert("RGB").resize((900, 900), Image.NEAREST)
+            img.paste(screen, (90, 250))
+            d.rectangle([88, 248, 991, 1151], outline=(38, 40, 55), width=3)
+            d.text((90, 90), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
+            d.text((90, 160), "FM-1 V0.10.0, 32 steps, 140 BPM", font=f_small, fill=(139, 143, 163))
+            panel_layout.draw(d, lights, f_mid, f_small, origin=(46, 1215), scale=1.3)
+            d.rectangle([0, 1810, W_, H_], fill=(16, 17, 26))
+            d.rectangle([0, 1810, W_, 1814], fill=(0, 212, 255))
+            if line:
+                d.text((60, 1850), line[:46], font=f_small, fill=(216, 218, 227))
+        else:
+            screen = Image.open(BUILD / "demo_out" / "frames" / f"{k:05d}.ppm").convert("RGB").resize((480, 480), Image.NEAREST)
+            img.paste(screen, (50, 110))
+            d.rectangle([48, 108, 531, 591], outline=(38, 40, 55), width=2)
+            d.text((50, 30), "BALSAS GROOVEBOX", font=f_big, fill=(216, 218, 227))
+            d.text((50, 72), "FM-1 V0.10.0", font=f_small, fill=(139, 143, 163))
+            if chapter:
+                d.text((W - 50 - d.textlength(chapter, font=f_mid), 36), chapter, font=f_mid, fill=(0, 212, 255))
+            panel_layout.draw(d, lights, f_mid, f_small, origin=(530, 118), scale=0.94)
+            d.rectangle([0, 620, W, H], fill=(16, 17, 26))
+            d.rectangle([0, 620, W, 623], fill=(0, 212, 255))
+            if line:
+                d.text((50, 650), line, font=f_mid, fill=(216, 218, 227))
         img.save(frames / f"frame{k:05d}.png")
         names.append(k)
     return n
@@ -124,10 +138,10 @@ def encode(n, mode=""):
     norm = OUT / "audio_norm.wav"
     g = normalise(BUILD / "demo_out" / "audio.wav", norm)
     fps = 1.0 / FRAME_S
-    name = "balsas-groovebox-demo-song" if mode else "balsas-groovebox-demo"
+    name = {"song": "balsas-groovebox-demo-song", "dub": "balsas-groovebox-dubstep"}.get(mode, "balsas-groovebox-demo")
     mp4 = OUT / f"{name}.mp4"
     run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:.4f}", "-i", str(OUT / "frames" / "frame%05d.png"), "-i", str(norm),
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(mp4)])
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-r", "30", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-shortest", "-movflags", "+faststart", str(mp4)])
     # one audio file per chapter, for the page (the tour only)
     rows = [r for r in captions() if r[1] == "#chapter"] if not mode else []
     total = (n * FRAME_S)
@@ -141,7 +155,7 @@ def encode(n, mode=""):
 
 
 if __name__ == "__main__":
-    mode = "song" if "song" in sys.argv[1:] else ""
+    mode = "song" if "song" in sys.argv[1:] else "dub" if "dub" in sys.argv[1:] else ""
     build_demo(mode)
-    count = compose()
+    count = compose(mode)
     encode(count, mode)

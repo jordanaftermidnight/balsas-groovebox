@@ -177,6 +177,83 @@ static void song_tour(void) {
     run_s(2.0);
 }
 
+
+/* A dubstep beat, 32 steps (two bars) at 140 BPM, half-time: kick, snare on beat 3 of each bar, a sub bass under a wobble
+   made of one cutoff lock for every sixteenth, a stab. Drums: CLUB kit. */
+static void pattern_dub(void) {
+    static const int white[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+    (void)white;
+    uint32_t f = irq_save();
+    sq_clear(&pattern);
+    for (int t = 0; t < SQ_TRACKS; t++) pattern.length[t] = 32;
+    pattern.swing = 50;
+    const int kick[] = {0, 3, 10, 16, 19, 26, 28}, snare[] = {8, 24}, clap[] = {8, 24, 31}, rim[] = {14, 30};
+    for (unsigned i = 0; i < sizeof kick / sizeof *kick; i++) pattern.drum[kick[i]][0].velocity = (uint8_t)(i % 3 == 1 ? 96 : 118);
+    for (unsigned i = 0; i < 2; i++) pattern.drum[snare[i]][1].velocity = 120;
+    for (unsigned i = 0; i < 3; i++) pattern.drum[clap[i]][4].velocity = (uint8_t)(i == 2 ? 70 : 100);
+    for (unsigned i = 0; i < 2; i++) pattern.drum[rim[i]][7].velocity = 80;
+    for (int s = 0; s < 32; s++) pattern.drum[s][2].velocity = (uint8_t)(s % 4 == 0 ? 74 : s % 2 == 0 ? 56 : 34);   /* closed hat on every sixteenth */
+    pattern.drum[14][3].velocity = 84; pattern.drum[30][3].velocity = 84; pattern.drum[0][6].velocity = 90;            /* open hats, a crash on the one */
+    for (int s = 28; s < 32; s++) { pattern.drum[s][5].velocity = (uint8_t)(90 + (s - 28) * 8); pattern.drum[s][5].ratchet = 2; }   /* a tom roll at the end */
+    /* the sub: part 2 */
+    static const struct { int step, note, len; } sub[] = {{0, 29, 180}, {10, 32, 110}, {16, 29, 180}, {26, 27, 110}};
+    for (unsigned i = 0; i < sizeof sub / sizeof *sub; i++) {
+        sq_step_t *x = &pattern.synth[0][sub[i].step]; x->count = 1; x->note[0] = (uint8_t)sub[i].note; x->length = (uint8_t)sub[i].len; x->velocity = 118;
+    }
+    /* the wobble: part 3, a note on every sixteenth with its own cutoff and timbre: a slow wub in bar one, a fast one in bar two */
+    static const int slow[4] = {22, 58, 104, 58}, fast[2] = {30, 112};
+    for (int s = 0; s < 32; s++) {
+        int note = s < 8 ? 41 : s < 16 ? 44 : s < 24 ? 41 : s < 28 ? 48 : 46;
+        const int cut = s < 16 ? slow[s % 4] : fast[s % 2];
+        sq_step_t *x = &pattern.synth[1][s];
+        if (s == 8 || s == 24) { x->count = 0; continue; }                       /* a hole on each snare */
+        x->count = 1; x->note[0] = (uint8_t)note; x->length = 22; x->velocity = 112;
+        x->lock[0].id = SP_CUTOFF; x->lock[0].value = (uint8_t)cut;
+        x->lock[1].id = SP_TIMBRE; x->lock[1].value = (uint8_t)(s < 16 ? 50 + cut / 3 : 100 - cut / 2);
+    }
+    /* a stab: part 4, on the and of two in each bar */
+    static const int stab[] = {11, 27};
+    for (unsigned i = 0; i < 2; i++) {
+        sq_step_t *x = &pattern.synth[2][stab[i]]; x->count = 3; x->note[0] = 53; x->note[1] = 56; x->note[2] = 60; x->length = 20; x->velocity = 96;
+    }
+    pattern_touched();
+    irq_restore(f);
+}
+
+static void dub_tour(void) {
+    static const int white[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
+    const double step_s = 60.0 / 140.0 / 4.0;
+    char lights[80];
+    int i;
+    chapter("DUBSTEP");
+    tempo_bpm_set(140);
+    kit_select(1);                                                       /* CLUB */
+    /* sounds: a sub, a folded growl, a dark stab */
+    patch_change(0, SP_CUTOFF, 44); patch_change(0, SP_RESONANCE, 16); patch_change(0, SP_SUSTAIN, 127); patch_change(0, SP_DECAY, 127);
+    patch_change(1, SP_SHAPE, 2); patch_change(1, SP_RESONANCE, 78); patch_change(1, SP_ATTACK, 0); patch_change(1, SP_SUSTAIN, 120); patch_change(1, SP_RELEASE, 24);
+    patch_change(1, SP_SEND_DELAY, 28); patch_change(1, SP_SEND_REVERB, 18);
+    patch_change(2, SP_CUTOFF, 70); patch_change(2, SP_RESONANCE, 30); patch_change(2, SP_ATTACK, 0); patch_change(2, SP_DECAY, 40); patch_change(2, SP_SUSTAIN, 10);
+    patch_change(2, SP_SEND_DELAY, 45); patch_change(2, SP_SEND_REVERB, 55);
+    fx_now[FX_FEEDBACK] = 62; fx_apply();
+    selected = 1; panel.page = PG_HOME;
+    pattern_dub();
+    h_press(BT_SEQ);
+    caption("SEQ", "32 steps, 140 BPM. SELECT turns the page");
+    run_s(1.2);
+    h_press(BT_PLAY);
+    for (int round = 0; round < 4; round++)
+        for (i = 0; i < 32; i++) {
+            if (i == 0 && round > 0) h_turn(EN_SELECT, -1);                /* back to page one */
+            if (i == 16) h_turn(EN_SELECT, 1);                             /* page two */
+            snprintf(lights, sizeof lights, "PLAY,SEQ,KEY%d", white[i % 16]);
+            caption(lights, round == 3 ? "Balsas Groovebox, v0.10.0" : i < 16 ? "Bar one: kick, snare on three, a slow wub" : "Bar two: the wub gets faster");
+            run_s(step_s);
+        }
+    h_press(BT_PLAY);
+    caption("", "jordanaftermidnight.com/balsas/fm-1");
+    run_s(2.2);
+}
+
 int main(int argc, char **argv) {
     char path[400];
     if (argc < 3) { fprintf(stderr, "usage: demo OUTDIR kits.bin\n"); return 2; }
@@ -201,7 +278,7 @@ int main(int argc, char **argv) {
     patch_change(2, SP_ATTACK, 40); patch_change(2, SP_RELEASE, 70); patch_change(2, SP_CUTOFF, 84); patch_change(2, SP_SEND_REVERB, 70);
     fx_now[FX_FEEDBACK] = 70; fx_apply();
 
-    if (argc > 3 && !strcmp(argv[3], "song")) song_tour(); else tour();
+    if (argc > 3 && !strcmp(argv[3], "song")) song_tour(); else if (argc > 3 && !strcmp(argv[3], "dub")) dub_tour(); else tour();
     fclose(caps);
 
     snprintf(path, sizeof path, "%s/audio.wav", out);
