@@ -91,6 +91,9 @@ CSS = """
 .fm video{width:100%;border:1px solid var(--line);background:#000;display:block}
 .fm .chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.7rem;margin-top:1rem}
 .fm .chapters div{border:1px solid var(--line);background:var(--panel);padding:.6rem .7rem;font-size:.85rem}.fm audio{width:100%;height:32px;margin-top:.4rem}
+.sitebar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:1.4rem;padding:.75rem max(1.25rem,calc((100vw - 64rem)/2));background:var(--bg);border-bottom:1px solid var(--line);font:600 .78rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.sitebar a{color:var(--dim);text-decoration:none}.sitebar a:hover,.sitebar a[aria-current]{color:var(--accent)}.sitebar .home{color:var(--text)}.sitebar .sp{flex:1}
+.sitebar-space{height:2.9rem}html{scroll-padding-top:3.4rem}@media print{.sitebar,.sitebar-space{display:none}}
 .fm .panelbox{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(16rem,1fr);gap:1.2rem;align-items:start}
 @media(max-width:800px){.fm .panelbox{grid-template-columns:1fr}}
 .fm #panel{width:100%;height:auto;display:block;background:#0d0e16;border:1px solid var(--line)}
@@ -120,6 +123,7 @@ body.fsopen{overflow:hidden}
 """
 
 BODY = """
+@SITEBAR@
 <header class="hero"><div class="wrap"><div class="heroflex">
   <img class="heroimg" src="img/splash.png" alt="The start screen: seven bars, the middle one lit, and the name Balsas Groovebox, by jordanaftermidnight" width="240" height="240">
   <div>
@@ -222,6 +226,20 @@ document.addEventListener("fullscreenchange",function(){if(!document.fullscreenE
 """
 
 
+
+CSS_SITEBAR = """.sitebar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;align-items:center;gap:1.4rem;padding:.7rem 14px;background:#fff;border-bottom:1.5px solid #111;font:600 11px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.sitebar a{color:#555;text-decoration:none}.sitebar a:hover,.sitebar a[aria-current]{color:#006f8f}.sitebar .home{color:#111}.sitebar .sp{flex:1}
+.sitebar-space{height:2.6rem}@media print{.sitebar,.sitebar-space{display:none}}"""
+
+
+def sitebar(current=""):
+    """the bar at the top of every page of the firmware's section: back to the front page, and across to the other project"""
+    def a(href, text, key):
+        return f'<a href="{href}"' + (' aria-current="page"' if current == key else "") + f'>{text}</a>'
+    return ('<div class="sitebar" role="navigation" aria-label="Site"><a class="home" href="/">&larr; jordanaftermidnight</a><span class="sp"></span>'
+            + a("/balsas/", "Balsas", "balsas") + a("/balsas/fm-1/", "Balsas Groovebox", "fm-1") + '</div><div class="sitebar-space"></div>')
+
+
 def build(site: Path):
     layout = json.loads((ROOT / "docs" / "panel-layout.json").read_text())
     out = site / "public" / "balsas" / "fm-1"
@@ -237,14 +255,16 @@ def build(site: Path):
     media = ROOT / "build" / "demo_media"
     for f in ("balsas-groovebox-demo.mp4", "balsas-groovebox-demo.mp3", "balsas-groovebox-demo-song.mp4", "balsas-groovebox-demo-song.mp3", "keys.mp3", "drums.mp3", "sequencer.mp3", "arp.mp3", "effects.mp3"):
         shutil.copy(media / f, out / "media" / f)
-    shutil.copy(ROOT / "docs" / "cheatsheet.html", out / "cheatsheet.html")
+    sheet = (ROOT / "docs" / "cheatsheet.html").read_text()
+    sheet = sheet.replace("</style>", CSS_SITEBAR + "</style>", 1).replace("<body>", "<body>" + sitebar("fm-1"), 1)   # the site copy has the bar; the repository's does not
+    (out / "cheatsheet.html").write_text(sheet)
     pkg = ROOT / "build" / f"balsas-groovebox-{VERSION}-public.fwsc"
     if pkg.exists():                                   # the package the emulator page fetches (it needs CORS: the site's vercel.json)
         shutil.copy(pkg, out / "media" / f"balsas-groovebox-{VERSION}.fwsc")
     chapters = "".join(f'<div><b class="mono">{n}</b><audio controls preload="none" src="media/{n.lower()}.mp3"></audio></div>'
                        for n in ("KEYS", "DRUMS", "SEQUENCER", "ARP", "EFFECTS"))
     shots = "".join(f'<figure><img src="img/{n}.png" alt="{t}" loading="lazy"><figcaption><b>{t}</b>{c}</figcaption></figure>' for n, t, c in SCREENS)
-    body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
+    body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@SITEBAR@", sitebar("fm-1")).replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="Firmware for the M-VAVE FM-1: six synth parts, five drum kits, effects, a sequencer with song mode and an arpeggiator. Open source.">'
@@ -257,7 +277,7 @@ def build(site: Path):
                             "--css-none" if False else "-V", "lang=en", str(ROOT / "docs" / "user-guide.md")], capture_output=True, text=True, check=True).stdout
     guide = guide.replace("</head>", f"<style>{CSS}body{{padding:2rem 1.25rem 5rem;max-width:46rem;margin:0 auto;background:var(--bg);color:var(--text);font:17px/1.65 system-ui,sans-serif}}"
                           "table{display:block;overflow-x:auto}nav#TOC{border:1px solid var(--line);background:var(--panel);padding:.8rem 1rem;font-size:.88rem}"
-                          "a{color:var(--accent)}code{font:.88rem ui-monospace,Menlo,monospace}</style></head>", 1).replace("<body>", '<body class="fm" style="margin:0 auto">', 1)
+                          "a{color:var(--accent)}code{font:.88rem ui-monospace,Menlo,monospace}</style></head>", 1).replace("<body>", '<body class="fm" style="margin:0 auto">' + sitebar("fm-1"), 1)
     (out / "guide.html").write_text(guide)
     # the Astro version: the same markup inside the site's layout
     astro = (site / "src" / "pages" / "balsas")
