@@ -145,3 +145,4 @@
 | 2026-12-09 | count-in build (`build/count-in-dev.fwsc`, v0.10.0-dev, branch v0.10): installed over the old release.fwsc | the first attempt ran the OLD firmware (USB name Felucca, no count-in): the install had not been done; after the install, owner: count-in works (PRESETS in the step view, REC armed, PLAY) |
 | 2026-12-09 | factory reset gesture (EDIT + HOME + SAVE held at power on, same build) | owner: works |
 | 2026-12-09 | song chain (`build/song-dev.fwsc`, v0.10.0-dev): SEL + SEQ song page, chain, PLAY | owner: song mode works |
+| 2026-12-09 | release package `balsas-groovebox-0.10.0.fwsc` (sha256 ef5bcb01...) installed on the unit; the demo song plays on a loop, read over USB after about 160 s (34,851 ticks, some 65 pattern switches) | `ver=0.10.0`, two cores, load 20 %, slowest block 1.27 ms (the line is 2.47 ms), late 0, failed 0, store_err 0, memerr 0, stack 676 B, 134 BPM, 5 kits listed (4 built in and the uploaded one) |
