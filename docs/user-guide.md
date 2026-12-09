@@ -370,14 +370,14 @@ the place after the last entry.
 With the song ON, **PLAY** starts the chain from its first entry (after the count-in when recording). The pattern changes
 on the bar line (the longest lane of the pattern sets the bar), with no gap, and the notes of the old pattern end. An entry
 whose bank place is empty is passed over; if none can be played, PLAY plays the pattern as it is. **STOP** ends the song and
-the next PLAY starts at entry 1. The pattern on the step view is the one playing; what you edit there is not written back to
-the bank, so the next round brings the bank's version again (SAVE it to the bank to keep it). The chain is saved with a set
+the next PLAY starts at entry 1. Starting the chain replaces the pattern you were working on (EDIT + SEQ brings it back). The pattern on the step view is the one
+playing; what you edit there is not written back to the bank, so the next round brings the bank's version again (SAVE it to the bank to keep it). The chain is saved with a set
 and with the autosave; loading a set that has no chain (from an earlier version) leaves the chain empty and off. A set loaded
 while the chain plays lets it go: the pattern goes on, and the new chain starts at the next PLAY.
 
 **The demo song** is an old-console-game breakbeat at 134 BPM in four patterns: D1 the beat, D2 the break, D3 the tune, D4
 the drop. K3 to the right on an empty chain sets the chain, the tempo, the 8BIT kit (when present) and a few sound
-settings for parts 2 to 4 (one undo step), and turns the song on; then press PLAY.
+settings for parts 2 to 4 (those settings are one undo step), and turns the song on; then press PLAY.
 
 ## Drum kits
 
@@ -389,8 +389,8 @@ own, below, before CUSTOM).
 
 **The custom kit** takes each lane's sound from any lane of any kit. On the drum page, **hold a lane key** (the first eight
 white keys) and turn **PRESETS**: that lane steps through every lane of every kit, kit by kit, and plays the new sound so
-you can hear it. The screen shows where the lane's sound comes from, `SRC CLUB CL HAT`. The first time, CUSTOM starts as a
-copy of the kit that was playing, so changing one lane is one step. The map is saved with the set. If a kit it points at is
+you can hear it. The screen shows where the lane's sound comes from, `SRC CLUB CL HAT`. Holding a lane key while one of the other kits plays starts CUSTOM afresh as a
+copy of that kit, so changing one lane is one step; while CUSTOM plays, only the lane you hold changes. The map is saved with the set. If a kit it points at is
 taken away (the uploaded one), only those lanes go quiet.
 One more, up to 100 KB, can be sent from the computer, with the instrument silent (the memory above it keeps the saved
 patterns). Copy `tools/kits.example.json`, put your own WAV files in `samples/<dir>/` as it says, and run:

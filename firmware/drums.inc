@@ -88,9 +88,9 @@ static int custom_edit(int lane, int dir)
         gb_drum_stop_all();
         custom_apply_locked();
     }
-    irq_restore(f);
     if (moved)
-        gb_drum_hit(lane, 100);                       // hear it
+        gb_drum_hit(lane, 100);                       // hear it (with the interrupts off, as the keys do)
+    irq_restore(f);
     state_changed = 1;
     return 1;
 }

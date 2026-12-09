@@ -179,6 +179,7 @@ static void song_load_demo(uint32_t now)
     song.len = DEMO_CHAIN_LEN;
     song.on = 1;
     song_cur = 0;
+    next_ready = 0;
     irq_restore(f);
     state_changed = 1;
 }
@@ -370,6 +371,7 @@ static int turn_apply(int encoder, int steps, int sel)
         }
         if (song_cur > (song.len < SONG_MAX ? song.len : SONG_MAX - 1))
             song_cur = (uint8_t)(song.len < SONG_MAX ? song.len : SONG_MAX - 1);
+        next_ready = 0;                              // an edit: what was brought ahead may no longer be the next one
         irq_restore(f);
         if (demo_now) {
             song_load_demo(ms);

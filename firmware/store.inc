@@ -116,8 +116,11 @@ static void song_apply(const state_t *s)
 {
     uint32_t f = irq_save();
     song = s->song;
-    song_run = 0;
+    song_run = song_wait = 0;                         // (a start that was waiting for its first pattern too)
+    song_gen++;
     next_ready = 0;
+    if (song_cur > (song.len < SONG_MAX ? song.len : SONG_MAX - 1))
+        song_cur = (uint8_t)(song.len < SONG_MAX ? song.len : SONG_MAX - 1);
     irq_restore(f);
 }
 

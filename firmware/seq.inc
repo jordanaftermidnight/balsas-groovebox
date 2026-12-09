@@ -31,6 +31,7 @@ static volatile uint8_t song_switched;                // a pattern took over: th
 static volatile uint16_t song_used;                   // which bank places hold a pattern (a copy of bankpat_used for the interrupt)
 static volatile uint8_t next_ready;                   // pattern_next holds the unpacked pattern of entry next_idx
 static volatile int8_t next_idx;
+static volatile uint8_t song_gen;                     // counts the starts, stops and loads: the main loop drops what it prepared for an older one
 // (the next pattern is built in pattern_idle() by the main loop only while next_ready is 0; the interrupt then makes it the one that plays)
 #ifdef FM1_HARNESS
 static uint32_t h_switch_tick[16];
@@ -135,9 +136,8 @@ static uint32_t pattern_bar_ticks(void)
 }
 
 // At the start of a tick, in the audio interrupt: if the bar is over, the next bar of the entry, or the next entry's pattern.
-static void song_bar_check(void)
+static void song_bar_check(sq_event_t *ev)
 {
-    sq_event_t ev[SQ_MAX_EVENTS];
     int another, i, slot = 0, n, k;
     if (songp.ticks < pattern_bar_ticks())
         return;
@@ -150,6 +150,7 @@ static void song_bar_check(void)
     songp.ticks = 0;
     if (i < 0 || !next_ready || next_idx != i) {      // not ready, or the chain changed under us: this pattern once more
         songp.left = 1;
+        next_ready = 0;                               // what was brought is not what is wanted now: the main loop brings it again
         return;
     }
     n = sq_switch(&player, ev, SQ_MAX_EVENTS);
@@ -170,6 +171,7 @@ static void seq_begin_play(void)
 {
     const int first = songplay_begin(&songp, &song, song_used);   // a chain: the main loop brings the first pattern, then it runs
     ci.on = 0;
+    song_gen++;
     song_run = first > 0;
     song_wait = first > 0;
     song_want = (uint8_t)first;
@@ -195,6 +197,7 @@ static void seq_slice_run(void)
                 seq_play(&ev[i]);
             seq_running = 0;
             song_run = song_wait = 0;
+            song_gen++;
             arps_restart();
         }
         if (r == 4 && !seq_running && !ci.on && countin_bars) {       // recording: one or two bars first
@@ -211,6 +214,7 @@ static void seq_slice_run(void)
                 seq_play(&ev[i]);
             seq_running = 0;
             song_run = song_wait = 0;
+            song_gen++;
             arps_restart();                           // they count their own ticks again
         }
     }
@@ -244,13 +248,13 @@ static void seq_slice_run(void)
     }
     if (!seq_running)
         return;
-    ticks = seq_pull_ticks();
     if (song_wait)
-        return;                                       // the chain's first pattern is on its way: no tick yet
+        return;                                       // the chain's first pattern is on its way: no tick yet, and none owed
+    ticks = seq_pull_ticks();
     for (; ticks > 0; ticks--) {
         const uint32_t at = player.tick;
         if (song_run)
-            song_bar_check();
+            song_bar_check(ev);
         n = sq_tick(&player, &pattern, ev, SQ_MAX_EVENTS);
         for (i = 0; i < n; i++)
             seq_play(&ev[i]);

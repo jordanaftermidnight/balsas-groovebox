@@ -584,6 +584,69 @@ static void sc_the_demo_song_loads_from_an_empty_chain_and_plays_round(int phase
     h_clean();
 }
 
+static void sc_adding_an_entry_while_the_chain_plays_does_not_stick_it(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 2, 3}, reps[] = {1, 1, 1};
+    h_song_setup(3, slot, reps);
+    h_press(BT_PLAY);
+    h_poll(4500);                                         // entry 3 (note 63) plays; entry 1 is already waiting
+    CHECK(h_pattern_note() == 63);
+    fm1_in.buttons |= 1u << BT_SEL; h_press(BT_SEQ); fm1_in.buttons &= ~(1u << BT_SEL); h_poll(30);
+    for (int i = 0; i < 3; i++) h_turn(EN_SELECT, 1);     // the cursor to NEW
+    h_turn(EN_K1, 1); h_turn(EN_K1, 1);                   // add an entry, then pattern 2
+    CHECK(song.len == 4 && song.e[3][0] == 2);
+    h_press(BT_HOME);
+    h_poll(2000);                                         // the bar of entry 3 ends: the new entry follows
+    CHECK(h_pattern_note() == 62);
+    h_poll(2000);  CHECK(h_pattern_note() == 61);         // and the chain goes round
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_a_load_or_init_during_the_start_wait_leaves_nothing_stuck(int phase)
+{
+    (void)phase;
+    const int slot[] = {1}, reps[] = {1};
+    h_song_setup(1, slot, reps);
+    state_t s;
+    state_defaults(&s);
+    song_run = song_wait = 1;                             // PLAY was taken, the first pattern not yet brought
+    song_cur = 9;
+    song_apply(&s);
+    CHECK(!song_run && !song_wait && song_cur == 0);      // let go, and the cursor back inside the empty chain
+    h_clean();
+}
+
+static void sc_a_bank_place_saved_while_the_chain_plays_is_what_plays(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 2, 4}, reps[] = {1, 1, 1};
+    h_song_setup(3, slot, reps);
+    h_press(BT_PLAY);
+    h_poll(500);
+    h_make_pattern(70);                                   // a new pattern, saved to place 4 while it all plays
+    h_save_menu_do(2, 3);
+    h_poll(4000);                                         // entry 3: the write waits for silence, the chain must not wait for it
+    CHECK(h_pattern_note() == 70 && h_switches >= 2);
+    h_press(BT_PLAY);
+    h_clean();
+}
+
+static void sc_starting_the_chain_keeps_the_working_pattern_for_undo(int phase)
+{
+    (void)phase;
+    const int slot[] = {1, 2}, reps[] = {1, 1};
+    h_song_setup(2, slot, reps);                          // 40 is in RAM
+    h_press(BT_PLAY);
+    h_poll(500);
+    CHECK(h_pattern_note() == 61);
+    h_press(BT_PLAY);
+    h_poll(300);
+    CHECK(pattern_undo() && h_pattern_note() == 40);      // the pattern that was there comes back
+    h_clean();
+}
+
 static void sc_factory_reset_erases_the_saved_area_and_only_that(int phase)
 {
     if (phase == 2) {
@@ -670,6 +733,10 @@ static const sc_t SC[] = {
     {"the_chain_is_kept", sc_the_chain_is_kept, 0, 0},
     {"the_song_page_builds_a_chain_with_the_knobs_and_keys", sc_the_song_page_builds_a_chain_with_the_knobs_and_keys, 0, 0},
     {"the_demo_song_loads_from_an_empty_chain_and_plays_round", sc_the_demo_song_loads_from_an_empty_chain_and_plays_round, 0, 0},
+    {"adding_an_entry_while_the_chain_plays_does_not_stick_it", sc_adding_an_entry_while_the_chain_plays_does_not_stick_it, 0, 0},
+    {"a_load_or_init_during_the_start_wait_leaves_nothing_stuck", sc_a_load_or_init_during_the_start_wait_leaves_nothing_stuck, 0, 0},
+    {"a_bank_place_saved_while_the_chain_plays_is_what_plays", sc_a_bank_place_saved_while_the_chain_plays_is_what_plays, 0, 0},
+    {"starting_the_chain_keeps_the_working_pattern_for_undo", sc_starting_the_chain_keeps_the_working_pattern_for_undo, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},
