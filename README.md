@@ -2,13 +2,13 @@
 
 *by jordanaftermidnight, version 0.10.0*
 
-A firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes with four built-in kits and
-a custom one, delay, reverb and chorus, a step sequencer with parameter locks, recording and a count-in, a song chain that
-plays patterns one after another, an arpeggiator and chords, sets and sounds that are kept, a demo song, and a companion to
-a Push 3 (MIDI clock and start/stop, over USB or the TRS jack).
+Firmware for the M-VAVE FM-1, a small keyboard instrument, that I wrote for my own unit. It has six synth parts and eight
+drum lanes with five kits, delay, reverb and chorus, a step sequencer with parameter locks, recording and a count-in, a song
+mode that plays patterns one after another, an arpeggiator with chords, sets and sounds you can save, and a demo song. It
+follows a Push 3's MIDI clock and start/stop, over USB or the TRS jack.
 
-**Status:** in development; it runs on one unit, the author's. It replaces the firmware that M-VAVE ships. Read the warning
-below before you install it.
+**Status:** it runs on one unit, mine. It replaces the firmware that M-VAVE ships, so read the warning below before you
+install it.
 
 ## What it does
 

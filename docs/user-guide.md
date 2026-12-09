@@ -1,4 +1,4 @@
-# FM-1 groovebox: user guide
+# Balsas Groovebox: user guide
 
 Six parts (drums and five synths), a shared delay, reverb and chorus, played from the FM-1 or over MIDI.
 

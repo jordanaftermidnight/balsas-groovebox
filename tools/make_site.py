@@ -20,14 +20,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/jordanaftermidnight/balsas-groovebox"        # where the source and the releases will be
 VERSION = "0.10.0"
-SCREENS = [("synth_home", "A synth part", "K1 to K4 on the four bars. SELECT sets the filter envelope amount, ALGORITHM the shape."),
-           ("drums_home", "Drums", "Eight lanes on the white keys. K1 to K4 shape the lane you hit last; PRESETS picks the kit."),
-           ("fx_2", "Delay", "Time as a note value that follows the tempo, with feedback you can push and twist live."),
-           ("seq_step", "A held step", "Note, velocity, length, probability, ratchet, nudge and a lock on the cutoff: for this step only."),
-           ("arp_1", "Arpeggiator", "Up, down, up-down, random or as played; rate, octaves and gate. Swing, probability, random and latch on page 2."),
-           ("save_set", "Sets", "The whole instrument, kept in eight places. Hold HOME and press a lit key to load one."),
-           ("glo", "GLO", "Key, scale, mode and tempo for the whole instrument. SEL undoes, ENV redoes, four steps back."),
-           ("save_pattern", "The pattern bank", "Sixteen places for patterns, apart from the pattern that every set carries.")]
+SCREENS = [("synth_home", "A synth part", "K1 to K4 set the four bars. SELECT sets the filter envelope amount and ALGORITHM sets the shape."),
+           ("drums_home", "Drums", "Eight lanes on the white keys. K1 to K4 shape the lane you hit last, and PRESETS picks the kit."),
+           ("fx_2", "Delay", "Delay time in note values that follow the tempo. You can turn the feedback while it plays."),
+           ("seq_step", "A held step", "Hold a step to set its note, velocity, length, probability, ratchet and nudge, and to give it its own cutoff."),
+           ("arp_1", "Arpeggiator", "Up, down, up-down, random or as played, with rate, octaves and gate. Swing, probability, random and latch are on page 2."),
+           ("save_set", "Sets", "The whole instrument, saved in one of eight places. Hold HOME and press a lit key to load one."),
+           ("glo", "GLO", "Key, scale, mode and tempo for the whole instrument. SEL undoes and ENV redoes, up to four steps back."),
+           ("save_pattern", "The pattern bank", "Sixteen places for patterns, besides the one every set carries.")]
 # what each control does, by place: (where, what)
 INFO = {
     "K1": [("Synth, home", "cutoff"), ("ENV", "attack (amp) or amount (filter)"), ("LFO", "wave"), ("SEL", "filter type"), ("EDIT + PIT", "octave"), ("FX", "delay send"),
@@ -121,61 +121,62 @@ BODY = """
   <img class="heroimg" src="img/splash.png" alt="The start screen: seven bars, the middle one lit, and the name Balsas Groovebox, by jordanaftermidnight" width="240" height="240">
   <div>
     <h1>Balsas<br>Groovebox</h1>
-    <p class="sub">for the M-VAVE FM-1 &middot; v@VERSION@ &middot; by jordanaftermidnight</p>
-    <p class="lead">A groovebox firmware for the M-VAVE FM-1: six synth parts on the Balsas oscillators, eight drum lanes, effects, a sequencer with locks and recording, an arpeggiator with chords, and a Push 3 for company. Open source.</p>
-    <div class="cta"><a class="btn solid" href="@REPO@/releases/latest">Download</a><a class="btn" href="#demo">Watch</a><a class="btn" href="#panel-title">Try the panel</a><a class="btn" href="guide.html">Guide</a></div>
+    <p class="sub">For the M-VAVE FM-1. Version @VERSION@, by jordanaftermidnight.</p>
+    <p class="lead">Firmware I wrote for my own FM-1. Six synth parts built on my Balsas oscillators, eight drum lanes, delay, reverb and chorus, a step sequencer you can record into, an arpeggiator and a song mode. It follows a Push 3's clock. Open source.</p>
+    <div class="cta"><a class="btn solid" href="@REPO@/releases/latest">Download</a><a class="btn" href="#demo">Watch</a><a class="btn" href="#panel-title">The panel</a><a class="btn" href="guide.html">Guide</a></div>
   </div>
 </div></div></header>
 
 <main class="wrap">
 <h2 id="demo">Hear it</h2>
-<p>Everything you hear and see here comes from the firmware itself: its own engine plays a short performance and its own screen code draws the display. Nothing is recorded, and the drums are the built-in kit that the firmware makes by code.</p>
+<p>The sound and the picture in these clips come straight from the firmware, run on a computer: its own engine makes the audio and its own screen code draws the display. The drums are one of the kits the firmware generates, not samples.</p>
 <video controls preload="metadata" poster="img/poster.jpg" aria-label="A 47 second performance with captions"><source src="media/balsas-groovebox-demo.mp4" type="video/mp4"></video>
 <div class="chapters">@CHAPTERS@</div>
 
 <h2 id="song">The demo song</h2>
-<p>An old console game's breakbeat, 134 BPM: the beat, the break, the tune and the drop, chained on the song page and played by the firmware's own engine with the 8BIT kit. On the unit: <b>SEL + SEQ</b>, then K3 to the right on an empty chain.</p>
+<p>A breakbeat in the style of an old console game, 134 BPM. It is four patterns (the beat, the break, the tune and the drop) strung together on the song page, played by the firmware with the 8BIT kit. To get it on your unit, hold SEL, press SEQ, then turn K3 to the right on an empty chain.</p>
 <video controls preload="metadata" aria-label="The demo song, with captions"><source src="media/balsas-groovebox-demo-song.mp4" type="video/mp4"></video>
 
 <h2 id="panel-title">The panel</h2>
-<p>Tap a knob, a button or a key to see what it does, depending on where you are.</p>
+<p>Click or tap a knob, a button or a key to see what it does. Most controls do something different depending on the page you are on.</p>
 <p class="fsbtn"><button class="btn" id="fsopen" type="button" aria-controls="panelbox">Full screen</button></p>
 <div class="panelbox" id="panelbox"><button class="btn fsclose" id="fsclose" type="button">Close</button><div id="panelwrap"></div>
-<div id="info" aria-live="polite"><h3>Choose a control</h3><p>Every control has more than one job: the page you are on decides.</p></div></div>
+<div id="info" aria-live="polite"><h3>Pick a control</h3><p>What a control does depends on the page you are on.</p></div></div>
 
 <h2>What it does</h2>
 <ul>
-<li><b>Six parts, eight drum lanes, five kits.</b> Parts 2 and 3 are mono, part 4 has four voices, part 5 is a wavetable and part 6 is Bytebeat. Shapes: analog, PM, fold, warp, reso, formant. Four drum kits made by code (BALSAS, CLUB, 8BIT, PIXEL) and a CUSTOM kit that takes each lane from any lane of any kit.</li>
-<li><b>Effects.</b> Delay (a note value, following the tempo), reverb and chorus, with sends per part and per drum lane.</li>
-<li><b>Sequencer.</b> Pages of 16 steps, up to 64. Parameter locks, ratchets, nudge, probability, swing, a quantize grid; live, step and motion recording with a count-in; randomise. Patterns are kept in every set and in a bank of 16.</li>
-<li><b>Song chain.</b> Up to 16 entries, each a bank pattern with 1 to 8 bars, played one after another with no gap. A demo song is built in.</li>
-<li><b>Arpeggiator and chords</b> on every part, from the keys and from MIDI.</li>
-<li><b>Keeping things.</b> An autosave, eight sets, your own sounds, four steps of undo, a pattern undo, power-cut safe saves.</li>
-<li><b>With a Push 3.</b> MIDI clock and start/stop over USB or the TRS jack.</li>
+<li><b>Sounds.</b> Six synth parts. Parts 2 and 3 play one note at a time, part 4 plays four, part 5 is a wavetable and part 6 is Bytebeat. Parts 2 to 4 have six shapes: analog, PM, fold, warp, reso and formant.</li>
+<li><b>Drums.</b> Eight lanes and five kits. Four kits are generated by code (BALSAS, CLUB, 8BIT, PIXEL). The fifth, CUSTOM, lets you pick any lane of any kit for each of its eight lanes.</li>
+<li><b>Effects.</b> Delay in note values that follow the tempo, reverb and chorus. Every part and every drum lane has its own send.</li>
+<li><b>Sequencer.</b> Pages of 16 steps, up to 64 per lane. Each step can have its own parameter changes, ratchets, nudge and probability. You can record live, step by step, or knob movements, with an optional one or two bar count-in. There is swing, a quantize grid and a randomise amount. Every set holds a pattern, and a bank holds 16 more.</li>
+<li><b>Song mode.</b> A list of up to 16 patterns from the bank, each played for 1 to 8 bars, one after another with no gap. A demo song is built in.</li>
+<li><b>Arpeggiator.</b> On every synth part, played from the keys or over MIDI, with chords.</li>
+<li><b>Saving.</b> Autosave, eight sets, your own sounds, four steps of undo and a separate undo for patterns. If the power goes during a save you keep either the old data or the new.</li>
+<li><b>Push 3.</b> It follows MIDI clock and start/stop, over USB or the TRS jack.</li>
 </ul>
 <div class="shots">@SHOTS@</div>
 
-<h2 id="play">Play it without a unit</h2>
-<p>The FM-1 emulator by Joakim Eriksson runs a firmware package unchanged, in the browser, on your computer, and as an AU, VST3 or CLAP plugin in your DAW. Open this firmware in it:</p>
+<h2 id="play">Try it without a unit</h2>
+<p>Joakim Eriksson's FM-1 emulator runs firmware packages as they are. It works in a browser, on a computer, and as an AU, VST3 or CLAP plugin. This button opens Balsas Groovebox in it:</p>
 <div class="cta"><a class="btn solid" href="https://joakimeriksson.github.io/fm1-emu/?package=@PACKAGE_URL@&amp;name=Balsas%20Groovebox">Play in the browser</a><a class="btn" href="https://github.com/joakimeriksson/fm1-emu/releases">Emulator and plugin downloads</a></div>
-<p>In the plugin, choose <i>Load firmware</i> and pick <code>balsas-groovebox-@VERSION@.fwsc</code>. Play with the computer keyboard, the mouse or a MIDI keyboard. I have run this package in the emulator, in the browser and on the command line, including the newer flash chip and one core only. If something looks wrong there, <a href="@REPO@/issues">tell me</a>: the emulator is a model of the unit, not the unit.</p>
+<p>In the plugin, choose <i>Load firmware</i> and pick <code>balsas-groovebox-@VERSION@.fwsc</code>. You can play with the computer keyboard, the mouse or a MIDI keyboard. I have run the package in the browser player and on the command line, including with the newer flash chip and with one core. The emulator is a model of the unit, not the unit, so if something looks wrong, <a href="@REPO@/issues">tell me</a>.</p>
 
 <h2>Install</h2>
-<div class="warn"><b>It replaces the firmware M-VAVE ships.</b> Back up your unit first, and know the way back: update mode is OCT- and OCT+ held for 5 seconds, and a firmware that crashes twice at start puts the unit there by itself. To return to M-VAVE's firmware you need M-VAVE's own firmware file, which this project does not provide. This version is tested on one unit.</div>
+<div class="warn"><b>This replaces the firmware M-VAVE ships.</b> Back up your unit first and know how to get back. Update mode is OCT- and OCT+ held for 5 seconds, and the unit goes there by itself if the firmware crashes twice in a row at start. To go back to M-VAVE's firmware you need M-VAVE's own file, which I don't provide. It has been tested on one unit, mine.</div>
 <ol>
 <li>Download <code>balsas-groovebox-@VERSION@.fwsc</code> from the <a href="@REPO@/releases/latest">latest release</a> and check it against <code>SHA256SUMS</code>.</li>
-<li>Install it over USB: <code>tools/flash.sh balsas-groovebox-@VERSION@.fwsc</code> from the repository (it asks before it writes), or with The Firmware Hub's installer.</li>
-<li>Your sounds and sets stay. A quickstart is in the <a href="guide.html">guide</a>; the <a href="cheatsheet.html">cheat sheet</a> prints on one page.</li>
+<li>Install it over USB with <code>tools/flash.sh balsas-groovebox-@VERSION@.fwsc</code> from the repository. It asks before it writes. The Firmware Hub's installer works too.</li>
+<li>Your sounds and sets stay. There is a quickstart in the <a href="guide.html">guide</a> and a one-page <a href="cheatsheet.html">cheat sheet</a>.</li>
 </ol>
 <h3>Drums</h3>
-<p>The four built-in kits, BALSAS, CLUB, 8BIT and PIXEL, are made by code (eight sounds each: kick, snare, two hats, clap, tom, cymbal, rim). The CUSTOM kit mixes lanes of any of them. To use sounds of your own, send a kit from the computer with <code>tools/upload_kit.py</code> (up to 100 KB), or build the firmware yourself with your samples in <code>samples/</code>. No samples of anyone else are in this project.</p>
+<p>Four kits are built in (BALSAS, CLUB, 8BIT and PIXEL). They are all generated by code, with eight sounds each: kick, snare, two hats, clap, tom, cymbal and rim. CUSTOM mixes lanes from them. If you want your own sounds, send a kit from your computer with <code>tools/upload_kit.py</code> (up to 100 KB), or build the firmware with your own samples in <code>samples/</code>. There are no samples from anyone else in this project.</p>
 <h3>If something goes wrong</h3>
-<ul><li><b>Update mode:</b> OCT- + OCT+ held 5 seconds.</li><li><b>Erase everything you saved</b> (sounds, sets, patterns): hold EDIT + HOME + SAVE while switching on, until the count reaches 0. Kits and the firmware stay.</li></ul>
+<ul><li><b>Update mode:</b> hold OCT- and OCT+ for 5 seconds.</li><li><b>Erase everything you saved</b> (sounds, sets and patterns): hold EDIT, HOME and SAVE while switching on, until the count reaches 0. The kits and the firmware stay.</li></ul>
 
-<h2>Under the hood</h2>
-<p>About 9,000 lines of C on the unit's two cores, one running the effects. The Balsas oscillator library is by the same author; the board support is felucca-bsp by Leo Kuroshita and contributors. Saves keep two copies and a journal, and the whole save logic runs on a computer in a simulator that cuts the power at every flash operation. The source, tests and licences (GPL-3.0-or-later and MPL-2.0) are at <a href="@REPO@">the repository</a>. It is made for <a href="https://thefirmwarehub.com/">The Firmware Hub</a>.</p>
+<h2>How it is built</h2>
+<p>About 9,000 lines of C. It uses both of the unit's cores, with the effects on the second one. The Balsas oscillator library is mine. The board support code is felucca-bsp by Leo Kuroshita and contributors. The save code runs on a computer in a simulator that cuts the power at every flash operation, and the tests check that you end up with either the old or the new data. The source, the tests and the licences (GPL-3.0-or-later and MPL-2.0) are in <a href="@REPO@">the repository</a>.</p>
 </main>
-<footer><div class="wrap">Balsas Groovebox, v@VERSION@, by jordanaftermidnight. Not made, approved or supported by M-VAVE. <a href="/balsas/">The BALSAS oscillator guide</a> &middot; <a href="@REPO@">Source</a></div></footer>
+<footer><div class="wrap">Balsas Groovebox @VERSION@, by jordanaftermidnight. Not made, approved or supported by M-VAVE. <a href="/balsas/">The BALSAS oscillator guide</a> / <a href="@REPO@">Source</a></div></footer>
 """
 
 SCRIPT = """
@@ -239,7 +240,7 @@ def build(site: Path):
     body = (BODY.replace("@PACKAGE_URL@", f"https://jordanaftermidnight.com/balsas/fm-1/media/balsas-groovebox-{VERSION}.fwsc").replace("@CHAPTERS@", chapters).replace("@SHOTS@", shots).replace("@VERSION@", VERSION).replace("@REPO@", REPO))
     script = (SCRIPT.replace("@LAYOUT@", json.dumps(layout)).replace("@INFO@", json.dumps(INFO)).replace("@PIC@", json.dumps(PICTURE)))
     head = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-            f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="A groovebox firmware for the M-VAVE FM-1: six synth parts, five drum kits, effects, a sequencer with a song chain, an arpeggiator. Open source.">'
+            f'<title>Balsas Groovebox v{VERSION}</title><meta name="description" content="Firmware for the M-VAVE FM-1: six synth parts, five drum kits, effects, a sequencer with song mode and an arpeggiator. Open source.">'
             '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
             f'<meta property="og:title" content="Balsas Groovebox"><meta property="og:image" content="https://jordanaftermidnight.com/balsas/fm-1/img/poster.jpg">'
             f'<style>{CSS}</style></head><body class="fm">')
