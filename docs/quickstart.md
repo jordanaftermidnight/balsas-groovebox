@@ -26,7 +26,7 @@ One page. The full guide is [user-guide.md](user-guide.md); a printable cheat sh
 
 ## Song mode
 - Hold **SEL** and press **SEQ**: the song page. Each line is a bank pattern and how many bars it plays; **K1** pattern, **K2** bars, **K3** insert or delete, **K4** song on, **SELECT** moves the cursor. With the song on, **PLAY** runs the chain.
-- With an empty chain, **K3 to the right** brings the demo song.
+- With an empty chain, **K3 to the right** brings the demo song and **K3 to the left** a dubstep beat of 32 steps.
 
 ## Arpeggiator and chords
 - **ARP** opens the arpeggiator's pages for the part (mode, rate, octaves, gate; swing, probability, random, latch; chord).

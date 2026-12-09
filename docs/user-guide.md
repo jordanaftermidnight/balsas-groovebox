@@ -352,8 +352,7 @@ The controller messages apply to the synth parts. Effects have no MIDI controlle
 ## The song chain
 
 A chain plays patterns one after another: a verse, a chorus, in order, each for as many bars as you set, round and round.
-The patterns come from the pattern bank (the 16 places of SAVE, SELECT on PATTERN), and four more are built in (D1 to D4,
-the demo song's).
+The patterns come from the pattern bank (the 16 places of SAVE, SELECT on PATTERN), and five more are built in (D1 to D4, the demo song's, and D5, a dubstep beat).
 
 **SEL + SEQ** opens the song page (HOME, or SEL + SEQ again, leaves it). It lists the chain around the cursor, the cursor's
 line white and the others grey: `01 PAT 03 X2` is entry 1, bank pattern 3, two bars. The last line of the list, NEW, is
@@ -362,9 +361,9 @@ the place after the last entry.
 | Control | Does |
 |---|---|
 | SELECT, or a white key | move the cursor to an entry |
-| K1 | the pattern of the entry: 1 to 16 (the bank), D1 to D4 (the demo), or `--` for none. On NEW, turning up adds an entry |
+| K1 | the pattern of the entry: 1 to 16 (the bank), D1 to D5 (the demo), or `--` for none. On NEW, turning up adds an entry |
 | K2 | how many bars (1 to 8) |
-| K3 | right: insert a copy of the entry; left: delete it. With an empty chain, K3 to the right brings the **demo song** |
+| K3 | right: insert a copy of the entry; left: delete it. With an empty chain, K3 to the right brings the **demo song** and K3 to the left the **dubstep demo** |
 | K4 | the song ON or OFF |
 
 With the song ON, **PLAY** starts the chain from its first entry (after the count-in when recording). The pattern changes
@@ -374,6 +373,11 @@ the next PLAY starts at entry 1. Starting the chain replaces the pattern you wer
 playing; what you edit there is not written back to the bank, so the next round brings the bank's version again (SAVE it to the bank to keep it). The chain is saved with a set
 and with the autosave; loading a set that has no chain (from an earlier version) leaves the chain empty and off. A set loaded
 while the chain plays lets it go: the pattern goes on, and the new chain starts at the next PLAY.
+
+**The dubstep demo** (D5) is a beat of 32 steps at 140 BPM, half-time: a sub bass, a wobble made of one cutoff and timbre lock
+on every sixteenth, a stab and a tom roll at the end. K3 to the left on an empty chain puts D5 alone in the chain and sets the
+tempo, the CLUB kit (when present) and the sounds of parts 2 to 4 (those settings are one undo step). The song turns on; then
+press PLAY.
 
 **The demo song** is an old-console-game breakbeat at 134 BPM in four patterns: D1 the beat, D2 the break, D3 the tune, D4
 the drop. K3 to the right on an empty chain sets the chain, the tempo, the 8BIT kit (when present) and a few sound
