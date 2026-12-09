@@ -1,10 +1,11 @@
 # Balsas Groovebox
 
-*by jordanaftermidnight, version 0.9.0*
+*by jordanaftermidnight, version 0.10.0*
 
-A firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes, delay, reverb and
-chorus, a step sequencer with parameter locks and recording, an arpeggiator and chords, sets and sounds that are kept, and
-a companion to a Push 3 (MIDI clock and start/stop, over USB or the TRS jack).
+A firmware for the M-VAVE FM-1, a small keyboard instrument: six synth parts and eight drum lanes with four built-in kits and
+a custom one, delay, reverb and chorus, a step sequencer with parameter locks, recording and a count-in, a song chain that
+plays patterns one after another, an arpeggiator and chords, sets and sounds that are kept, a demo song, and a companion to
+a Push 3 (MIDI clock and start/stop, over USB or the TRS jack).
 
 **Status:** in development; it runs on one unit, the author's. It replaces the firmware that M-VAVE ships. Read the warning
 below before you install it.
@@ -29,14 +30,15 @@ was run on the unit.
 ```
 git clone --recurse-submodules <this repository>
 python3 -m venv venv                                                # and what the installer needs: see bsp/README.md
-python3 tools/build.py --public   # the public package -> build/main.fwsc: the drum kit is the one made by code
+python3 tools/build.py --public   # the public package -> build/main.fwsc: the drum kits are the ones made by code
                                   # (without --public the kits come from your own samples in samples/; --debug adds the console's test commands)
 tools/flash.sh build/main.fwsc    # asks before it writes
 ```
 
 Building needs Docker (the JieLi compiler runs in a container) and the toolchain described in `bsp/README.md`.
-The public package carries one drum kit, BALSAS, made by code (`tools/synth_kit.py`): no samples of anyone else. To use drum
-sounds of your own, send a kit from the computer (`tools/upload_kit.py`, see the guide) or build with your samples in `samples/`.
+The public package carries four drum kits, BALSAS, CLUB, 8BIT and PIXEL, made by code (`tools/synth_kit.py`): no samples of
+anyone else. The CUSTOM kit mixes lanes of any of them. To use drum sounds of your own, send a kit from the computer
+(`tools/upload_kit.py`, see the guide) or build with your samples in `samples/`.
 
 ## Tests
 

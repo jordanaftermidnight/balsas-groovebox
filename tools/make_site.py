@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/jordanaftermidnight/balsas-groovebox"        # where the source and the releases will be
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 SCREENS = [("synth_home", "A synth part", "K1 to K4 on the four bars. SELECT sets the filter envelope amount, ALGORITHM the shape."),
            ("drums_home", "Drums", "Eight lanes on the white keys. K1 to K4 shape the lane you hit last; PRESETS picks the kit."),
            ("fx_2", "Delay", "Time as a note value that follows the tempo, with feedback you can push and twist live."),

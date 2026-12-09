@@ -27,8 +27,8 @@ APP_XIP = 0x02000120                # app.bin offset 0 in the XIP map; the SPL j
 APP_SLOT = 0x8DFBC
 LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
-PRODUCT = "FM-1_70090"                 # an own number: 701 and the version digits (0.9.0)
-VERSION = "0.9.0"
+PRODUCT = "FM-1_70090"                 # an own number, free on The Firmware Hub; it stays through the versions
+VERSION = "0.10.0"
 # the installer finds the unit by its port name (bsp/tools/fm1_install.py PORT_RE): the name must match it
 USB_PRODUCT = "Balsas Groovebox FM-1"           # must match the installer's port pattern (fm-1)
 CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]

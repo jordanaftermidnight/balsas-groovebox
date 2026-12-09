@@ -2,7 +2,7 @@
 # Builds the public package from a version tag and attaches it to the GitHub release, with its checksum and GitHub's
 # signed build record. The Firmware Hub picks up the newest release that has a .fwsc attached.
 #
-#   git tag v0.9.0 && git push origin v0.9.0
+#   git tag v0.10.0 && git push origin v0.9.0
 #
 # NOT YET RUN: the first run is the test. The toolchain is JieLi's (pinned by hash, the same file this project builds with
 # locally); the AC79 SDK files are fetched and checked by bsp/tools/get_sdk.sh.
