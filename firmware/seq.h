@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The sequencer's timing (design draft: docs/superpowers/specs/2026-12-06-sequencer-design.md; not wired to the unit).
+// The sequencer's timing (design draft: docs/design/2026-12-06-sequencer-design.md; not wired to the unit).
 // A pattern and a stream of ticks in; note ons and offs, drum hits, and parameter locks out. 96 ticks a beat, a step
 // (1/16) is 24. No hardware access, no C library.
 #ifndef SEQ_H

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Shaping one step of the pattern: velocity, length, chance, ratchet, nudge and parameter locks (design:
-// docs/superpowers/specs/2026-12-06-sequencer-design.md). No hardware access, no C library.
+// docs/design/2026-12-06-sequencer-design.md). No hardware access, no C library.
 #ifndef STEPDETAIL_H
 #define STEPDETAIL_H
 #include <stdint.h>

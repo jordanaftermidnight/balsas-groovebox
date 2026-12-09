@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A pattern packed small, for the flash (design: docs/superpowers/specs/2026-12-06-sequencer-design.md, Storage). Only
+// A pattern packed small, for the flash (design: docs/design/2026-12-06-sequencer-design.md, Storage). Only
 // what lies inside each lane's length is kept; empty steps are runs; a value at its default costs no byte. unpack
 // checks everything and never writes outside the pattern. No hardware access, no C library.
 #ifndef PATPACK_H

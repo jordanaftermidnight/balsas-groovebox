@@ -6,19 +6,19 @@ Read from this unit with our firmware (`fm1_in.buttons` bits and `fm1_enc_take` 
 
 | Bit | Button | Used by our firmware today |
 |---|---|---|
-| 0 | OCT- | only with OCT+ held 5 s: update mode (no octave shift yet) |
-| 1 | OCT+ | only with OCT- held 5 s: update mode |
+| 0 | OCT- | octave down; with OCT+ held 5 s: update mode |
+| 1 | OCT+ | octave up; with OCT- held 5 s: update mode |
 | 2 | FX | the effect pages: sends, delay, reverb, chorus (SELECT turns them) |
 | 3 | SEL | synth: filter type and level page; drums: second knob layer while held; on GLO: undo |
 | 4 | ENV | envelope pages; on GLO: redo |
-| 5 | LFO | no |
-| 6 | EDIT | no |
-| 7 | GLO | no |
-| 8 | HOME | tap: view; hold: slots |
-| 9 | SAVE | no |
+| 5 | LFO | the LFO page |
+| 6 | EDIT | held with a key: part choice, clear, quantize; held with SEQ: pattern undo |
+| 7 | GLO | the global page: tempo, key, scale; undo and redo |
+| 8 | HOME | tap: the home page; hold: the sets |
+| 9 | SAVE | the SAVE menu: save, load, clear or init a sound, a set or a bank pattern |
 | 10 | ARP | the arpeggiator's page; REST while step record is on |
-| 11 | SEQ | the step view (page PG_SEQ) |
-| 12 | PLAY/STOP | starts and stops the sequencer (EDIT + SEQ: pattern undo) |
+| 11 | SEQ | the step view; with SEL held: the song page |
+| 12 | PLAY/STOP | starts and stops the sequencer (with REC armed, after the count-in) |
 | 13 | REC | arms recording (red); blinks in step record |
 
 Bits 0 to 3 and 8 identified 2026-12-03/04; the other nine 2026-12-05.

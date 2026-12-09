@@ -1,6 +1,6 @@
 # Browser editor and backup over USB
 
-Date: 2026-12-08. Status: **draft for the owner**. Target: 0.10.0, on its own branch; the 0.9.0 package is not touched.
+Date: 2026-12-08, updated 2026-12-09. Status: **scope decided by the owner**, not started. Target: 0.11.0, after the 0.10.0 release.
 
 Marks: **[you]** decided by the owner. **[call]** proposed by the writer, change freely. **[open]** needs the owner.
 
@@ -131,6 +131,20 @@ later for the page too; the page uses no outside scripts (the site's CSP is `def
 4. A 0.9.0 unit and its saved data work with the page's backup and restore, with no firmware change needed on it beyond
    0.10.0 itself (the page tells which firmware it needs).
 5. A record from a newer firmware is refused by both sides with a clear message.
+
+## Decisions of 2026-12-09 [you]
+
+- Browser: **Chrome and Edge only** (Web MIDI); no iPhone. [you]
+- The page also does **kit upload** (the uploader's job today) and **sound presets** (browse, save and send sounds), and
+  **remote control** of the running firmware (live knobs, keys, transport). [you]
+- Stored edits (patterns, sounds, sets) as drafted: written to the unit's flash through the existing save paths. Remote
+  control is the second part and follows approach (b) below: a small command set, not raw records. [call]
+- Order [call]: 1 backup and restore, 2 kit upload on the page, 3 patterns and sounds (stored edits) with presets, 4 remote
+  control. Each is released when solid.
+
+The remote control (approach (b)) needs its own rules inside the firmware: a command to set a parameter of a part or a drum
+lane, to press a key or a button, to start and stop, and to read the screen; all going through the same paths as the panel
+(so locks, recording and undo see them), none written to the flash. It is where the page's step grid and knobs become live.
 
 ## Open for the owner
 

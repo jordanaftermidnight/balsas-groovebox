@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Recording into the pattern (design: docs/superpowers/specs/2026-12-06-sequencer-design.md): where a played note, a drum
+// Recording into the pattern (design: docs/design/2026-12-06-sequencer-design.md): where a played note, a drum
 // hit or a turned knob lands. pos is the ticks into the lane's loop. No hardware access, no C library.
 #ifndef SEQREC_H
 #define SEQREC_H

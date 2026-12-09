@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The step view's keys (design: docs/superpowers/specs/2026-12-06-sequencer-design.md). While it is open the 16 white
+// The step view's keys (design: docs/design/2026-12-06-sequencer-design.md). While it is open the 16 white
 // keys are the 16 steps of a page. A tap switches a step on or off; holding a step and playing another key sets its
 // note (part 4: its chord). On the drums the black keys choose the lane. No hardware access, no C library.
 #ifndef STEPEDIT_H

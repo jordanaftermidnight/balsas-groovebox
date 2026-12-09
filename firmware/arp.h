@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One part's arpeggiator (design: docs/superpowers/specs/2026-12-06-arpeggiator-chords-design.md). Held notes in; each
+// One part's arpeggiator (design: docs/design/2026-12-06-arpeggiator-chords-design.md). Held notes in; each
 // tick of a clock the caller owns, notes on and off out. The pool is the held notes (a chord expanded on each) over the
 // octave range, ordered by the mode. No hardware access, no C library.
 #ifndef ARP_H
