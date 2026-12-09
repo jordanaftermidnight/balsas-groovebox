@@ -167,7 +167,7 @@ BODY = """
 <div class="warn"><b>This replaces the firmware M-VAVE ships.</b> Back up your unit first and know how to get back. Update mode is OCT- and OCT+ held for 5 seconds, and the unit goes there by itself if the firmware crashes twice in a row at start. To go back to M-VAVE's firmware you need M-VAVE's own file, which I don't provide. It has been tested on one unit, mine.</div>
 <ol>
 <li>Download <code>balsas-groovebox-@VERSION@.fwsc</code> from the <a href="@REPO@/releases/latest">latest release</a> and check it against <code>SHA256SUMS</code>.</li>
-<li>Install it over USB with <code>tools/flash.sh balsas-groovebox-@VERSION@.fwsc</code> from the repository. It asks before it writes. The Firmware Hub's installer works too.</li>
+<li>Install it over USB with <code>tools/flash.sh balsas-groovebox-@VERSION@.fwsc</code> from the repository. It asks before it writes. The Firmware Hub's installer works too, from <a href="https://thefirmwarehub.com/firmware/balsasgroovebox/">the Balsas Groovebox page there</a>.</li>
 <li>Your sounds and sets stay. There is a quickstart in the <a href="guide.html">guide</a> and a one-page <a href="cheatsheet.html">cheat sheet</a>.</li>
 </ol>
 <h3>Drums</h3>

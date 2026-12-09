@@ -25,6 +25,11 @@ was run on the unit.
 - A build that crashes twice in a row at start puts the unit into update mode by itself.
 - No warranty (see the licences). Flashing can in principle brick a device.
 
+## On The Firmware Hub
+
+Balsas Groovebox is listed at <https://thefirmwarehub.com/firmware/balsasgroovebox/>, where the hub's installer can put the
+release on a unit.
+
 ## Build and install
 
 ```
