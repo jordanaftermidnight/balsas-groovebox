@@ -2,6 +2,8 @@
 
 *by jordanaftermidnight, version 0.10.0*
 
+[Page and demos](https://jordanaftermidnight.com/balsas/fm-1/) | [On The Firmware Hub](https://thefirmwarehub.com/firmware/balsasgroovebox/) | [Latest release](https://github.com/jordanaftermidnight/balsas-groovebox/releases/latest)
+
 Firmware for the M-VAVE FM-1, a small keyboard instrument, that I wrote for my own unit. It has six synth parts and eight
 drum lanes with five kits, delay, reverb and chorus, a step sequencer with parameter locks, recording and a count-in, a song
 mode that plays patterns one after another, an arpeggiator with chords, sets and sounds you can save, and a demo song. It
