@@ -184,6 +184,50 @@ static void song_load_demo(uint32_t now)
     state_changed = 1;
 }
 
+// The dubstep demo: pattern D5 alone in the chain, 140 BPM, the CLUB kit when there is one, and settings for a sub, a folded
+// wobble and a stab (one undo step). Called on the song page with an empty chain.
+static void song_load_dub(uint32_t now)
+{
+    uint32_t f;
+    unsigned k;
+    int fresh = turn_begin(ST_KNOBS, now);
+    patch_change(0, SP_CUTOFF, 44);
+    patch_change(0, SP_RESONANCE, 16);
+    patch_change(0, SP_SUSTAIN, 127);
+    patch_change(0, SP_DECAY, 127);
+    patch_change(1, SP_SHAPE, 2);
+    patch_change(1, SP_RESONANCE, 78);
+    patch_change(1, SP_ATTACK, 0);
+    patch_change(1, SP_SUSTAIN, 120);
+    patch_change(1, SP_RELEASE, 24);
+    patch_change(1, SP_SEND_DELAY, 28);
+    patch_change(1, SP_SEND_REVERB, 18);
+    patch_change(2, SP_CUTOFF, 70);
+    patch_change(2, SP_RESONANCE, 30);
+    patch_change(2, SP_ATTACK, 0);
+    patch_change(2, SP_DECAY, 40);
+    patch_change(2, SP_SUSTAIN, 10);
+    patch_change(2, SP_SEND_DELAY, 45);
+    patch_change(2, SP_SEND_REVERB, 55);
+    turn_done(ST_KNOBS, fresh, now);
+    for (k = 0; k < kit_count; k++) {
+        const char *n = kit_ptr[k]->name;
+        if (n[0] == 'C' && n[1] == 'L' && n[2] == 'U' && n[3] == 'B' && !n[4])
+            kit_select((int)k);
+    }
+    f = irq_save();
+    tempo_set(&tempo, DEMO_DUB_TEMPO);
+    song_defaults(&song);
+    song.e[0][0] = (uint8_t)(SONG_BANK + DEMO_PATTERNS);
+    song.e[0][1] = 1;
+    song.len = 1;
+    song.on = 1;
+    song_cur = 0;
+    next_ready = 0;
+    irq_restore(f);
+    state_changed = 1;
+}
+
 static int button_pressed(int button, uint32_t now)
 {
     int r;
@@ -363,6 +407,8 @@ static int turn_apply(int encoder, int steps, int sel)
             ok = song_turn_reps(&song, song_cur, dir);
         else if (r.kind == R_SONGINS && dir > 0 && song.len == 0)
             demo_now = 1;                            // an empty chain: K3 right brings the demo song
+        else if (r.kind == R_SONGINS && dir < 0 && song.len == 0)
+            demo_now = 2;                            // ... and K3 left the dubstep one
         else if (r.kind == R_SONGINS)
             ok = dir > 0 ? song_insert(&song, song_cur) : song_delete(&song, song_cur);
         else if (song.on != (dir > 0)) {
@@ -374,7 +420,10 @@ static int turn_apply(int encoder, int steps, int sel)
         next_ready = 0;                              // an edit: what was brought ahead may no longer be the next one
         irq_restore(f);
         if (demo_now) {
-            song_load_demo(ms);
+            if (demo_now == 2)
+                song_load_dub(ms);
+            else
+                song_load_demo(ms);
             break;
         }
         if (!ok)

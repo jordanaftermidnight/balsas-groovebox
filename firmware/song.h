@@ -7,7 +7,7 @@
 
 #define SONG_MAX 16
 #define SONG_BANK 16                               // the pattern bank's size
-#define SONG_DEMO 4                                // the built-in demo song's patterns: slots 17 to 20 (shown D1 to D4)
+#define SONG_DEMO 5                                // the built-in demo patterns: slots 17 to 21 (shown D1 to D5)
 #define SONG_SLOTS (SONG_BANK + SONG_DEMO)
 #define SONG_REPS_MAX 8
 

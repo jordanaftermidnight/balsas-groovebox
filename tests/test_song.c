@@ -45,8 +45,8 @@ static void editing(void) {
     song_t s; song_defaults(&s);
     assert(song_turn_slot(&s, 0, 1) && s.len == 1 && s.e[0][0] == 1 && s.e[0][1] == 1);   /* turning the empty place up adds an entry */
     assert(!song_turn_slot(&s, 0, -1) || s.e[0][0] == 0);
-    for (int i = 0; i < 20; i++) song_turn_slot(&s, 0, 1);
-    assert(s.e[0][0] == SONG_SLOTS && SONG_SLOTS == 20);  /* stops at 20: 16 bank places and the 4 demo patterns */
+    for (int i = 0; i < 30; i++) song_turn_slot(&s, 0, 1);
+    assert(s.e[0][0] == SONG_SLOTS && SONG_SLOTS == 21);  /* stops at 21: 16 bank places and the 5 demo patterns */
     assert(!song_turn_reps(&s, 0, -1) && song_turn_reps(&s, 0, 1) && s.e[0][1] == 2);
     for (int i = 0; i < 20; i++) song_turn_reps(&s, 0, 1);
     assert(s.e[0][1] == SONG_REPS_MAX);
@@ -64,13 +64,13 @@ static void clamp_keeps_a_damaged_record_in_range(void) {
     assert(s.on == 1 && s.len == SONG_MAX && s.e[0][0] == 0 && s.e[0][1] == 1 && s.e[1][1] == SONG_REPS_MAX);
 }
 static void the_demo_patterns_need_no_bank(void) {
-    const int slot[] = {17, 20, 5}, reps[] = {1, 1, 1};
+    const int slot[] = {17, 21, 5}, reps[] = {1, 1, 1};
     song_t s = chain(3, slot, reps, 1);
     songplay_t p; int out;
     assert(songplay_begin(&p, &s, 0) == 17);              /* an empty bank: the demo ones play, the bank place 5 is passed over */
-    assert(songplay_bar(&p, &s, 0, &out) == 1 && out == 20);
+    assert(songplay_bar(&p, &s, 0, &out) == 1 && out == 21);
     assert(songplay_bar(&p, &s, 0, &out) == 1 && out == 17);
-    s.e[0][0] = 21;
+    s.e[0][0] = 22;
     song_clamp(&s);
     assert(s.e[0][0] == 0);                               /* past the demo patterns: none */
 }

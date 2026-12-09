@@ -9,11 +9,24 @@ static void demo_pattern(int n, sq_pattern_t *p)
     int t;
     sq_clear(p);
     for (t = 0; t < SQ_TRACKS; t++)
-        p->length[t] = 16;
-    p->swing = 54;
+        p->length[t] = DEMO_LEN[n];
+    p->swing = DEMO_SWING[n];
     for (i = 0; i < sizeof DEMO_HITS / sizeof DEMO_HITS[0]; i++)
-        if (DEMO_HITS[i].pat == n)
-            p->drum[DEMO_HITS[i].step][DEMO_HITS[i].lane].velocity = DEMO_HITS[i].vel;
+        if (DEMO_HITS[i].pat == n) {
+            sq_hit_t *h = &p->drum[DEMO_HITS[i].step][DEMO_HITS[i].lane];
+            h->velocity = DEMO_HITS[i].vel;
+            if (DEMO_HITS[i].ratchet > 1)
+                h->ratchet = DEMO_HITS[i].ratchet;
+        }
+    for (i = 0; i < sizeof DEMO_LOCKS / sizeof DEMO_LOCKS[0]; i++)
+        if (DEMO_LOCKS[i].pat == n) {
+            sq_step_t *x = &p->synth[DEMO_LOCKS[i].track][DEMO_LOCKS[i].step];
+            int k = 0;
+            while (k < SQ_LOCKS - 1 && x->lock[k].id != SQ_NONE)
+                k++;
+            x->lock[k].id = DEMO_LOCKS[i].kind == DEMO_LK_CUTOFF ? SP_CUTOFF : SP_TIMBRE;
+            x->lock[k].value = DEMO_LOCKS[i].value;
+        }
     for (i = 0; i < sizeof DEMO_NOTES / sizeof DEMO_NOTES[0]; i++)
         if (DEMO_NOTES[i].pat == n) {
             sq_step_t *x = &p->synth[DEMO_NOTES[i].track][DEMO_NOTES[i].step];

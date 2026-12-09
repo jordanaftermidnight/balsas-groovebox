@@ -379,8 +379,10 @@ static void view_song(view_t *v, const song_t *s, int cursor, int playing) {
         }
         v->row[row].colour = i == cursor ? COL_WHITE : 0x8410u;
     }
-    if (!s->len)
+    if (!s->len) {
         view_text(v, 3, 4, "K3 RIGHT: DEMO");
+        view_text(v, 4, 4, "K3 LEFT: DUBSTEP");
+    }
     view_text(v, 7, 0, "K1 PAT K2 X K3 +/-");
 }
 

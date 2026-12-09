@@ -560,7 +560,7 @@ static void sc_the_demo_song_loads_from_an_empty_chain_and_plays_round(int phase
             for (int l = 0; l < SQ_LANES; l++) { CHECK(p.drum[st][l].velocity <= 127); hits += p.drum[st][l].velocity > 0; }
             for (int t = 0; t < SQ_SYNTHS; t++) { CHECK(p.synth[t][st].count <= SQ_NOTES); for (int k = 0; k < p.synth[t][st].count; k++) { CHECK(p.synth[t][st].note[k] < 128); notes++; } }
         }
-        CHECK(hits >= 3 && notes >= 3 && p.length[0] == 16 && p.length[SQ_DRUMS] == 16);
+        CHECK(hits >= 3 && notes >= 3 && p.length[0] == DEMO_LEN[n] && p.length[SQ_DRUMS] == DEMO_LEN[n]);
     }
     fm1_in.buttons |= 1u << BT_SEL;
     h_press(BT_SEQ);
@@ -644,6 +644,32 @@ static void sc_starting_the_chain_keeps_the_working_pattern_for_undo(int phase)
     h_press(BT_PLAY);
     h_poll(300);
     CHECK(pattern_undo() && h_pattern_note() == 40);      // the pattern that was there comes back
+    h_clean();
+}
+
+static void sc_the_dubstep_demo_loads_and_plays_32_steps_with_its_locks(int phase)
+{
+    (void)phase;
+    h_blank();
+    h_boot();
+    fm1_in.buttons |= 1u << BT_SEL; h_press(BT_SEQ); fm1_in.buttons &= ~(1u << BT_SEL); h_poll(30);
+    CHECK(panel.page == PG_SONG && song.len == 0);
+    h_turn(EN_K1 + 2, -1);                         // K3 left on the empty chain
+    CHECK(song.len == 1 && song.on == 1 && song.e[0][0] == SONG_BANK + DEMO_PATTERNS);
+    CHECK((int)(tempo_bpm(&tempo) + 0.5f) == DEMO_DUB_TEMPO);
+    h_press(BT_HOME);
+    h_press(BT_PLAY);
+    h_poll(600);
+    CHECK(seq_running && pattern.length[0] == 32 && pattern.length[SQ_DRUMS] == 32 && pattern.swing == 50);
+    int locked = 0;
+    for (int st = 0; st < 32; st++) if (pattern.synth[1][st].count == 1 && pattern.synth[1][st].lock[0].id == SP_CUTOFF && pattern.synth[1][st].lock[1].id == SP_TIMBRE) locked++;
+    CHECK(locked == 30);                           // a cutoff and a timbre lock on every wobble note (not on the two snare holes)
+    CHECK(pattern.drum[28][5].ratchet == 2 && pattern.drum[8][1].velocity > 0);
+    h_poll(8000);                                  // a bar of 32 steps at 140 BPM is 3.4 s: it goes round, from the chain
+    CHECK(seq_running && h_flash_ops == 0);
+    h_press(BT_PLAY);
+    h_poll(1500);
+    CHECK(!music_on());
     h_clean();
 }
 
@@ -737,6 +763,7 @@ static const sc_t SC[] = {
     {"a_load_or_init_during_the_start_wait_leaves_nothing_stuck", sc_a_load_or_init_during_the_start_wait_leaves_nothing_stuck, 0, 0},
     {"a_bank_place_saved_while_the_chain_plays_is_what_plays", sc_a_bank_place_saved_while_the_chain_plays_is_what_plays, 0, 0},
     {"starting_the_chain_keeps_the_working_pattern_for_undo", sc_starting_the_chain_keeps_the_working_pattern_for_undo, 0, 0},
+    {"the_dubstep_demo_loads_and_plays_32_steps_with_its_locks", sc_the_dubstep_demo_loads_and_plays_32_steps_with_its_locks, 0, 0},
     {"factory_reset_erases_the_saved_area_and_only_that", sc_factory_reset_erases_the_saved_area_and_only_that, 0, 0},
     {"a_pattern_edit_that_changes_nothing_is_not_written_again", sc_a_pattern_edit_that_changes_nothing_is_not_written_again, 0, 0},
     {"a_failing_autosave_keeps_saying_so", sc_a_failing_autosave_keeps_saying_so, 0, 0},
